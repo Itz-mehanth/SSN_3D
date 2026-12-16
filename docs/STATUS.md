@@ -2,6 +2,10 @@
 
 The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
 
+## Inventory-guided roadside planting
+
+The main-road and CSE/IT corridors now include 188 estimated palms and broadleaf trees sampled from the supplied 2023 species counts. The aerial, landscape, and drive views share compact tree geometry across spatial batches that the renderer culls independently. The car checks the generated trunks for collision, and close grass follows the camera into the new verge strips. The mapped centerlines, estimated setback, and seed make the same placements rebuild offline. [Roadside planting provenance](DATA-PROVENANCE.md#roadside-planting)
+
 ## Sculta landmarks and geographic evidence
 
 The pinned Sculta CLI compiles the Water Fountain and Clock Tower from the two supplied packs in strict scene mode. The circular plaza is the Clock Tower anchor. The Water Fountain and its flowering pergola use a separate estimated location in the approach to the CDC. Each has a Landscape close-up and Drive hotspot. Their exact position, scale, and orientation remain provisional.

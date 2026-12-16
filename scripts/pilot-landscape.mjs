@@ -47,6 +47,94 @@ function merge(polygons) {
 
 const roundPolygons = (polygons) => polygons.map((polygon) => polygon.map((ring) => ring.map(rounded)))
 
+function routeSlots(line, spacing) {
+  const points = []
+  let remaining = spacing / 2
+  for (let index = 1; index < line.length; index++) {
+    const [ax, az] = line[index - 1]
+    const dx = line[index][0] - ax
+    const dz = line[index][1] - az
+    const length = Math.hypot(dx, dz)
+    for (; remaining < length; remaining += spacing) {
+      points.push({ center: [ax + dx * remaining / length, az + dz * remaining / length],
+        normal: [-dz / length, dx / length] })
+    }
+    remaining -= length
+  }
+  return points
+}
+
+export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, species }) {
+  let state = layout.seed
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+  const campusVegetation = []
+  const existingPlants = [...landscape.vegetation]
+  const obstaclePolygons = [
+    ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
+    ...scenicSpots.flatMap(({ outline }) => outline),
+    ...data.areas.filter(({ category }) => category !== 'green').flatMap(({ polygons }) => polygons),
+  ]
+  const routeLines = data.routes.flatMap(({ widthM, lines }) => lines.map((line) => ({ widthM, line })))
+  const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
+  const vergeAreas = []
+  for (const { id, zoneId, routeIds, bounds, spacingM, setbackM } of layout.corridors) {
+    const candidates = species.filter((entry) => entry.zoneId === zoneId && entry.label !== 'Bougainvillea')
+    const inventoryCount = candidates.reduce((sum, entry) => sum + entry.count, 0)
+    assert.ok(inventoryCount, `Missing tree species for inventory zone ${zoneId}`)
+    const clipBounds = bounds && [[bounds[0][0], bounds[1][0]], [bounds[0][1], bounds[1][0]],
+      [bounds[0][1], bounds[1][1]], [bounds[0][0], bounds[1][1]], [bounds[0][0], bounds[1][0]]]
+    for (const routeId of routeIds) {
+      const route = data.routes.find(({ id }) => id === routeId)
+      assert.ok(route?.kind === 'road', `Missing roadside planting route ${routeId}`)
+      const lines = clipBounds ? route.lines.flatMap((line) => clipLine(line, [clipBounds])) : route.lines
+      vergeAreas.push(bufferLines(lines, route.widthM / 2 + 2.1))
+      const slots = lines.flatMap((line) => routeSlots(line, spacingM))
+      for (const [index, { center, normal }] of slots.entries()) {
+        for (const side of [-1, 1]) {
+          let pick = random() * inventoryCount
+          const entry = candidates.find(({ count }) => (pick -= count) <= 0)
+          const kind = entry.label.endsWith(' palm') ? 'palm' : 'broadleaf'
+          const smallPalm = entry.label === 'Areca palm'
+          const crownM = kind === 'palm' ? (smallPalm ? 2.8 : 4.3) + random() * 1.2 : 6 + random() * 4.1
+          const heightM = kind === 'palm' ? (smallPalm ? 4.4 : 7.8) + random() * 3 : 6.8 + random() * 4.8
+          const offset = setbackM + random() * 4.1
+          const drift = (random() - 0.5) * spacingM * 0.46
+          const position = rounded([center[0] + normal[0] * offset * side - normal[1] * drift,
+            center[1] + normal[1] * offset * side + normal[0] * drift])
+          const yaw = Math.round(random() * 360)
+          const radius = crownM / 2
+          if (!pointInRing(position, data.boundary.ring) || distanceToLine(position, data.boundary.ring) < radius) continue
+          if (obstaclePolygons.some((polygon) => contains(position, polygon)
+            || polygon.some((ring) => distanceToLine(position, ring) < radius + 0.7))) continue
+          if (routeLines.some(({ widthM, line }) => distanceToLine(position, line) < widthM / 2 + radius + 0.5)) continue
+          if (existingPlants.some((plant) => Math.hypot(position[0] - plant.position[0], position[1] - plant.position[1])
+            < (plant.crownM / 2 + radius) * 0.88)) continue
+          const plant = {
+            id: `${id}-${routeId.slice(4)}-${index + 1}-${side < 0 ? 'left' : 'right'}`,
+            kind, position, heightM: +heightM.toFixed(2), crownM: +crownM.toFixed(2), yaw,
+            routeId, zoneId, species: entry.label, confidence: 'procedural-estimate',
+          }
+          campusVegetation.push(plant)
+          existingPlants.push(plant)
+        }
+      }
+    }
+  }
+  const mappedRoads = merge(data.routes.map(({ lines, widthM, kind }) =>
+    bufferLines(lines, widthM / 2 + (kind === 'road' ? 0.24 : 0))))
+  const verges = polygonClipping.difference(merge(vergeAreas), mappedRoads, merge([obstaclePolygons]))
+  lawn.polygons = roundPolygons(merge([lawn.polygons, clipPolygons(verges, [data.boundary.ring])]))
+  const greenPolygons = data.areas.filter(({ category }) => category === 'green').flatMap(({ polygons }) => polygons)
+  for (const plant of campusVegetation) {
+    plant.baseY = lawn.polygons.some((polygon) => contains(plant.position, polygon)) ? 0.19
+      : greenPolygons.some((polygon) => contains(plant.position, polygon)) ? 0.16 : 0
+  }
+  return campusVegetation
+}
+
 export function buildPilotLandscape({ data, layout }) {
   assert.equal(data.pilot.id, layout.pilotId)
   const context = [layout.contextRing]

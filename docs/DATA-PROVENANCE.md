@@ -87,3 +87,9 @@ The [Water Fountain pack](../assets/source/sculta/landmarks/water-fountain/) des
 The [Clock Tower pack](../assets/source/sculta/landmarks/clock-tower/) was distributed as `SSN-Fountain-3D-Asset-Pack`. It depicts the central monument and terraced circular plaza. The tower is centred on `way/765659607`. Both placements are provisional and use the [landmark placement inputs](../data/campus/landmark-placements.json). [SSN IDP Clock Tower photograph](https://idp.ssn.edu.in/public/assets/images/slides/2.jpg)
 
 The build removes overlapping demo ground and standalone Clock Tower approach slabs, thins repeated vine and blossom geometry, compiles each asset in strict batches, and joins and compresses the meshes for browser rendering. The normalized campus JSON records both content hashes.
+
+## Roadside planting
+
+The [2023 species rows](../data/campus/geo-evidence/species-selected-zones.csv) inform the weighted mix of palms and broadleaf trees along the [selected road corridors](../data/campus/roadside-planting.json). The main-road and CSE/IT species totals are checked against their inventory zones before sampling. The mapped centerlines anchor estimated setbacks and spacing. A fixed seed controls species selection, size, and placement. Climbing Bougainvillea is excluded from the roadside tree sample.
+
+Modeled tree counts depend on the selected lengths and available clearance. The importer checks the campus boundary, other plants, building footprints, model envelopes, scenic plazas, pitches, water, roads, and paths. The screenshot guides the overall balance of canopy and open space. The runtime uses lower-detail instanced tree geometry and adds the generated trunks to driving collision. The placement file covers only the main-road and CSE/IT corridors. The reported Vama Sundari Park inventory has no verified park polygon in the current input, so it is retained as evidence.
