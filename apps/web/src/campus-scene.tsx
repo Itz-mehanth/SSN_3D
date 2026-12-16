@@ -9,6 +9,7 @@ import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, terrainTextur
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
 import type { DriveRoad } from './drive-model'
 import { StreetLight } from './street-light'
+import { CampusExterior, ExteriorFallback, type BuildingModel } from './campus-exterior'
 
 export type Point = [number, number]
 type Polygon = Point[][]
@@ -24,7 +25,7 @@ export interface CampusData {
   coordinates: { trueNorthClockwiseDeg: number }
   boundary: { status: 'candidate'; areaM2: number; bounds: [Point, Point]; ring: Point[] }
   terrain: { status: 'flat-placeholder' }
-  buildings: { id: string; polygons: Polygon[]; height: {
+  buildings: { id: string; polygons: Polygon[]; model?: BuildingModel; height: {
     metres: number; confidence: 'osm-height' | 'estimated-from-levels' | 'unknown'
   } }[]
   routes: { id: string; kind: 'road' | 'path'; lines: Point[][]; widthM: number }[]
@@ -114,8 +115,16 @@ function MapControls({ data, view, focus, reset, onZoom }: {
     const [x, z] = landscape ? [pilotX - 15, pilotZ - 14]
       : focus?.position ?? [(minX + maxX) / 2, (minZ + maxZ) / 2]
     const zoom = Math.min(size.width / (spanX * 1.14), size.height / (spanZ * 1.26))
+    const minZoom = landscape ? zoom * 0.58 : Math.min(size.width / (maxX - minX), size.height / (maxZ - minZ)) * 0.55
+    const maxLandscapePolar = Math.PI * 0.41
     camera.zoom = zoom
-    if (landscape) camera.position.set(x - 128, 113, z - 124)
+    if (landscape) {
+      // Orthographic scale is controlled by zoom. Keep the near plane above the visible
+      // ground even after zooming out and orbiting toward the horizon.
+      const halfHeight = size.height / (2 * minZoom)
+      const distance = Math.max(850, (halfHeight + 85) / Math.cos(maxLandscapePolar))
+      camera.position.copy(new Vector3(-128, 113, -124).setLength(distance)).add(new Vector3(x, 0, z))
+    }
     else camera.position.set(x, view === 'aerial' ? 1120 : 1300, z + (view === 'aerial' ? 630 : 0.1))
     camera.updateProjectionMatrix()
 
@@ -125,8 +134,8 @@ function MapControls({ data, view, focus, reset, onZoom }: {
     controls.zoomToCursor = true
     controls.mouseButtons = { LEFT: landscape ? MOUSE.ROTATE : MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN }
     controls.touches = { ONE: landscape ? TOUCH.ROTATE : TOUCH.PAN, TWO: TOUCH.DOLLY_PAN }
-    controls.maxPolarAngle = landscape ? Math.PI * 0.46 : Math.PI
-    controls.minZoom = landscape ? zoom * 0.58 : Math.min(size.width / (maxX - minX), size.height / (maxZ - minZ)) * 0.55
+    controls.maxPolarAngle = landscape ? maxLandscapePolar : Math.PI
+    controls.minZoom = minZoom
     controls.maxZoom = landscape ? zoom * 3.2 : Math.max(4, zoom)
     const changed = () => {
       onZoom(camera.zoom)
@@ -182,8 +191,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       mesh.computeVertexNormals()
       return { width, mesh }
     })
-    const buildings = data.buildings.map(({ id, polygons, height }) => ({
-      id, confidence: height.confidence,
+    const buildings = data.buildings.map(({ id, polygons, height, model }) => ({
+      id, confidence: height.confidence, model,
       mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
         .rotateX(-Math.PI / 2),
     }))
@@ -236,11 +245,18 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
             : <meshBasicMaterial color={width < 2 ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
         </mesh>
       ))}
-      {geometry.buildings.map(({ id, mesh, confidence }) => (
-        <mesh key={id} geometry={mesh} castShadow receiveShadow position-y={0.4}>
-          <meshStandardMaterial color={landscape ? '#c9c4ae' : mapColors[confidence]} roughness={0.94} />
-        </mesh>
-      ))}
+      {geometry.buildings.map(({ id, mesh, confidence, model }) => {
+        const massing = (
+          <mesh key={id} geometry={mesh} castShadow receiveShadow position-y={0.4} dispose={null}>
+            <meshStandardMaterial color={landscape ? '#c9c4ae' : mapColors[confidence]} roughness={0.94} />
+          </mesh>
+        )
+        return model && view !== 'plan' ? (
+          <ExteriorFallback key={id} fallback={massing}>
+            <Suspense fallback={massing}><CampusExterior placement={model} /></Suspense>
+          </ExteriorFallback>
+        ) : massing
+      })}
       <mesh geometry={geometry.boundary} position-y={0.62}>
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>

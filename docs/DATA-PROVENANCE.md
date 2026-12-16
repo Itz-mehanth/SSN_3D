@@ -66,3 +66,12 @@ The GIS workbench identifies four candidate matches already present in the live 
 | ECE | `way/525641243` | 42.2 × 8.5 × 27.2 m | 178.6 × 71.5 m |
 
 The CDC preview shows a tall glazed bay and a low attached wing. Confirm the orientation and whether the footprint covers both volumes before selecting a transform. Use the standalone architectural shell for that review so its baked landscape can be evaluated independently against the live roads and planting.
+
+The viewer currently uses six supplied exterior GLBs from the v0.5 library. [Placement inputs](../data/campus/model-placements.json)
+
+| Supplied exterior | Placement reference |
+| --- | --- |
+| Career Development Centre, CSE, and IT | Candidate way matches from the library GIS workbench. |
+| Administration Block, Mechanical Block, and Main Auditorium | Building polygons containing their named OSM landmark nodes. |
+
+The provisional transforms preserve horizontal model proportions, fit each visible shell inside the oriented footprint bounds, and estimate frontage using nearby mapped roads. Vertical scaling uses tagged, estimated, or model heights as available. The web scene hides the listed landscaping meshes where the pack combines them with architecture. The Campus Plan continues to show OSM footprints. Facade orientation, missing wings, and survey accuracy still need field or reference checks.

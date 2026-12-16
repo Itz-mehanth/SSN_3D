@@ -75,4 +75,13 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   assert.ok(landscape.routeIds.every((id) => data.routes.some((route) => route.id === id)))
   assert.deepEqual([...new Set(landscape.vegetation.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm', 'shrub'])
   assert.equal(new Set(landscape.vegetation.map(({ id }) => id)).size, landscape.vegetation.length)
+  const models = data.buildings.filter(({ model }) => model).map(({ model }) => model)
+  assert.equal(models.length, 6)
+  for (const model of models) {
+    assert.equal(model.confidence, 'provisional-fit')
+    assert.ok(model.scale.every((value) => Number.isFinite(value) && value > 0))
+    assert.ok(model.envelope.every((point) => pointInRing(point, data.boundary.ring)))
+    const glb = await readFile(join(root, 'apps/web/public/world/campus-models', model.file))
+    assert.equal(glb.toString('ascii', 0, 4), 'glTF')
+  }
 })

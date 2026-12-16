@@ -99,24 +99,24 @@ h1 span { display: block; }
   color: var(--map-ink);
 }
 .campus-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 21vw, 285px);
-  grid-template-areas: "intro intro" "map details" "data data"; gap: 17px 25px;
-  margin-top: clamp(22px, 3.2vh, 39px);
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "map" "data"; gap: 12px;
+  margin-top: clamp(13px, 2vh, 23px);
 }
 .campus-intro { grid-area: intro; }
 .campus-location {
   color: var(--map-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; margin: 0 0 7px;
 }
-.campus-intro h1 { margin: 0; font-size: clamp(43px, 5.3vw, 81px); line-height: 0.99; letter-spacing: -0.07em; }
-.campus-summary { margin: 10px 0 0; color: var(--map-muted); font-size: 14px; line-height: 1.45; }
+.campus-intro h1 { margin: 0; font-size: clamp(37px, 4vw, 59px); line-height: 0.99; letter-spacing: -0.07em; }
 .campus-map { grid-area: map; min-width: 0; }
 .campus-map[tabindex="-1"]:focus-visible { outline: 2px solid #7a9179; outline-offset: 4px; }
 .map-stage {
-  position: relative; isolation: isolate; overflow: hidden; height: clamp(380px, 66dvh, 780px);
+  position: relative; isolation: isolate; overflow: hidden; height: clamp(420px, calc(100dvh - 171px), 980px);
   background: #e8ece2; border: 1px solid #bdcabb; border-radius: 13px;
 }
 .map-stage canvas { cursor: grab; }
 .map-stage canvas:active { cursor: grabbing; }
+[data-view="drive"] .map-stage canvas:not(.drive-map canvas) { touch-action: none; }
 .map-toolbar {
   position: absolute; inset: 14px 14px auto; display: flex; justify-content: space-between;
   align-items: flex-start; gap: 8px; pointer-events: none;
@@ -146,7 +146,18 @@ h1 span { display: block; }
 .map-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 13px; margin-top: 9px; }
 .map-caption, .campus-data { font-size: 12px; color: var(--map-muted); }
 .map-caption a, .campus-data a, .place-source { color: #2d5143; text-underline-offset: 3px; }
-.campus-details { grid-area: details; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.campus-details {
+  grid-area: map; z-index: 2; align-self: start; justify-self: start; margin: 66px 0 0 14px;
+  width: max-content; max-width: calc(100% - 28px); color: var(--map-ink);
+  border: 1px solid #aabcac; border-radius: 7px; background: #f7f8f2;
+  box-shadow: 0 3px 14px #22372f29;
+}
+.campus-details summary { padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.campus-detail-content {
+  display: flex; flex-direction: column; gap: 15px; overflow: auto;
+  width: min(278px, calc(100vw - 59px)); max-height: clamp(230px, calc(100dvh - 280px), 590px);
+  padding: 0 10px 10px; overscroll-behavior: contain;
+}
 .campus-places, .campus-confidence { border-top: 1px solid #b9c6b5; padding-top: 13px; }
 .campus-details h2 { font-size: 14px; margin: 0 0 10px; }
 .place-button {
@@ -210,13 +221,11 @@ h1 span { display: block; }
 .campus-data div:last-child { display: flex; flex-wrap: wrap; gap: 9px 15px; }
 
 @media (max-width: 740px) {
-  .campus-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "map" "details" "data"; gap: 17px; }
-  .map-stage { height: clamp(300px, 44dvh, 430px); }
-  .campus-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+  .map-stage { height: clamp(355px, 68dvh, 690px); }
+  .campus-details { margin: 62px 0 0 9px; }
 }
 
 @media (max-width: 460px) {
-  .campus-details { grid-template-columns: minmax(0, 1fr); }
   .map-toolbar { inset: 9px 9px auto; }
   .map-north { top: 61px; right: 10px; }
   .map-toolbar .map-modes button, .map-toolbar .map-reset { padding-inline: 7px; }
