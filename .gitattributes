@@ -1,0 +1,4 @@
+.agents/skills/sculta/* -text
+*.sculta text eol=lf
+data/campus/osm-snapshot.json text eol=lf
+data/normalized/*.geojson text eol=lf

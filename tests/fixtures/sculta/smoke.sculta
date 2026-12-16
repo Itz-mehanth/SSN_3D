@@ -1,0 +1,5 @@
+# Synthetic multipart fixture. All lengths are in metres.
+units("m")
+base = box(4, 2, 0.4, z0=0) | mat("concrete", color=(0.76, 0.68, 0.56), roughness=0.85)
+post = box(0.4, 0.4, 2.5, at=(0.75, -0.4, 0), z0=0.4)
+  | mat("post", color=(0.13, 0.35, 0.33), roughness=0.55, metallic=0.15)

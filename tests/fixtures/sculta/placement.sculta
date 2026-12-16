@@ -1,0 +1,7 @@
+# Millimetres, non-uniform scale, yaw, then an asymmetric translation.
+units("mm")
+block = box(800, 500, 1000)
+  | scale(2, 1, 3)
+  | rot(0, 0, 90)
+  | move(1200, -700, 1500)
+  | mat("survey_marker", color=(0.66, 0.33, 0.17), roughness=0.65)

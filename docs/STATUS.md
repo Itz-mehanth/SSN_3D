@@ -1,0 +1,75 @@
+# Project status
+
+The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
+
+## Campus drive
+
+The car starts on the mapped service road near the Career Development Centre. Its connected road network contains about **7.3 km of centerlines**. The vehicle automatically follows bends, accepts turn selections at junctions, and stops at dead ends. The drive graph uses mapped roads and clips centerlines against mapped footprints. Campus access remains unverified.
+
+The original [Sculta car](../assets/source/sculta/props/campus-car.sculta) exports as a 17,496 byte GLB with 564 triangles, four animated wheels and separate lamps and glazing. The browser loads the model locally. Drive has a chase camera, speedometer, trip distance, keyboard controls, and on-screen pedals and turn buttons.
+
+- [Desktop drive capture](../reports/visual-qa/campus-drive-desktop.png)
+- [Mobile drive capture](../reports/visual-qa/campus-drive-mobile.png)
+
+## CDC pilot landscape
+
+The **Landscape** tab places textured drive surfaces, kerbs and paved paths on nine mapped centerlines. The model places 34 palms, broadleaf trees and shrubs in mapped green areas, with offline clearance checks against roads and building footprints. Two inspected photographs guide the materials and vegetation. The sidebar labels the estimates and links to the references. The circular garden needs a map alignment check. [Sources and model decisions](DATA-PROVENANCE.md#pilot-landscape-references)
+
+- [Landscape overview](../reports/visual-qa/pilot-landscape-overview.png)
+- [Orbit and zoom capture](../reports/visual-qa/pilot-landscape-orbit.png)
+- [Mobile landscape viewport](../reports/visual-qa/pilot-landscape-mobile.png)
+
+## Phase 1 campus overview
+
+The default local viewer renders **55 building footprints, 25 roads, 8 paths, and 10 mapped open areas** from a pinned OpenStreetMap snapshot. The map supports aerial and plan views, north and metre scales, three named anchor points, and the proposed 100 × 100 m Career Development Centre pilot. The legend distinguishes mapped, estimated, and unknown heights. Terrain stays flat until elevation data is available. [Source register, accuracy gaps, and pilot photo checklist](DATA-PROVENANCE.md)
+
+| Command | Outcome |
+| --- | --- |
+| `node scripts/fetch-campus.mjs --import data/raw/ssn-osm-map.json 2026-12-16T01:44:59Z` | Recorded the response hash and created the contributor-neutral snapshot from the bounded OSM map API response. |
+| `npm.cmd run data:normalize` and `npm.cmd run world:verify` | Built and checked the canonical boundary and local-metre map. The three projected point-pair distances agree within 2 m with an independent approximation. |
+| `npm.cmd test` | Eight checks covering geographic transforms, clipping, dataset and pilot integrity, and Sculta fixture exports. |
+| `npm.cmd run test:e2e` | Six Chrome tests covering the campus and fixture viewers. The static demo build passed with Vite's chunk-size warning. |
+
+- [Aerial campus view](../reports/visual-qa/phase-1-aerial.png)
+- [Campus plan view](../reports/visual-qa/phase-1-plan.png)
+- [Career Development Centre pilot](../reports/visual-qa/phase-1-pilot.png)
+- [Mobile viewport](../reports/visual-qa/phase-1-mobile.png)
+
+## Phase 0 fixture results
+
+The [asset builder](../scripts/build-assets.mjs) exports each [Sculta source](../tests/fixtures/sculta/) in strict mode, validates the GLB with Khronos glTF Validator, and loads it through Three.js for measurements. It emits Sculta preview PNGs and JSON reports under `reports/asset-builds/phase-0/`. The reports contain the exact CLI arguments, SHA-256 hashes, measured geometry and Sculta diagnostics. All fixtures pass before the browser manifest is replaced.
+
+| Fixture | Scene meshes | Triangles | Material slots | GLB bytes | Size X × Y × Z in metres |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Wall opening | 8 | 148 | 4 | 10,704 | 6.4 × 3.66 × 3.53 |
+| Multipart assembly | 2 | 24 | 2 | 3,452 | 4 × 2.9 × 2 |
+| Scale and placement | 1 | 12 | 1 | 1,860 | 0.5 × 3 × 1.6 |
+| Footprint extrusion | 1 | 40 | 1 | 2,860 | 5 × 1.4 × 4 |
+
+Scene meshes count loaded mesh instances. The glTF Transform inspection of the wall shows five unique mesh definitions. Three of the scene nodes share the same mesh definition.
+
+## Verification commands
+
+| Command | Outcome |
+| --- | --- |
+| `npm.cmd install --cache .npm-cache --no-audit --no-fund` | Installed the pinned workspace dependencies and wrote the lockfile. |
+| `node node_modules/sculta-3d/bin/sculta.mjs spec` and `node node_modules/sculta-3d/bin/sculta.mjs eval --help` | Confirmed Sculta-Pipe transform syntax and strict scene export options. |
+| `npm.cmd run doctor` | Confirmed Node, npm, Sculta 0.4.7, glTF Transform 4.5.1 and the installed Sculta language spec. |
+| `npm.cmd run assets:build` and `npm.cmd run assets:validate` | Four strict, watertight GLBs with zero glTF validator errors and warnings. |
+| `node node_modules/@gltf-transform/cli/bin/cli.js validate reports/asset-builds/phase-0/opening.glb` | The initial wall GLB passed independent CLI validation. The builder also validates every regenerated GLB programmatically. |
+| `npm.cmd test` | Five checks passed. Each fixture re-exported byte-for-byte, and strict mode rejected a zero-thickness part without emitting a GLB. |
+| `npm.cmd run test:e2e` | Three Chrome tests passed against the static demo, including the screenshot captures. |
+| `npm.cmd run build:demo` | TypeScript and the static Vite build passed. Vite reported a chunk-size warning for the Three.js viewer. |
+| `npm.cmd run build` | Exited with the expected failure because the production target requires an approved dataset. |
+
+## Browser review
+
+Playwright tested Google Chrome 159.0.8154.58 on Windows x64. The checks cover WebGL 2, four successful fixture requests, live counts, both material presets, orbit and reset, and a 390 × 844 mobile viewport. The desktop captures use a 1440 × 900 viewport. Visual review confirmed the open window, visible material differences and complete framing in both layouts. This is a fixture smoke test. Real-device performance and campus likeness belong to later phases.
+
+- [Desktop, exported materials](../reports/visual-qa/phase-0-desktop-exported.png)
+- [Desktop, clay preset](../reports/visual-qa/phase-0-desktop-clay.png)
+- [Mobile viewport](../reports/visual-qa/phase-0-mobile.png)
+
+## Pilot confirmation
+
+Confirm the 100 m Career Development Centre square and its pedestrian approach, then capture usable references and dimensions for the pilot building and its immediate surroundings.

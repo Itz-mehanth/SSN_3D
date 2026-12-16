@@ -1,0 +1,38 @@
+{
+  "name": "ssn-world",
+  "private": true,
+  "version": "0.0.0",
+  "engines": {
+    "node": "^22.12.0",
+    "npm": "^10.0.0"
+  },
+  "packageManager": "npm@10.9.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "data:fetch": "node scripts/fetch-campus.mjs",
+    "data:normalize": "node scripts/normalize-campus.mjs",
+    "world:verify": "node scripts/normalize-campus.mjs --check",
+    "assets:build": "node scripts/build-assets.mjs",
+    "assets:validate": "node scripts/build-assets.mjs --validate",
+    "predev": "npm run data:normalize && npm run assets:build",
+    "dev": "npm run dev --workspace @ssn-world/web --",
+    "test": "node --test tests/integration/*.test.mjs",
+    "test:e2e": "npm run build:demo && playwright test",
+    "qa:capture": "npm run build:demo && playwright test --grep capture",
+    "build": "node scripts/public-build.mjs",
+    "prebuild:demo": "npm run data:normalize && npm run assets:build",
+    "build:demo": "npm run build:demo --workspace @ssn-world/web"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "@playwright/test": "1.66.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "polygon-clipping": "0.15.7",
+    "proj4": "2.20.9",
+    "sculta-3d": "0.4.7"
+  }
+}

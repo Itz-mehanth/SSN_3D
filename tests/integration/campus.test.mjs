@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { clipLine, clipPolygons, originWgs84, pointInRing, relationPolygons, signedArea, toLocal, toWgs84 } from '../../scripts/campus-geometry.mjs'
+import { requireSuccess, root, runCli } from '../../scripts/sculta.mjs'
+
+function geodesicApproximation([aLon, aLat], [bLon, bLat]) {
+  const radians = Math.PI / 180
+  const lat = ((aLat + bLat) / 2) * radians
+  return 6_371_008.8 * radians * Math.hypot((bLon - aLon) * Math.cos(lat), bLat - aLat)
+}
+
+test('UTM round trips preserve the campus origin and axis directions', () => {
+  assert.deepEqual(toLocal(originWgs84), [0, 0])
+  const [lon, lat] = originWgs84
+  const east = toLocal([lon + 0.001, lat])
+  const north = toLocal([lon, lat + 0.001])
+  assert.ok(east[0] > 108 && east[0] < 110)
+  assert.ok(north[1] < -110 && north[1] > -112)
+  for (const point of [[0, 0], east, north, [865, -390]]) {
+    const result = toLocal(toWgs84(point))
+    assert.ok(Math.hypot(result[0] - point[0], result[1] - point[1]) < 0.001)
+  }
+})
+
+test('campus geometry clipping preserves holes and separate line segments', () => {
+  const outer = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]
+  const hole = [[4, 4], [4, 6], [6, 6], [6, 4], [4, 4]]
+  const pieces = [
+    { type: 'way', role: 'outer', ring: outer.slice(0, 3) },
+    { type: 'way', role: 'outer', ring: outer.slice(2).reverse() },
+    { type: 'way', role: 'inner', ring: hole },
+  ]
+  const [boundary] = relationPolygons(pieces, (member) => member.ring)
+  assert.deepEqual(clipLine([[-2, 5], [12, 5]], boundary), [
+    [[0, 5], [4, 5]], [[6, 5], [10, 5]],
+  ])
+  const clipped = clipPolygons([[[[-2, -2], [12, -2], [12, 12], [-2, 12], [-2, -2]]]], boundary)
+  assert.equal(clipped[0].length, 2)
+  assert.equal(Math.abs(signedArea(clipped[0][0])) - Math.abs(signedArea(clipped[0][1])), 96)
+})
+
+test('the pinned map builds with scale-consistent anchors, inventory and a contained 100 m pilot', async () => {
+  const command = 'scripts/normalize-campus.mjs'
+  requireSuccess(runCli(command, []), command)
+  requireSuccess(runCli(command, ['--check']), `${command} --check`)
+  const geojson = JSON.parse(await readFile(join(root, 'data/normalized/campus-boundary.geojson'), 'utf8'))
+  const data = JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1/campus.json'), 'utf8'))
+  assert.equal(geojson.id, 'way/128920944')
+  assert.equal(geojson.properties.status, 'candidate')
+  assert.ok(signedArea(geojson.geometry.coordinates[0]) > 0)
+  assert.ok(data.buildings.length > 0 && data.routes.length > 0 && data.areas.length > 0)
+  assert.equal(data.inventory.omitted.length, 0)
+  const ids = [...data.buildings, ...data.routes, ...data.areas].map(({ id }) => id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.equal(data.landmarks.length, 3)
+  for (const check of data.inventory.anchorChecks) {
+    const a = data.landmarks.find(({ id }) => id === check.from)
+    const b = data.landmarks.find(({ id }) => id === check.to)
+    assert.ok(pointInRing(a.position, data.boundary.ring) && pointInRing(b.position, data.boundary.ring))
+    assert.ok(Math.abs(geodesicApproximation(a.lonLat, b.lonLat) - check.gridDistanceM) < 2)
+  }
+  assert.ok(data.pilot.ring.every((point) => pointInRing(point, data.boundary.ring)))
+  assert.ok(Math.abs(Math.abs(signedArea(data.pilot.ring)) - 10_000) < 0.01)
+  for (const route of data.pilot.routes) {
+    const source = data.routes.find(({ id }) => id === route.id)
+    assert.ok(source.lines.some((line) => clipLine(line, [data.pilot.ring]).length))
+    assert.equal(route.access, source.access)
+  }
+  const landscape = data.landscape
+  assert.equal(landscape.pilotId, data.pilot.id)
+  assert.deepEqual(landscape.surfaces.map(({ kind }) => kind), ['asphalt', 'paving', 'kerb', 'lawn'])
+  assert.ok(landscape.surfaces.every(({ polygons }) => polygons.length > 0))
+  assert.ok(landscape.routeIds.every((id) => data.routes.some((route) => route.id === id)))
+  assert.deepEqual([...new Set(landscape.vegetation.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm', 'shrub'])
+  assert.equal(new Set(landscape.vegetation.map(({ id }) => id)).size, landscape.vegetation.length)
+})

@@ -1,0 +1,107 @@
+import { createHash } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+
+const captureDir = 'reports/visual-qa'
+
+async function openCampus(page) {
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  const snapshot = page.waitForResponse((response) => response.url().endsWith('/phase-1/campus.json') && response.ok())
+  await page.goto('/')
+  const data = await (await snapshot).json()
+  await expect(page.getByRole('heading', { name: 'Campus overview' })).toBeVisible()
+  await expect(page.locator('.map-stage')).toHaveAttribute('data-ready', 'true', { timeout: 12_000 })
+  await expect(page.locator('.map-stage canvas')).toBeVisible()
+  return { data, errors }
+}
+
+async function mapFrame(page) {
+  return createHash('sha256').update(await page.locator('.map-stage canvas').screenshot()).digest('hex')
+}
+
+test('loads campus geometry, map confidence, pilot focus and the fixture viewer link', async ({ page }) => {
+  const { data, errors } = await openCampus(page)
+  await expect(page.getByText(`${data.buildings.length} mapped buildings`, { exact: false })).toBeVisible()
+  await expect(page.getByText('Height unknown', { exact: false })).toBeVisible()
+  await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download map data' })).toHaveAttribute('download', '')
+  expect(await page.locator('.map-stage canvas').evaluate((canvas) => Boolean(canvas.getContext('webgl2')))).toBe(true)
+  const aerial = await mapFrame(page)
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await expect.poll(() => mapFrame(page)).not.toBe(aerial)
+  const plan = await mapFrame(page)
+  const pilot = page.getByRole('button', { name: 'Career Development Centre' })
+  await pilot.click()
+  await expect(pilot).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: 'Institutional reference' })).toBeVisible()
+  await expect.poll(() => mapFrame(page)).not.toBe(plan)
+  await page.getByRole('button', { name: 'Whole campus' }).click()
+  await expect(pilot).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => mapFrame(page)).toBe(plan)
+  await page.getByRole('link', { name: 'Fixture viewer' }).click()
+  await expect(page.getByRole('heading', { name: 'Fixture viewer' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('capture campus overview and CDC pilot', async ({ page }) => {
+  const { errors } = await openCampus(page)
+  await page.screenshot({ path: `${captureDir}/phase-1-aerial.png`, fullPage: true })
+  const aerial = await mapFrame(page)
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await expect.poll(() => mapFrame(page)).not.toBe(aerial)
+  await page.screenshot({ path: `${captureDir}/phase-1-plan.png`, fullPage: true })
+  const plan = await mapFrame(page)
+  await page.getByRole('button', { name: 'Career Development Centre' }).click()
+  await expect.poll(() => mapFrame(page)).not.toBe(plan)
+  await page.screenshot({ path: `${captureDir}/phase-1-pilot.png`, fullPage: true })
+  expect(errors).toEqual([])
+})
+
+test('capture campus on a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { errors } = await openCampus(page)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+  expect(overflow).toBe(false)
+  await page.screenshot({ path: `${captureDir}/phase-1-mobile.png`, fullPage: true })
+  expect(errors).toEqual([])
+})
+
+test('capture the pilot landscape and verify orbiting and reference links', async ({ page }) => {
+  const { data, errors } = await openCampus(page)
+  const aerial = await mapFrame(page)
+  await page.getByRole('button', { name: 'Landscape', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'CDC landscape' })).toBeVisible()
+  await expect(page.getByText(`${data.landscape.vegetation.length} estimated plantings`, { exact: false })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'CDC approach from above' })).toBeVisible()
+  await expect.poll(() => mapFrame(page)).not.toBe(aerial)
+  await page.screenshot({ path: `${captureDir}/pilot-landscape-overview.png`, fullPage: true })
+  const landscape = await mapFrame(page)
+  const canvas = await page.locator('.map-stage canvas').boundingBox()
+  expect(canvas).not.toBeNull()
+  const center = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 }
+  await page.mouse.move(center.x, center.y)
+  await page.mouse.down()
+  await page.mouse.move(center.x + 49, center.y - 16, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => mapFrame(page)).not.toBe(landscape)
+  const stage = page.locator('.map-stage')
+  const readZoom = async () => Number(await stage.getAttribute('data-zoom'))
+  const beforeZoom = await readZoom()
+  await page.mouse.move(center.x + 100, center.y + 100)
+  await page.mouse.wheel(0, -610)
+  await expect.poll(readZoom).toBeGreaterThan(beforeZoom)
+  await page.screenshot({ path: `${captureDir}/pilot-landscape-orbit.png` })
+  await page.getByRole('button', { name: 'Whole campus' }).click()
+  await expect(page.getByRole('heading', { name: 'Campus overview' })).toBeVisible()
+  await expect.poll(() => mapFrame(page)).toBe(aerial)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?view=landscape')
+  await expect(page.getByRole('heading', { name: 'CDC landscape' })).toBeVisible()
+  await expect(page.locator('.map-stage')).toHaveAttribute('data-ready', 'true', { timeout: 12_000 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  await page.screenshot({ path: `${captureDir}/pilot-landscape-mobile.png`, fullPage: true })
+  expect(errors).toEqual([])
+})

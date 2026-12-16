@@ -1,0 +1,26 @@
+{
+  "osm": {
+    "endpoint": "https://api.openstreetmap.org/api/0.6/map.json?bbox=80.1879,12.7478,80.2047,12.7563",
+    "boundary": "https://www.openstreetmap.org/way/128920944",
+    "license": "ODbL-1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "licenseUrl": "https://www.openstreetmap.org/copyright"
+  },
+  "references": {
+    "campusMap": "https://www.ssn.edu.in/campus-map/",
+    "institutionalPlan": "https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-NAAC-SSR-2017.pdf#page=164",
+    "energyAudit": "https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9",
+    "auditorium": "https://www.ssn.edu.in/infrastructure-auditorium/"
+  },
+  "anchors": [
+    { "id": "node/5147015165", "name": "Administration Block", "reference": "energyAudit" },
+    { "id": "node/5147015166", "name": "Mechanical Block", "reference": "energyAudit" },
+    { "id": "node/5147015167", "name": "Main Auditorium", "reference": "auditorium" }
+  ],
+  "pilot": {
+    "id": "way/1435780748",
+    "name": "Career Development Centre",
+    "reference": "energyAudit",
+    "sizeM": 100
+  }
+}
