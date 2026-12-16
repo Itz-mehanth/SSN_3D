@@ -140,7 +140,7 @@ function MapControls({ data, view, focus, reset, onZoom }: {
   return null
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -148,6 +148,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   onZoom: (zoom: number) => void
   driveControls: RefObject<DriveControls>
   onDriveReport: (report: DriveReport) => void
+  driveDestination?: Point
 }) {
   const driving = view === 'drive'
   const landscape = view === 'landscape' || driving
@@ -201,7 +202,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     <>
       {driving ? (
         <Suspense fallback={null}>
-          <CampusDrive roads={data.driveRoads} anchor={data.pilot.center} controls={driveControls}
+          <CampusDrive data={data} destination={driveDestination} controls={driveControls}
             reset={reset} onReport={onDriveReport} onZoom={onZoom} />
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}

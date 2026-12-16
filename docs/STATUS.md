@@ -10,9 +10,9 @@ The asset library intake found 190 GLB files representing 42 distinct binaries. 
 
 ## Campus drive
 
-The car starts on the mapped service road near the Career Development Centre. Its connected road network contains about **7.3 km of centerlines**. The vehicle automatically follows bends, accepts turn selections at junctions, and stops at dead ends. The drive graph uses mapped roads and clips centerlines against mapped footprints. Campus access remains unverified.
+The car starts on the mapped service road near the Career Development Centre. Steering works on roads and open campus ground. Its footprint checks the campus perimeter, mapped building outlines, and tree trunks. Ground height follows the rendered road, kerb, path, or lawn layer. These are simulation boundaries and display elevations.
 
-The original [Sculta car](../assets/source/sculta/props/campus-car.sculta) exports as a 17,496 byte GLB with 564 triangles, four animated wheels and separate lamps and glazing. The browser loads the model locally. Drive has a chase camera, speedometer, trip distance, keyboard controls, and on-screen pedals and turn buttons.
+The original [Sculta car](../assets/source/sculta/props/campus-car.sculta) exports as a 17,496 byte GLB with 564 triangles, four animated wheels and separate lamps and glazing. The chase camera can orbit at road height or zoom out over the campus. The live minimap has car-follow and whole-campus views. Four hotspot buttons choose clear nearby spawn points for the CDC, Administration Block, Mechanical Block, and Main Auditorium.
 
 - [Desktop drive capture](../reports/visual-qa/campus-drive-desktop.png)
 - [Mobile drive capture](../reports/visual-qa/campus-drive-mobile.png)

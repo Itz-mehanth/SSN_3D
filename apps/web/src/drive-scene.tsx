@@ -2,27 +2,36 @@ import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { Box3, Group, Mesh, PerspectiveCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { carPose, makeDriveSpawn, stepDrive, type DriveRoad, type DriveState, type Turn } from './drive-model'
-import type { Point } from './campus-scene'
+import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, type DriveState } from './drive-model'
+import type { CampusData, Point } from './campus-scene'
 
-export type Pedal = 'forward' | 'reverse' | 'brake'
+export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake' | 'orbit-left' | 'orbit-right' | 'orbit-up' | 'orbit-down'
 export interface DriveControls {
-  keys: Set<string>
-  touches: Map<number, Pedal>
-  turn: Turn | null
+  keys: Map<string, DriveAction>
+  touches: Map<number, DriveAction>
+  orbit: number
+  pitch: number
+  zoom: number
 }
 export interface DriveReport {
   speed: number
   distance: number
-  turn: Turn | null
-  ended: boolean
+  position: Point | null
+  yaw: number
+  blocked: boolean
+  cameraDistance: number
+  cameraOrbit: number
 }
-export const idleDrive: DriveReport = { speed: 0, distance: 0, turn: null, ended: false }
+const defaultView = { orbit: 0.19, pitch: 0.11, distance: 5.8 }
+const displayPoint = (x: number, z: number): Point => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]
+const displayHeading = (angle: number) => Math.round(angle * 1000) / 1000
+export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, yaw: 0, blocked: false,
+  cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
 const carUrl = `${import.meta.env.BASE_URL}world/vehicles/campus-car.glb`
 
-export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }: {
-  roads: DriveRoad[]
-  anchor: Point
+export function CampusDrive({ data, destination, controls, reset, onReport, onZoom }: {
+  data: CampusData
+  destination?: Point
   controls: RefObject<DriveControls>
   reset: number
   onReport: (report: DriveReport) => void
@@ -30,9 +39,23 @@ export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }
 }) {
   const { scene } = useLoader(GLTFLoader, carUrl)
   const { camera, size } = useThree()
-  const spawn = useMemo(() => makeDriveSpawn(roads, [anchor[0] - 65, anchor[1] - 73], 'way/384463571'), [roads, anchor])
+  const fits = useMemo(() => makeDriveArea(data.boundary.ring, data.buildings.flatMap(({ polygons }) => polygons),
+    data.landscape.vegetation.filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
+  const rideHeight = useMemo(() => {
+    const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }
+    return makeRideHeight([
+      ...data.landscape.surfaces.map(({ kind, polygons }) => ({ height: elevations[kind], polygons })),
+      ...data.areas.map(({ polygons }) => ({ height: 0.16, polygons })),
+    ], data.routes.map(({ kind, ...route }) => ({ ...route, height: kind === 'road' ? 0.435 : 0.38 })))
+  }, [data])
+  const spawn = useMemo(() => {
+    const [x, z] = data.pilot.center
+    return findDriveSpawn(data.driveRoads, destination ?? [x - 65, z - 73], fits,
+      destination ? undefined : 'way/384463571')
+  }, [data, destination, fits])
   const state = useRef<DriveState>(null)
-  const heading = useRef(0)
+  const suspensionHeight = useRef(0)
+  const cameraView = useRef({ ...defaultView })
   const reportClock = useRef(0)
   const lastReport = useRef(idleDrive)
   const target = useMemo(() => new Vector3(), [])
@@ -62,12 +85,13 @@ export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }
   useLayoutEffect(() => {
     if (!spawn) return
     state.current = { ...spawn }
-    const pose = carPose(spawn)
-    heading.current = pose.yaw
+    suspensionHeight.current = rideHeight(spawn.x, spawn.z)
+    cameraView.current = { ...defaultView }
     for (const wheel of wheels) wheel.rotation.x = 0
-    lastReport.current = idleDrive
-    onReport(idleDrive)
-  }, [spawn, reset, onReport, wheels])
+    const initial: DriveReport = { ...idleDrive, position: displayPoint(spawn.x, spawn.z), yaw: displayHeading(spawn.yaw) }
+    lastReport.current = initial
+    onReport(initial)
+  }, [spawn, reset, onReport, wheels, rideHeight])
 
   useLayoutEffect(() => {
     if (!spawn || !(camera instanceof PerspectiveCamera)) return
@@ -80,33 +104,50 @@ export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }
     const car = state.current
     if (!car) return
     const input = controls.current
-    const touch = [...input.touches.values()]
-    const forward = input.keys.has('KeyW') || input.keys.has('ArrowUp') || touch.includes('forward')
-    const reverse = input.keys.has('KeyS') || input.keys.has('ArrowDown') || touch.includes('reverse')
-    const brake = input.keys.has('Space') || touch.includes('brake')
-    const throttle = Number(forward) - Number(reverse)
-    const dt = Math.min(delta, 0.05)
-    input.turn = stepDrive(car, dt, throttle, brake, input.turn)
-    const { x, z, yaw } = carPose(car)
-    const turn = Math.atan2(Math.sin(yaw - heading.current), Math.cos(yaw - heading.current))
-    heading.current += turn * (1 - Math.exp(-dt * 9))
-    model.position.set(x, 0.442, z)
-    model.rotation.y = heading.current
+    const actions = new Set([...input.keys.values(), ...input.touches.values()])
+    const axis = (plus: DriveAction, minus: DriveAction) => Number(actions.has(plus)) - Number(actions.has(minus))
+    const dt = Math.min(delta, 0.2)
+    const steps = Math.max(1, Math.ceil(dt / 0.04))
+    const throttle = axis('forward', 'reverse')
+    const steering = axis('left', 'right')
+    for (let step = 0; step < steps; step++) {
+      stepDrive(car, dt / steps, throttle, steering, actions.has('brake'), fits)
+    }
+    const { x, z, yaw } = car
+    suspensionHeight.current += (rideHeight(x, z) - suspensionHeight.current) * (1 - Math.exp(-dt * 15))
+    model.position.set(x, suspensionHeight.current + 0.002, z)
+    model.rotation.y = yaw
     for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.28
-    const dx = Math.sin(heading.current)
-    const dz = Math.cos(heading.current)
-    camera.position.set(x - dx * 5.7 + dz * 1.15, 1.55, z - dz * 5.7 - dx * 1.15)
-    camera.lookAt(target.set(x + dx * 10 + dz * 0.45, 1.52, z + dz * 10 - dx * 0.45))
-    reportClock.current += dt
+
+    const view = cameraView.current
+    view.orbit += axis('orbit-right', 'orbit-left') * dt * 1.65 + input.orbit
+    view.orbit = Math.atan2(Math.sin(view.orbit), Math.cos(view.orbit))
+    view.pitch = Math.min(1.46, Math.max(0.015, view.pitch + axis('orbit-up', 'orbit-down') * dt * 0.85 + input.pitch))
+    view.distance = Math.min(95, Math.max(3.6, view.distance * Math.exp(input.zoom)))
+    input.orbit = 0
+    input.pitch = 0
+    input.zoom = 0
+    const cameraYaw = yaw - view.orbit
+    const planarDistance = Math.cos(view.pitch) * view.distance
+    const lead = Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * 7 * Math.cos(view.pitch) ** 4
+    camera.position.set(x - Math.sin(cameraYaw) * planarDistance, 0.9 + Math.sin(view.pitch) * view.distance,
+      z - Math.cos(cameraYaw) * planarDistance)
+    camera.lookAt(target.set(x + Math.sin(yaw) * lead, 1.25, z + Math.cos(yaw) * lead))
+    reportClock.current += delta
     if (reportClock.current >= 0.12) {
       reportClock.current = 0
-      const report = {
+      const report: DriveReport = {
         speed: Math.round(Math.abs(car.speed) * 3.6),
         distance: Math.round(car.distance * 10) / 10,
-        turn: input.turn, ended: car.ended,
+        position: displayPoint(x, z),
+        yaw: displayHeading(yaw), blocked: car.blocked,
+        cameraDistance: Math.round(view.distance * 100) / 100,
+        cameraOrbit: Math.round(view.orbit * 1000) / 1000,
       }
       const last = lastReport.current
-      if (report.speed !== last.speed || report.distance !== last.distance || report.turn !== last.turn || report.ended !== last.ended) {
+      if (report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
+        || report.yaw !== last.yaw || report.position?.[0] !== last.position?.[0] || report.position?.[1] !== last.position?.[1]
+        || report.cameraDistance !== last.cameraDistance || report.cameraOrbit !== last.cameraOrbit) {
         lastReport.current = report
         onReport(report)
       }
