@@ -67,11 +67,23 @@ The GIS workbench identifies four candidate matches already present in the live 
 
 The CDC preview shows a tall glazed bay and a low attached wing. Confirm the orientation and whether the footprint covers both volumes before selecting a transform. Use the standalone architectural shell for that review so its baked landscape can be evaluated independently against the live roads and planting.
 
-The viewer currently uses six supplied exterior GLBs from the v0.5 library. [Placement inputs](../data/campus/model-placements.json)
+The viewer uses eight supplied exterior GLBs from the v0.5 library. [Placement inputs](../data/campus/model-placements.json)
 
 | Supplied exterior | Placement reference |
 | --- | --- |
 | Career Development Centre, CSE, and IT | Candidate way matches from the library GIS workbench. |
 | Administration Block, Mechanical Block, and Main Auditorium | Building polygons containing their named OSM landmark nodes. |
+| Electronics and Communication Engineering and Biomedical Engineering | Supplied geographic evidence identifies their OSM way and multipolygon relation. |
 
 The provisional transforms preserve horizontal model proportions, fit each visible shell inside the oriented footprint bounds, and estimate frontage using nearby mapped roads. Vertical scaling uses tagged, estimated, or model heights as available. The web scene hides the listed landscaping meshes where the pack combines them with architecture. The Campus Plan continues to show OSM footprints. Facade orientation, missing wings, and survey accuracy still need field or reference checks.
+## Supplied geographic evidence and fountain
+
+The repository retains the supplied `SSN-Campus-Geo-Data` OSM feature index, WGS84 reference points and vegetation-zone inventory in [geo-evidence](../data/campus/geo-evidence/). The importer checks feature identities against the pinned OSM snapshot, projects the reference points into the existing EPSG:32644 grid, and checks the historic inventory totals. The representative points do not determine building outlines. The inventory has no planting coordinates or zone polygons.
+
+The ECE model uses `way/525641243` and Biomedical uses `relation/19682649`. Both GLBs come from the v0.5 open world pack. The mapped outlines determine the provisional fit. Architectural proportions are retained horizontally and mapped levels guide the estimated height.
+
+The [Water Fountain pack](../assets/source/sculta/landmarks/water-fountain/) describes the pool and the flowering pergola near the CDC. The campus aerial and the supplied layout establish the relationship between those assets. The fountain uses an estimated offset from the mapped CDC footprint in the open space by the approach road. [SSN 2022 energy audit, page 9](https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9)
+
+The [Clock Tower pack](../assets/source/sculta/landmarks/clock-tower/) was distributed as `SSN-Fountain-3D-Asset-Pack`. It depicts the central monument and terraced circular plaza. The tower is centred on `way/765659607`. Both placements are provisional and use the [landmark placement inputs](../data/campus/landmark-placements.json). [SSN IDP Clock Tower photograph](https://idp.ssn.edu.in/public/assets/images/slides/2.jpg)
+
+The build removes overlapping demo ground and standalone Clock Tower approach slabs, thins repeated vine and blossom geometry, compiles each asset in strict batches, and joins and compresses the meshes for browser rendering. The normalized campus JSON records both content hashes.

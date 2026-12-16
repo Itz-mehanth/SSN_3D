@@ -2,6 +2,15 @@
 
 The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
 
+## Sculta landmarks and geographic evidence
+
+The pinned Sculta CLI compiles the Water Fountain and Clock Tower from the two supplied packs in strict scene mode. The circular plaza is the Clock Tower anchor. The Water Fountain and its flowering pergola use a separate estimated location in the approach to the CDC. Each has a Landscape close-up and Drive hotspot. Their exact position, scale, and orientation remain provisional.
+
+The supplied geographic evidence links the ECE way and Biomedical multipolygon to their asset pack exteriors, bringing the fitted building total to eight. Projected IT and CSE reference points are available as hotspots. The landscape overlay links to the 45-zone 2023 inventory and identifies the 19,316 counted entries as aggregate records. [Fountain and geo pack provenance](DATA-PROVENANCE.md#supplied-geographic-evidence-and-fountain)
+
+- [Fountain garden in the campus viewer](../reports/visual-qa/campus-fountain-garden.png)
+- [Clock Tower in the campus viewer](../reports/visual-qa/campus-clock-tower.png)
+
 ## Supplied exteriors and full-width viewer
 
 Six standalone exteriors from the v0.5 asset pack are fitted to mapped footprints for the Career Development Centre, CSE, IT, Administration Block, Mechanical Block and Main Auditorium. The importer checks the GLBs, measures the architectural meshes, estimates front orientation from the nearest road and publishes self-contained, content-hashed files. The original GLBs are preserved as project inputs. The fit is provisional and the car uses both the mapped footprints and fitted model envelopes for collision.

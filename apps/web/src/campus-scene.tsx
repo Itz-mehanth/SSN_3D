@@ -31,6 +31,11 @@ export interface CampusData {
   routes: { id: string; kind: 'road' | 'path'; lines: Point[][]; widthM: number }[]
   areas: { id: string; category: 'pitch' | 'green' | 'water'; polygons: Polygon[] }[]
   landmarks: Place[]
+  geoEvidence: {
+    referencePoints: Place[]
+    vegetation: { date: string; zoneCount: number; inventoryCount: number; reference: string }
+  }
+  scenicSpots: (Place & { model: BuildingModel; outline: Polygon[] })[]
   pilot: { id: string; name: string; sizeM: number; center: Point; ring: Point[]; reference: string;
     routes: { id: string; kind: 'road' | 'path'; access: string }[] }
   landscape: LandscapeData
@@ -109,10 +114,12 @@ function MapControls({ data, view, focus, reset, onZoom }: {
     if (!(camera instanceof OrthographicCamera)) return
     const landscape = view === 'landscape'
     const { bounds: [[minX, maxX], [minZ, maxZ]] } = data.boundary
-    const spanX = landscape ? 150 : focus ? 210 : maxX - minX
-    const spanZ = landscape ? 132 : focus ? 210 : maxZ - minZ
+    const spot = landscape && data.scenicSpots.find(({ id }) => id === focus?.id)
+    const spotSpan = spot && (spot.id === 'clock-tower' ? 88 : 50)
+    const spanX = spotSpan || (landscape ? 150 : focus ? 210 : maxX - minX)
+    const spanZ = spotSpan ? spotSpan * 0.9 : landscape ? 132 : focus ? 210 : maxZ - minZ
     const [pilotX, pilotZ] = data.pilot.center
-    const [x, z] = landscape ? [pilotX - 15, pilotZ - 14]
+    const [x, z] = landscape && !spot ? [pilotX - 15, pilotZ - 28]
       : focus?.position ?? [(minX + maxX) / 2, (minZ + maxZ) / 2]
     const zoom = Math.min(size.width / (spanX * 1.14), size.height / (spanZ * 1.26))
     const minZoom = landscape ? zoom * 0.58 : Math.min(size.width / (maxX - minX), size.height / (maxZ - minZ)) * 0.55
@@ -180,6 +187,9 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     const areas = data.areas.map(({ id, polygons, category }) => ({
       id, category, mesh: new ShapeGeometry(polygons.map(shapeFor)).rotateX(-Math.PI / 2),
     }))
+    const scenicSpots = data.scenicSpots.map(({ id, outline, model }) => ({
+      id, model, mesh: new ShapeGeometry(outline.map(shapeFor)).rotateX(-Math.PI / 2),
+    }))
     const widths = new Map<number, Point[][]>()
     for (const route of data.routes) {
       const lines = widths.get(route.widthM) ?? []
@@ -196,7 +206,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
         .rotateX(-Math.PI / 2),
     }))
-    return { ground, boundary, pilot, pilotRoof, areas, routes, buildings }
+    return { ground, boundary, pilot, pilotRoof, scenicSpots, areas, routes, buildings }
   }, [data])
 
   useEffect(() => () => {
@@ -204,7 +214,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     geometry.boundary.dispose()
     geometry.pilot.dispose()
     geometry.pilotRoof?.mesh.dispose()
-    for (const { mesh } of [...geometry.areas, ...geometry.routes, ...geometry.buildings]) mesh.dispose()
+    for (const { mesh } of [...geometry.scenicSpots, ...geometry.areas, ...geometry.routes, ...geometry.buildings]) mesh.dispose()
   }, [geometry])
 
   return (
@@ -237,6 +247,13 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <mesh key={id} geometry={mesh} position-y={0.16}>
           <meshBasicMaterial color={mapColors[category]} />
         </mesh>
+      ))}
+      {geometry.scenicSpots.map(({ id, mesh, model }) => view === 'plan' ? (
+        <mesh key={id} geometry={mesh} position-y={0.17}><meshBasicMaterial color={mapColors.green} /></mesh>
+      ) : (
+        <ExteriorFallback key={id} fallback={null}>
+          <Suspense fallback={null}><CampusExterior placement={model} /></Suspense>
+        </ExteriorFallback>
       ))}
       {geometry.routes.map(({ width, mesh }) => (
         <mesh key={width} geometry={mesh} position-y={width < 2 ? 0.38 : driving ? 0.435 : 0.28} receiveShadow={driving}>

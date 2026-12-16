@@ -12,13 +12,13 @@ npm.cmd run doctor
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite. The dev command rebuilds the campus overview from the checked-in OpenStreetMap snapshot and compiles the four Sculta fixtures. Choose aerial or plan view, drag to pan, scroll or pinch to zoom, and select a landmark to focus the map. The viewer labels the candidate boundary, heights and terrain confidence.
+Open the local URL printed by Vite. The dev command rebuilds the campus overview from the checked-in OpenStreetMap snapshot and compiles the Water Fountain, Clock Tower and fixture assets with Sculta. Choose aerial or plan view, drag to pan, scroll or pinch to zoom, and select a landmark to focus the map. The viewer labels the candidate boundary, heights and terrain confidence.
 
-Choose **Landscape** or open `/?view=landscape` for the Career Development Centre environment. Drag to orbit and scroll or pinch to zoom. The sidebar links to the photos and records what the model estimates.
+Choose **Landscape** for the Career Development Centre environment. Select **Water Fountain** or **Clock Tower** for separate close-ups. Drag to orbit and scroll or pinch to zoom. The details overlay links to the photos and historical vegetation inventory.
 
 Choose **Drive** or open `/?view=drive` to steer on or off the mapped roads. Use **W/S** to accelerate or reverse, **A/D** to steer, **Space** to brake, and **R** to reset. Drag the canvas to orbit or tilt the camera. Scroll, pinch, or use **+/−** to zoom. Open the **Drive controls & hotspots** overlay for the touch pedals and landmark jumps. The live map tracks the car and its heading.
 
-The aerial, landscape, and drive views use six supplied exterior models with provisional footprint fits. The plan view shows the mapped outlines. Map details and driving controls open over the 3D canvas.
+The aerial, landscape, and drive views use eight supplied exterior models with provisional footprint fits and two Sculta-built landmarks. The plan view shows the mapped outlines. Map details and driving controls open over the 3D canvas.
 
 ## Verify the project
 

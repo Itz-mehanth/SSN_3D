@@ -39,8 +39,10 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
 }) {
   const { scene } = useLoader(GLTFLoader, carUrl)
   const { camera, size } = useThree()
-  const fits = useMemo(() => makeDriveArea(data.boundary.ring, data.buildings.flatMap(({ polygons, model }) =>
-    model ? [...polygons, [model.envelope]] : polygons),
+  const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
+    ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
+    ...data.scenicSpots.map(({ model }) => [model.envelope]),
+  ],
     data.landscape.vegetation.filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const rideHeight = useMemo(() => {
     const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }

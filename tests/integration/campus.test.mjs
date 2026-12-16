@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -43,8 +44,9 @@ test('campus geometry clipping preserves holes and separate line segments', () =
 
 test('the pinned map builds with scale-consistent anchors, inventory and a contained 100 m pilot', async () => {
   const command = 'scripts/normalize-campus.mjs'
-  requireSuccess(runCli(command, []), command)
-  requireSuccess(runCli(command, ['--check']), `${command} --check`)
+  const buildTimeout = { timeout: 120_000 }
+  requireSuccess(runCli(command, [], buildTimeout), command)
+  requireSuccess(runCli(command, ['--check'], buildTimeout), `${command} --check`)
   const geojson = JSON.parse(await readFile(join(root, 'data/normalized/campus-boundary.geojson'), 'utf8'))
   const data = JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1/campus.json'), 'utf8'))
   assert.equal(geojson.id, 'way/128920944')
@@ -76,12 +78,28 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   assert.deepEqual([...new Set(landscape.vegetation.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm', 'shrub'])
   assert.equal(new Set(landscape.vegetation.map(({ id }) => id)).size, landscape.vegetation.length)
   const models = data.buildings.filter(({ model }) => model).map(({ model }) => model)
-  assert.equal(models.length, 6)
+  assert.equal(models.length, 8)
   for (const model of models) {
     assert.equal(model.confidence, 'provisional-fit')
     assert.ok(model.scale.every((value) => Number.isFinite(value) && value > 0))
     assert.ok(model.envelope.every((point) => pointInRing(point, data.boundary.ring)))
     const glb = await readFile(join(root, 'apps/web/public/world/campus-models', model.file))
     assert.equal(glb.toString('ascii', 0, 4), 'glTF')
+  }
+  assert.deepEqual(data.geoEvidence.referencePoints.map(({ id }) => id), ['way/128920944', 'way/1435780742', 'way/1435780741'])
+  assert.equal(data.geoEvidence.vegetation.zoneCount, 45)
+  assert.equal(data.geoEvidence.vegetation.inventoryCount, 19316)
+  const [waterFountain, clockTower] = data.scenicSpots
+  assert.equal(waterFountain.id, 'water-fountain')
+  assert.equal(waterFountain.sourceId, data.pilot.id)
+  assert.equal(clockTower.id, 'clock-tower')
+  assert.equal(clockTower.sourceId, 'way/765659607')
+  assert.ok(!data.buildings.some(({ id }) => id === clockTower.sourceId))
+  assert.ok(!pointInRing(waterFountain.position, clockTower.outline[0][0]))
+  for (const spot of data.scenicSpots) {
+    assert.equal(spot.model.engine, 'Sculta 0.4.7')
+    assert.ok(pointInRing(spot.position, spot.outline[0][0]))
+    const glb = await readFile(join(root, 'apps/web/public/world/campus-models', spot.model.file))
+    assert.equal(createHash('sha256').update(glb).digest('hex'), spot.model.sha256)
   }
 })

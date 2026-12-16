@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Box3, Mesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import validator from 'gltf-validator'
 import { root } from './sculta.mjs'
 
@@ -63,22 +64,19 @@ function nearestRoad(center, routes) {
   return nearest
 }
 
-export async function buildCampusModels(buildings, routes) {
+export async function buildCampusModels(buildings, routes, identities) {
   const config = JSON.parse(await readFile(join(root, 'data/campus/model-placements.json'), 'utf8'))
   const features = new Set()
   const files = []
-  for (const { feature, file, label, prefix, omit } of config) {
+  for (const { feature, file, label, prefix, omit, evidence } of config) {
     assert.match(file, /^[a-z0-9-]+\.glb$/)
+    if (evidence) assert.equal(identities.get(evidence), feature, `Geographic identity mismatch for ${label}`)
     assert.ok(!features.has(feature), `Duplicate model for ${feature}`)
     features.add(feature)
     const building = buildings.find(({ id }) => id === feature)
     assert.ok(building, `Missing mapped footprint for ${label}`)
     const bytes = await readFile(join(root, 'assets/supplied-campus', file))
-    const validation = await validator.validateBytes(bytes)
-    assert.equal(validation.issues.numErrors, 0, `Invalid model ${file}`)
-    assert.ok(!validation.info.resources?.some(({ storage }) => storage === 'external'), file)
-    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-    const { scene } = await new GLTFLoader().parseAsync(buffer, '')
+    const scene = await validateCampusMesh(bytes, file)
     scene.updateMatrixWorld(true)
     const box = new Box3()
     scene.traverse((node) => {
@@ -102,11 +100,24 @@ export async function buildCampusModels(buildings, routes) {
     const halfZ = size.z * horizontal / 2
     const envelope = [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ], [-halfX, -halfZ]]
       .map((point) => rotate(point, yaw).map((value, axis) => value + center[axis]))
-    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
-    const output = `${file.slice(0, -4)}-${hash}.glb`
-    building.model = { label, file: output, center, yaw, pivot: pivot.toArray(),
+    const output = publishCampusMesh(bytes, file)
+    building.model = { label, file: output.file, center, yaw, pivot: pivot.toArray(),
       scale: [horizontal, vertical, horizontal], envelope, prefix, omit, confidence: 'provisional-fit' }
-    files.push([join(root, 'apps/web/public/world/campus-models', output), bytes])
+    files.push(output.artifact)
   }
   return files
+}
+
+export async function validateCampusMesh(bytes, file) {
+  const validation = await validator.validateBytes(bytes)
+  assert.equal(validation.issues.numErrors, 0, `Invalid model ${file}: ${JSON.stringify(validation.issues.messages.slice(0, 4))}`)
+  assert.ok(!validation.info.resources?.some(({ storage }) => storage === 'external'), file)
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '')).scene
+}
+
+export function publishCampusMesh(bytes, file) {
+  const hash = createHash('sha256').update(bytes).digest('hex')
+  const filename = `${file.slice(0, -4)}-${hash.slice(0, 12)}.glb`
+  return { file: filename, sha256: hash, artifact: [join(root, 'apps/web/public/world/campus-models', filename), bytes] }
 }

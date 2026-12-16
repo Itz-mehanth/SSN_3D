@@ -1,0 +1,59 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.1961,
+          12.75219
+        ]
+      },
+      "properties": {
+        "name": "campus",
+        "osm_type": "way",
+        "osm_id": 128920944,
+        "source": "https://www.openstreetmap.org/way/128920944",
+        "status": "representative point, not surveyed",
+        "coordinate_source": "GeoView OSM-derived"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.19677,
+          12.75154
+        ]
+      },
+      "properties": {
+        "name": "IT",
+        "osm_type": "way",
+        "osm_id": 1435780742,
+        "source": "https://www.openstreetmap.org/way/1435780742",
+        "status": "representative point, not surveyed",
+        "coordinate_source": "GeoView OSM-derived"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.19721,
+          12.75154
+        ]
+      },
+      "properties": {
+        "name": "CSE",
+        "osm_type": "way",
+        "osm_id": 1435780741,
+        "source": "https://www.openstreetmap.org/way/1435780741",
+        "status": "representative point, not surveyed",
+        "coordinate_source": "previous V0.3 reference dataset; recheck"
+      }
+    }
+  ]
+}

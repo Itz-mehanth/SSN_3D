@@ -1,0 +1,12 @@
+﻿name,osm_type,osm_id,latitude,longitude,source,status,coordinate_source
+campus,way,128920944,12.75219,80.1961,https://www.openstreetmap.org/way/128920944,"representative point, not surveyed",GeoView OSM-derived
+CDC,way,1435780748,,,https://www.openstreetmap.org/way/1435780748,mapped identity only; geometry pending,
+CSE annex,way,1435780743,,,https://www.openstreetmap.org/way/1435780743,mapped identity only; geometry pending,
+IT,way,1435780742,12.75154,80.19677,https://www.openstreetmap.org/way/1435780742,"representative point, not surveyed",GeoView OSM-derived
+CSE,way,1435780741,12.75154,80.19721,https://www.openstreetmap.org/way/1435780741,"representative point, not surveyed",previous V0.3 reference dataset; recheck
+Administration,node,5147015165,,,https://www.openstreetmap.org/node/5147015165,mapped identity only; geometry pending,
+ECE,way,525641243,,,https://www.openstreetmap.org/way/525641243,mapped identity only; geometry pending,
+Mechanical,node,5147015166,,,https://www.openstreetmap.org/node/5147015166,mapped identity only; geometry pending,
+Civil and EEE,relation,19682650,,,https://www.openstreetmap.org/relation/19682650,mapped identity only; geometry pending,
+Biomedical,relation,19682649,,,https://www.openstreetmap.org/relation/19682649,mapped identity only; geometry pending,
+Research centre,node,8867325103,,,https://www.openstreetmap.org/node/8867325103,mapped identity only; geometry pending,
