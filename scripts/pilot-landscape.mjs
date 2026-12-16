@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import polygonClipping from 'polygon-clipping'
 import { clipLine, clipPolygons, pointInRing, rounded } from './campus-geometry.mjs'
 
-const contains = (point, [outer, ...holes]) =>
+export const contains = (point, [outer, ...holes]) =>
   pointInRing(point, outer) && !holes.some((hole) => pointInRing(point, hole))
 
-function distanceToLine([x, z], line) {
+export function distanceToLine([x, z], line) {
   return Math.min(...line.slice(1).map(([bx, bz], index) => {
     const [ax, az] = line[index]
     const dx = bx - ax
@@ -16,7 +16,7 @@ function distanceToLine([x, z], line) {
   }))
 }
 
-function bufferLines(lines, radius) {
+export function bufferLines(lines, radius) {
   const parts = []
   for (const line of lines) {
     for (const [x, z] of line) {
@@ -40,12 +40,12 @@ function bufferLines(lines, radius) {
   return parts.length ? polygonClipping.union(...parts) : []
 }
 
-function merge(polygons) {
+export function merge(polygons) {
   const present = polygons.filter((part) => part.length)
   return present.length ? polygonClipping.union(...present) : []
 }
 
-const roundPolygons = (polygons) => polygons.map((polygon) => polygon.map((ring) => ring.map(rounded)))
+export const roundPolygons = (polygons) => polygons.map((polygon) => polygon.map((ring) => ring.map(rounded)))
 
 export function clearLandmarkPlanting(vegetation, scenicSpots) {
   const envelopes = scenicSpots.map(({ model }) => model.envelope)

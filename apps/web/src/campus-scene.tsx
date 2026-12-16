@@ -115,11 +115,12 @@ function MapControls({ data, view, focus, reset, onZoom }: {
     const landscape = view === 'landscape'
     const { bounds: [[minX, maxX], [minZ, maxZ]] } = data.boundary
     const spot = landscape && data.scenicSpots.find(({ id }) => id === focus?.id)
+    const parkFocus = landscape && focus?.id === data.landscape.park.id
     const spotSpan = spot && (spot.id === 'clock-tower' ? 88 : 50)
-    const spanX = spotSpan || (landscape ? 150 : focus ? 210 : maxX - minX)
-    const spanZ = spotSpan ? spotSpan * 0.9 : landscape ? 132 : focus ? 210 : maxZ - minZ
+    const spanX = parkFocus ? 335 : spotSpan || (landscape ? 150 : focus ? 210 : maxX - minX)
+    const spanZ = parkFocus ? 118 : spotSpan ? spotSpan * 0.9 : landscape ? 132 : focus ? 210 : maxZ - minZ
     const [pilotX, pilotZ] = data.pilot.center
-    const [x, z] = landscape && !spot ? [pilotX - 15, pilotZ - 28]
+    const [x, z] = landscape && !spot && !parkFocus ? [pilotX - 15, pilotZ - 28]
       : focus?.position ?? [(minX + maxX) / 2, (minZ + maxZ) / 2]
     const zoom = Math.min(size.width / (spanX * 1.14), size.height / (spanZ * 1.26))
     const minZoom = landscape ? zoom * 0.58 : Math.min(size.width / (maxX - minX), size.height / (maxZ - minZ)) * 0.55
@@ -130,7 +131,8 @@ function MapControls({ data, view, focus, reset, onZoom }: {
       // ground even after zooming out and orbiting toward the horizon.
       const halfHeight = size.height / (2 * minZoom)
       const distance = Math.max(850, (halfHeight + 85) / Math.cos(maxLandscapePolar))
-      camera.position.copy(new Vector3(-128, 113, -124).setLength(distance)).add(new Vector3(x, 0, z))
+      const angle = parkFocus ? new Vector3(0, 165, 85) : new Vector3(-128, 113, -124)
+      camera.position.copy(angle.setLength(distance)).add(new Vector3(x, 0, z))
     }
     else camera.position.set(x, view === 'aerial' ? 1120 : 1300, z + (view === 'aerial' ? 630 : 0.1))
     camera.updateProjectionMatrix()
@@ -190,6 +192,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     const scenicSpots = data.scenicSpots.map(({ id, outline, model }) => ({
       id, model, mesh: new ShapeGeometry(outline.map(shapeFor)).rotateX(-Math.PI / 2),
     }))
+    const parkPaths = new ShapeGeometry(data.landscape.park.paths.map(shapeFor)).rotateX(-Math.PI / 2)
     const widths = new Map<number, Point[][]>()
     for (const route of data.routes) {
       const lines = widths.get(route.widthM) ?? []
@@ -206,7 +209,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
         .rotateX(-Math.PI / 2),
     }))
-    return { ground, boundary, pilot, pilotRoof, scenicSpots, areas, routes, buildings }
+    return { ground, boundary, pilot, pilotRoof, scenicSpots, parkPaths, areas, routes, buildings }
   }, [data])
 
   useEffect(() => () => {
@@ -214,6 +217,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     geometry.boundary.dispose()
     geometry.pilot.dispose()
     geometry.pilotRoof?.mesh.dispose()
+    geometry.parkPaths.dispose()
     for (const { mesh } of [...geometry.scenicSpots, ...geometry.areas, ...geometry.routes, ...geometry.buildings]) mesh.dispose()
   }, [geometry])
 
@@ -279,6 +283,10 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       </mesh>
       {landscape && <PilotLandscape data={data.landscape} street={driving} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
+      {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
+      {view === 'aerial' && <mesh geometry={geometry.parkPaths} position-y={0.46}>
+        <meshBasicMaterial color={mapColors.roads} />
+      </mesh>}
       {!landscape && <mesh geometry={geometry.pilot} position-y={0.64} renderOrder={4}>
         <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} depthTest={false} depthWrite={false} />
       </mesh>}

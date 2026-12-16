@@ -2,6 +2,12 @@
 
 The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
 
+## Vama Sundari Park
+
+The Clock Tower grounds have a denser inventory-guided canopy, a paved east promenade with two planted medians, and an estimated fork in the west paths. The Vama Sundari Park view frames the full layout. Browser geometry uses the mapped green area and east path centerlines. Plant positions and the supplementary path dimensions remain provisional. [Park placement provenance](DATA-PROVENANCE.md#vama-sundari-park)
+
+- [Park overview](../reports/visual-qa/campus-vama-sundari-park.png)
+
 ## Inventory-guided roadside planting
 
 The main-road and CSE/IT corridors now include 190 estimated palms and broadleaf trees sampled from the supplied 2023 species counts. The aerial, landscape, and drive views share compact tree geometry across spatial batches that the renderer culls independently. The car checks the generated trunks for collision, and close grass follows the camera into the new verge strips. The mapped centerlines, estimated setback, and seed make the same placements rebuild offline. [Roadside planting provenance](DATA-PROVENANCE.md#roadside-planting)
