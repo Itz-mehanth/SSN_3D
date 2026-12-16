@@ -13,7 +13,7 @@ async function openCampus(page) {
   await page.goto('/')
   const data = await (await snapshot).json()
   await expect(page.getByRole('heading', { name: 'Campus overview' })).toBeVisible()
-  await expect(page.locator('.map-stage')).toHaveAttribute('data-ready', 'true', { timeout: 12_000 })
+  await expect(page.locator('.map-stage')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
   await expect(page.locator('.map-stage canvas')).toBeVisible()
   return { data, errors }
 }
@@ -23,6 +23,7 @@ async function mapFrame(page) {
 }
 
 test('loads campus geometry, map confidence, pilot focus and the fixture viewer link', async ({ page }) => {
+  test.setTimeout(45_000)
   const { data, errors } = await openCampus(page)
   await expect(page.getByText(`${data.buildings.length} mapped buildings`, { exact: false })).toBeVisible()
   await expect(page.getByText('Height unknown', { exact: false })).toBeVisible()

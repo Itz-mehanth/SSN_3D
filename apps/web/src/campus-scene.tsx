@@ -5,9 +5,10 @@ import {
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { PilotLandscape, type LandscapeData } from './landscape-scene'
+import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, terrainTextures, type LandscapeData } from './landscape-scene'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
 import type { DriveRoad } from './drive-model'
+import { StreetLight } from './street-light'
 
 export type Point = [number, number]
 type Polygon = Point[][]
@@ -84,6 +85,17 @@ function stripGeometry(lines: Point[][], width: number) {
   return geometry
 }
 
+function worldUvs(mesh: BufferGeometry, tileM: number) {
+  const positions = mesh.getAttribute('position')
+  const uv = new Float32Array(positions.count * 2)
+  for (let i = 0; i < positions.count; i++) {
+    uv[i * 2] = positions.getX(i) / tileM
+    uv[i * 2 + 1] = positions.getZ(i) / tileM
+  }
+  mesh.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  return mesh
+}
+
 function MapControls({ data, view, focus, reset, onZoom }: {
   data: CampusData
   view: MapView
@@ -139,8 +151,15 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
 }) {
   const driving = view === 'drive'
   const landscape = view === 'landscape' || driving
+  const streetPavement = useMemo(() => driving ? terrainTextures('asphalt') : undefined, [driving])
+  const roadsideGround = useMemo(() => driving ? terrainTextures('soil') : undefined, [driving])
+  useEffect(() => () => {
+    for (const surface of [streetPavement, roadsideGround]) {
+      if (surface) for (const texture of Object.values(surface)) texture.dispose()
+    }
+  }, [streetPavement, roadsideGround])
   const geometry = useMemo(() => {
-    const ground = new ShapeGeometry(shapeFor([data.boundary.ring])).rotateX(-Math.PI / 2)
+    const ground = worldUvs(new ShapeGeometry(shapeFor([data.boundary.ring])).rotateX(-Math.PI / 2), groundTileM)
     const boundary = stripGeometry([data.boundary.ring], 2.5)
     const pilot = stripGeometry([data.pilot.ring], 2)
     const pilotBuilding = data.buildings.find(({ id }) => id === data.pilot.id)
@@ -157,7 +176,11 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       lines.push(...route.lines)
       widths.set(route.widthM, lines)
     }
-    const routes = [...widths].map(([width, lines]) => ({ width, mesh: stripGeometry(lines, width) }))
+    const routes = [...widths].map(([width, lines]) => {
+      const mesh = worldUvs(stripGeometry(lines, width), asphaltTileM)
+      mesh.computeVertexNormals()
+      return { width, mesh }
+    })
     const buildings = data.buildings.map(({ id, polygons, height }) => ({
       id, confidence: height.confidence,
       mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
@@ -183,10 +206,11 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
       <color attach="background" args={[landscape ? '#e3eacb' : '#e8ece2']} />
-      <hemisphereLight args={landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
-      {landscape ? (
+      <hemisphereLight args={driving ? ['#d9e9ff', '#82916a', 1.55]
+        : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
+      {driving ? <StreetLight /> : landscape ? (
         <directionalLight position={[-92, 155, -68]} color="#fff3d9" intensity={2.55}
-          castShadow shadow-mapSize={driving ? [1024, 1024] : [2048, 2048]} shadow-camera-left={-136} shadow-camera-right={136}
+          castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-136} shadow-camera-right={136}
           shadow-camera-top={136} shadow-camera-bottom={-136} shadow-camera-near={10} shadow-camera-far={380}
           shadow-normalBias={0.13} />
       ) : (
@@ -196,7 +220,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
           shadow-normalBias={0.45} />
       )}
       <mesh geometry={geometry.ground} receiveShadow>
-        <meshStandardMaterial color={landscape ? '#a7ad7d' : '#b4c4a3'} roughness={1} />
+        <meshStandardMaterial color={roadsideGround ? '#fff' : landscape ? '#a7ad7d' : '#b4c4a3'}
+          map={roadsideGround?.map} roughness={1} />
       </mesh>
       {geometry.areas.map(({ id, category, mesh }) => (
         <mesh key={id} geometry={mesh} position-y={0.16}>
@@ -204,10 +229,10 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         </mesh>
       ))}
       {geometry.routes.map(({ width, mesh }) => (
-        <mesh key={width} geometry={mesh} position-y={width < 2 ? 0.38 : 0.28}>
-          <meshBasicMaterial color={driving
-            ? (width < 2 ? '#c6bba1' : '#a6a498')
-            : (width < 2 ? mapColors.paths : mapColors.roads)} side={DoubleSide} />
+        <mesh key={width} geometry={mesh} position-y={width < 2 ? 0.38 : driving ? 0.435 : 0.28} receiveShadow={driving}>
+          {streetPavement && width >= 2
+            ? <meshStandardMaterial {...streetPavement} bumpScale={asphaltRelief} roughness={1} side={DoubleSide} />
+            : <meshBasicMaterial color={width < 2 ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
         </mesh>
       ))}
       {geometry.buildings.map(({ id, mesh, confidence }) => (
@@ -218,7 +243,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       <mesh geometry={geometry.boundary} position-y={0.62}>
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
-      {landscape && <PilotLandscape data={data.landscape} />}
+      {landscape && <PilotLandscape data={data.landscape} street={driving} />}
       {!landscape && <mesh geometry={geometry.pilot} position-y={0.64} renderOrder={4}>
         <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} depthTest={false} depthWrite={false} />
       </mesh>}

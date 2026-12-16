@@ -132,8 +132,9 @@ export function CampusApp() {
         <section className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div className="map-stage" data-ready={Boolean(data && zoom > 0)} data-zoom={zoom}>
             {data ? (
-              <Canvas orthographic shadows="percentage" frameloop={driving ? 'always' : 'demand'} dpr={[1, 1.5]}
-                camera={{ near: 0.1, far: 4000 }}
+              <Canvas key={driving ? 'street' : 'map'} orthographic={!driving} shadows="percentage"
+                frameloop={driving ? 'always' : 'demand'} dpr={[1, 1.5]}
+                camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ data, view, focus, reset, driveControls }} onZoom={setZoom} onDriveReport={setDrive} />
               </Canvas>
