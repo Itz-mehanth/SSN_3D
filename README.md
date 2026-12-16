@@ -16,7 +16,9 @@ Open the local URL printed by Vite. The dev command rebuilds the campus overview
 
 Choose **Landscape** or open `/?view=landscape` for the Career Development Centre environment. Drag to orbit and scroll or pinch to zoom. The sidebar links to the photos and records what the model estimates.
 
-Choose **Drive** or open `/?view=drive` to steer on or off the mapped roads. Use **W/S** to accelerate or reverse, **A/D** to steer, **Space** to brake, and **R** to reset. Use the **arrow keys** to orbit or raise and lower the camera. The **mouse wheel** and **+/−** change camera distance. The on-screen controls support touch. The live map tracks the car and its heading, and the hotspot list jumps to a clear nearby spawn.
+Choose **Drive** or open `/?view=drive` to steer on or off the mapped roads. Use **W/S** to accelerate or reverse, **A/D** to steer, **Space** to brake, and **R** to reset. Drag the canvas to orbit or tilt the camera. Scroll, pinch, or use **+/−** to zoom. Open the **Drive controls & hotspots** overlay for the touch pedals and landmark jumps. The live map tracks the car and its heading.
+
+The aerial, landscape, and drive views use six supplied exterior models with provisional footprint fits. The plan view shows the mapped outlines. Map details and driving controls open over the 3D canvas.
 
 ## Verify the project
 

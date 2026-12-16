@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { buildPilotLandscape } from './pilot-landscape.mjs'
+import { buildCampusModels } from './campus-models.mjs'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -179,6 +180,7 @@ const boundaryGeoJSON = {
   geometry: { type: 'Polygon', coordinates: [geographicRing] },
 }
 const landscape = buildPilotLandscape({ data: metadata, layout: landscapeLayout })
+const campusModels = await buildCampusModels(buildings, routes)
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
@@ -186,6 +188,7 @@ const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 
 const outputs = [
+  ...campusModels,
   [join(root, 'data/normalized/campus-boundary.geojson'), `${JSON.stringify(boundaryGeoJSON)}\n`],
   [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads })}\n`],
 ]
@@ -193,7 +196,8 @@ const check = process.argv[2] === '--check'
 assert.ok(process.argv.length === 2 || (process.argv.length === 3 && check), 'Usage: node scripts/normalize-campus.mjs [--check]')
 for (const [file, content] of outputs) {
   if (check) {
-    assert.equal(await readFile(file, 'utf8'), content, `Regenerate ${file} with npm run data:normalize`)
+    if (typeof content === 'string') assert.equal(await readFile(file, 'utf8'), content, `Regenerate ${file}`)
+    else assert.ok((await readFile(file)).equals(content), `Regenerate ${file}`)
     continue
   }
   await mkdir(dirname(file), { recursive: true })
@@ -208,3 +212,4 @@ for (const [file, content] of outputs) {
 console.log(`${check ? 'Verified' : 'Normalized'} ${buildings.length} footprints, ${routes.length} roads and paths, ${areas.length} areas, ${landmarks.length} named map anchors and a ${pilot.sizeM} m candidate pilot.`)
 console.log(`Candidate boundary: ${metadata.boundary.areaM2} m². ${metadata.inventory.outside.length} source features outside the boundary; ${omitted.length} omitted for geometry issues.`)
 console.log(`Pilot landscape: ${landscape.routeIds.length} route centerlines, ${landscape.vegetation.length} reference-guided plantings.`)
+console.log(`Campus exteriors: ${campusModels.length} supplied GLBs fitted to mapped footprints.`)

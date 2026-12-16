@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Box3, Mesh, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import validator from 'gltf-validator'
+import { root } from './sculta.mjs'
+
+function rotate([x, z], angle) {
+  return [x * Math.cos(angle) + z * Math.sin(angle), -x * Math.sin(angle) + z * Math.cos(angle)]
+}
+
+function frameFootprint(polygons, size) {
+  const points = polygons.flat(2)
+  let best
+  for (const [ring] of polygons) {
+    for (let i = 1; i < ring.length; i++) {
+      const [ax, az] = ring[i - 1]
+      const [bx, bz] = ring[i]
+      if (ax === bx && az === bz) continue
+      const edge = Math.atan2(az - bz, bx - ax)
+      for (const yaw of [edge, edge + Math.PI / 2]) {
+        const projected = points.map((point) => rotate(point, -yaw))
+        const x = projected.map(([value]) => value)
+        const z = projected.map(([, value]) => value)
+        const [minX, maxX, minZ, maxZ] = [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)]
+        const spanX = maxX - minX
+        const spanZ = maxZ - minZ
+        const area = spanX * spanZ
+        const fit = Math.min(spanX / size.x, spanZ / size.z)
+        if (!best || area < best.area - 0.5 || (Math.abs(area - best.area) <= 0.5 && fit > best.fit)) {
+          best = { yaw, area, fit, center: rotate([(minX + maxX) / 2, (minZ + maxZ) / 2], yaw) }
+        }
+      }
+    }
+  }
+  return best
+}
+
+function nearestRoad(center, routes) {
+  let nearest
+  let distance = Infinity
+  for (const { kind, lines } of routes) {
+    if (kind !== 'road') continue
+    for (const line of lines) {
+      for (let i = 1; i < line.length; i++) {
+        const [ax, az] = line[i - 1]
+        const dx = line[i][0] - ax
+        const dz = line[i][1] - az
+        const lengthSquared = dx * dx + dz * dz
+        if (!lengthSquared) continue
+        const part = Math.max(0, Math.min(1, ((center[0] - ax) * dx + (center[1] - az) * dz) / lengthSquared))
+        const point = [ax + part * dx, az + part * dz]
+        const separation = Math.hypot(point[0] - center[0], point[1] - center[1])
+        if (separation < distance) {
+          distance = separation
+          nearest = point
+        }
+      }
+    }
+  }
+  return nearest
+}
+
+export async function buildCampusModels(buildings, routes) {
+  const config = JSON.parse(await readFile(join(root, 'data/campus/model-placements.json'), 'utf8'))
+  const features = new Set()
+  const files = []
+  for (const { feature, file, label, prefix, omit } of config) {
+    assert.match(file, /^[a-z0-9-]+\.glb$/)
+    assert.ok(!features.has(feature), `Duplicate model for ${feature}`)
+    features.add(feature)
+    const building = buildings.find(({ id }) => id === feature)
+    assert.ok(building, `Missing mapped footprint for ${label}`)
+    const bytes = await readFile(join(root, 'assets/supplied-campus', file))
+    const validation = await validator.validateBytes(bytes)
+    assert.equal(validation.issues.numErrors, 0, `Invalid model ${file}`)
+    assert.ok(!validation.info.resources?.some(({ storage }) => storage === 'external'), file)
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    const { scene } = await new GLTFLoader().parseAsync(buffer, '')
+    scene.updateMatrixWorld(true)
+    const box = new Box3()
+    scene.traverse((node) => {
+      if (node instanceof Mesh && (!prefix || node.name.startsWith(prefix)) && !omit.includes(node.name)) {
+        box.union(new Box3().setFromObject(node, true))
+      }
+    })
+    const size = box.getSize(new Vector3())
+    assert.ok(size.toArray().every((value) => Number.isFinite(value) && value > 0), file)
+    const { center, fit, yaw: initialYaw } = frameFootprint(building.polygons, size)
+    const frontage = nearestRoad(center, routes)
+    const towardRoad = frontage && (frontage[0] - center[0]) * Math.sin(initialYaw)
+      + (frontage[1] - center[1]) * Math.cos(initialYaw)
+    const yaw = towardRoad < 0 ? initialYaw + Math.PI : initialYaw
+    const horizontal = Math.min(1.28, fit * 0.96)
+    const vertical = building.height.confidence === 'unknown' ? Math.min(1, horizontal * 1.35)
+      : Math.max(0.58, Math.min(1.32, building.height.metres / size.y))
+    const pivot = box.getCenter(new Vector3())
+    pivot.y = box.min.y
+    const halfX = size.x * horizontal / 2
+    const halfZ = size.z * horizontal / 2
+    const envelope = [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ], [-halfX, -halfZ]]
+      .map((point) => rotate(point, yaw).map((value, axis) => value + center[axis]))
+    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+    const output = `${file.slice(0, -4)}-${hash}.glb`
+    building.model = { label, file: output, center, yaw, pivot: pivot.toArray(),
+      scale: [horizontal, vertical, horizontal], envelope, prefix, omit, confidence: 'provisional-fit' }
+    files.push([join(root, 'apps/web/public/world/campus-models', output), bytes])
+  }
+  return files
+}

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, type DriveState } from './drive-model'
 import type { CampusData, Point } from './campus-scene'
 
-export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake' | 'orbit-left' | 'orbit-right' | 'orbit-up' | 'orbit-down'
+export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake'
 export interface DriveControls {
   keys: Map<string, DriveAction>
   touches: Map<number, DriveAction>
@@ -39,7 +39,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
 }) {
   const { scene } = useLoader(GLTFLoader, carUrl)
   const { camera, size } = useThree()
-  const fits = useMemo(() => makeDriveArea(data.boundary.ring, data.buildings.flatMap(({ polygons }) => polygons),
+  const fits = useMemo(() => makeDriveArea(data.boundary.ring, data.buildings.flatMap(({ polygons, model }) =>
+    model ? [...polygons, [model.envelope]] : polygons),
     data.landscape.vegetation.filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const rideHeight = useMemo(() => {
     const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }
@@ -120,9 +121,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.28
 
     const view = cameraView.current
-    view.orbit += axis('orbit-right', 'orbit-left') * dt * 1.65 + input.orbit
+    view.orbit += input.orbit
     view.orbit = Math.atan2(Math.sin(view.orbit), Math.cos(view.orbit))
-    view.pitch = Math.min(1.46, Math.max(0.015, view.pitch + axis('orbit-up', 'orbit-down') * dt * 0.85 + input.pitch))
+    view.pitch = Math.min(1.46, Math.max(0.015, view.pitch + input.pitch))
     view.distance = Math.min(95, Math.max(3.6, view.distance * Math.exp(input.zoom)))
     input.orbit = 0
     input.pitch = 0

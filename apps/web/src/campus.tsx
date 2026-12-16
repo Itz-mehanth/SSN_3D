@@ -8,7 +8,6 @@ const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
 const snapshotDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', Space: 'brake',
-  ArrowLeft: 'orbit-left', ArrowRight: 'orbit-right', ArrowUp: 'orbit-up', ArrowDown: 'orbit-down',
 }
 const mapNotes = [
   { color: mapColors['estimated-from-levels'], label: 'Height estimated from floor count' },
@@ -57,6 +56,7 @@ export function CampusApp() {
   const focus = places.find(({ id }) => id === selected)
   const landscape = view === 'landscape'
   const driving = view === 'drive'
+  const exteriorCount = data?.buildings.filter(({ model }) => model).length ?? 0
   const scaleM = [200, 100, 50, 20, 10].find((metres) => metres * zoom <= 104) ?? 10
   const footprintCount = data?.buildings.length
   function goTo(place?: Place) {
@@ -77,12 +77,14 @@ export function CampusApp() {
     mapRef.current?.focus({ preventScroll: true })
     const input = driveControls.current
     const stage = stageRef.current
+    const pointers = new Map<number, [number, number]>()
     const clear = () => {
       input.keys.clear()
       input.touches.clear()
       input.orbit = 0
       input.pitch = 0
       input.zoom = 0
+      pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -92,12 +94,6 @@ export function CampusApp() {
       if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return
       event.preventDefault()
       if (action) input.keys.set(event.code, action)
-      if (!event.repeat) {
-        if (action === 'orbit-left') input.orbit -= 0.19
-        if (action === 'orbit-right') input.orbit += 0.19
-        if (action === 'orbit-up') input.pitch += 0.12
-        if (action === 'orbit-down') input.pitch -= 0.12
-      }
       if (zoomKey) input.zoom += zoomKey * 0.18
       if (event.code === 'KeyR' && !event.repeat) {
         clear()
@@ -106,22 +102,55 @@ export function CampusApp() {
       }
     }
     const keyup = (event: KeyboardEvent) => input.keys.delete(event.code)
+    const isDriveCanvas = (target: EventTarget | null): target is HTMLCanvasElement =>
+      target instanceof HTMLCanvasElement && !target.closest('.drive-map-overlay')
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey || !(event.target instanceof HTMLCanvasElement)) return
+      if (event.ctrlKey || event.metaKey || !isDriveCanvas(event.target)) return
       event.preventDefault()
       input.zoom += Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * 0.0015, 0.28)
     }
+    const startDrag = (event: PointerEvent) => {
+      if (event.button !== 0 || !isDriveCanvas(event.target)) return
+      event.target.setPointerCapture(event.pointerId)
+      pointers.set(event.pointerId, [event.clientX, event.clientY])
+    }
+    const drag = (event: PointerEvent) => {
+      const old = pointers.get(event.pointerId)
+      if (!old) return
+      const position: [number, number] = [event.clientX, event.clientY]
+      const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1]
+      if (other) {
+        const before = Math.hypot(old[0] - other[0], old[1] - other[1])
+        const after = Math.hypot(position[0] - other[0], position[1] - other[1])
+        if (before > 4 && after > 4) input.zoom += Math.log(before / after)
+      } else {
+        input.orbit -= (position[0] - old[0]) * 0.008
+        input.pitch += (position[1] - old[1]) * 0.006
+      }
+      pointers.set(event.pointerId, position)
+    }
+    const endDrag = (event: PointerEvent) => pointers.delete(event.pointerId)
     window.addEventListener('keydown', keydown)
     window.addEventListener('keyup', keyup)
     window.addEventListener('blur', clear)
     document.addEventListener('visibilitychange', clear)
     stage?.addEventListener('wheel', wheel, { passive: false })
+    stage?.addEventListener('pointerdown', startDrag)
+    stage?.addEventListener('pointermove', drag)
+    stage?.addEventListener('pointerup', endDrag)
+    stage?.addEventListener('pointercancel', endDrag)
+    stage?.addEventListener('lostpointercapture', endDrag)
     return () => {
       window.removeEventListener('keydown', keydown)
       window.removeEventListener('keyup', keyup)
       window.removeEventListener('blur', clear)
       document.removeEventListener('visibilitychange', clear)
       stage?.removeEventListener('wheel', wheel)
+      stage?.removeEventListener('pointerdown', startDrag)
+      stage?.removeEventListener('pointermove', drag)
+      stage?.removeEventListener('pointerup', endDrag)
+      stage?.removeEventListener('pointercancel', endDrag)
+      stage?.removeEventListener('lostpointercapture', endDrag)
       clear()
     }
   }, [driving])
@@ -143,13 +172,10 @@ export function CampusApp() {
         <a className="brand" href={import.meta.env.BASE_URL}><span className="brand-mark" aria-hidden="true">S</span> SSN World</a>
         <a className="view-link" href="?view=fixtures">Fixture viewer</a>
       </header>
-      <main className="campus-layout">
+      <main className="campus-layout" data-view={view}>
         <div className="campus-intro">
           <p className="campus-location">Kalavakkam, Tamil Nadu</p>
           <h1>{driving ? 'Campus drive' : landscape ? 'CDC landscape' : 'Campus overview'}</h1>
-          <p className="campus-summary">{driving ? 'Steer freely across campus, follow your position on the map, or jump to a landmark.' : landscape
-            ? 'Pilot roads, walkways, and planting around the Career Development Centre.'
-            : 'Mapped buildings, roads, and paths shown as a coarse 3D model.'}</p>
         </div>
         <section className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className="map-stage" data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
@@ -188,12 +214,8 @@ export function CampusApp() {
                 <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
               </div>
             )}
-            {data && driving && <div className="drive-camera" aria-label="Camera controls"
+            {data && driving && <div className="drive-camera" aria-label="Camera zoom"
               data-distance={drive.cameraDistance} data-orbit={drive.cameraOrbit}>
-              <button type="button" aria-label="Orbit left" onClick={() => { driveControls.current.orbit -= 0.31 }}>←</button>
-              <button type="button" aria-label="Raise camera" onClick={() => { driveControls.current.pitch += 0.18 }}>↑</button>
-              <button type="button" aria-label="Lower camera" onClick={() => { driveControls.current.pitch -= 0.18 }}>↓</button>
-              <button type="button" aria-label="Orbit right" onClick={() => { driveControls.current.orbit += 0.31 }}>→</button>
               <button type="button" aria-label="Zoom in" onClick={() => { driveControls.current.zoom -= 0.24 }}>+</button>
               <button type="button" aria-label="Zoom out" onClick={() => { driveControls.current.zoom += 0.24 }}>−</button>
             </div>}
@@ -207,11 +229,13 @@ export function CampusApp() {
             </>}
           </div>
           <footer className="map-caption">
-            <span>{driving ? 'WASD to drive · Arrow keys to orbit · Scroll to zoom' : landscape ? 'Drag to orbit · Right-drag to pan · Scroll or pinch to zoom' : 'Drag to pan · Scroll or pinch to zoom'}</span>
+            <span>{driving ? 'WASD to drive · Drag to orbit · Scroll or pinch to zoom' : landscape ? 'Drag to orbit · Right-drag to pan · Scroll or pinch to zoom' : 'Drag to pan · Scroll or pinch to zoom'}</span>
             {data && <a href={data.source.licenseUrl}>{data.source.attribution}</a>}
           </footer>
         </section>
-        <aside className="campus-details">
+        {data && <details className="campus-details" key={view}>
+          <summary>{driving ? 'Drive controls & hotspots' : landscape ? 'Landscape details' : 'Landmarks & map details'}</summary>
+          <div className="campus-detail-content">
           {data && driving && <>
             <section className="campus-places" aria-labelledby="drive-controls">
               <h2 id="drive-controls">Driving controls</h2>
@@ -250,7 +274,7 @@ export function CampusApp() {
                 <div><dt>Roads and paths</dt><dd>Mapped centerlines. Widths and surface finishes are estimated.</dd></div>
                 <div><dt>Planting</dt><dd>{data.landscape.vegetation.length} photo-guided placements in mapped green areas. Exact locations and species are unverified.</dd></div>
                 <div><dt>Terrain</dt><dd>Flat base. The mapped approach has unverified access.</dd></div>
-                <div><dt>Buildings</dt><dd>Schematic volumes from mapped footprints.</dd></div>
+                <div><dt>Buildings</dt><dd>{exteriorCount} supplied exteriors with provisional placement. Other footprints use schematic volumes.</dd></div>
               </dl>
             </section>
           </>}
@@ -285,11 +309,12 @@ export function CampusApp() {
               <p>Flat terrain. Road and path widths are approximate.</p>
             </section>
           </>}
-        </aside>
+          </div>
+        </details>}
         {data && <footer className="campus-data">
           <div>{driving ? 'Free drive · Buildings and the campus boundary block the car' : landscape
             ? `${data.landscape.routeIds.length} mapped road and path centerlines · ${data.landscape.vegetation.length} estimated plantings`
-            : `${footprintCount} mapped buildings · ${data.routes.length} roads and paths · ${snapshotDate.format(new Date(data.source.capturedAt))} snapshot`}</div>
+            : `${footprintCount} mapped buildings · ${exteriorCount} supplied exteriors · ${snapshotDate.format(new Date(data.source.capturedAt))} snapshot`}</div>
           <div><a href={data.source.boundary}>Boundary source</a><a href={datasetUrl} download>Download map data</a></div>
         </footer>}
       </main>

@@ -2,6 +2,12 @@
 
 The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
 
+## Supplied exteriors and full-width viewer
+
+Six standalone exteriors from the v0.5 asset pack are fitted to mapped footprints for the Career Development Centre, CSE, IT, Administration Block, Mechanical Block and Main Auditorium. The importer checks the GLBs, measures the architectural meshes, estimates front orientation from the nearest road and publishes self-contained, content-hashed files. The original GLBs are preserved as project inputs. The fit is provisional and the car uses both the mapped footprints and fitted model envelopes for collision.
+
+The canvas takes the full viewer width in every mode. Details, vehicle controls, hotspots, and the minimap appear as overlays. Dragging the drive canvas orbits the car, and pinch, scroll, or on-screen buttons change distance. The landscape orthographic camera keeps enough distance above the near plane at the shallowest allowed angle and maximum zoom-out.
+
 ## Street-level rendering
 
 The chase view uses a perspective camera about 1.1 m above the road surface. Street rendering adds daylight, local shadows, a procedural sky, and distance haze. Asphalt uses generated color, bump and roughness maps. Paving and raised kerbs have their own surface detail. An instanced grass patch follows the camera across mapped lawns and estimated road verges with a fixed limit of 16,000 clumps. Palms, branching broadleaf trees, and layered shrubs use shared instanced meshes. The pilot contains 39 reference-guided plant placements.
