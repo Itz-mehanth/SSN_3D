@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: './apps/web/tests',
   globalSetup: './apps/web/tests/preview-server.mjs',
   workers: 1,
+  timeout: software ? 65_000 : 30_000,
   use: {
     baseURL: 'http://127.0.0.1:4173',
     channel: process.env.SSN_BROWSER_CHANNEL ?? 'chrome',

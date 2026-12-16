@@ -4,121 +4,135 @@ export interface DriveRoad {
   id: string
   lines: Point[][]
 }
-export type Turn = 'left' | 'right'
-type Node = { point: Point; neighbors: Set<Node> }
-export interface DriveState { from: Node; to: Node; offset: number; speed: number; distance: number; ended: boolean }
 
-const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1])
+export interface DriveState {
+  x: number
+  z: number
+  yaw: number
+  speed: number
+  distance: number
+  blocked: boolean
+}
 
-export function makeDriveSpawn(roads: DriveRoad[], anchor: Point, preferredRoad: string) {
-  const nodes = new Map<string, Node>()
-  const getNode = (point: Point) => {
-    const key = point.join(',')
-    let node = nodes.get(key)
-    if (!node) {
-      node = { point, neighbors: new Set() }
-      nodes.set(key, node)
-    }
-    return node
+type DrivePose = Pick<DriveState, 'x' | 'z' | 'yaw'>
+type Polygon = Point[][]
+const radius = 0.82
+
+export function insideRing(x: number, z: number, ring: Point[]) {
+  let inside = false
+  for (let i = 1; i < ring.length; i++) {
+    const [ax, az] = ring[i - 1]
+    const [bx, bz] = ring[i]
+    if ((az > z) !== (bz > z) && x < ax + (z - az) * (bx - ax) / (bz - az)) inside = !inside
   }
-  let closest = Infinity
-  let fallback = Infinity
+  return inside
+}
+
+function nearEdge(x: number, z: number, ring: Point[], margin = radius) {
+  for (let i = 1; i < ring.length; i++) {
+    const [ax, az] = ring[i - 1]
+    const [bx, bz] = ring[i]
+    const dx = bx - ax
+    const dz = bz - az
+    const lengthSquared = dx * dx + dz * dz
+    if (!lengthSquared) continue
+    const at = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / lengthSquared))
+    if ((x - ax - at * dx) ** 2 + (z - az - at * dz) ** 2 < margin ** 2) return true
+  }
+  return false
+}
+
+export function makeRideHeight(
+  layers: { height: number; polygons: Polygon[] }[],
+  roads: { lines: Point[][]; widthM: number; height: number }[],
+) {
+  const surfaces = layers.flatMap(({ height, polygons }) => polygons.map(([outline, ...holes]) => ({
+    height, outline, holes,
+    bounds: [Math.min(...outline.map(([x]) => x)), Math.min(...outline.map(([, z]) => z)),
+      Math.max(...outline.map(([x]) => x)), Math.max(...outline.map(([, z]) => z))],
+  }))).sort((a, b) => b.height - a.height)
+  return (x: number, z: number) => {
+    let height = 0
+    for (const road of roads) {
+      if (road.height > height && road.lines.some((line) => nearEdge(x, z, line, road.widthM / 2))) {
+        height = road.height
+      }
+    }
+    const match = surfaces.find(({ height: y, outline, holes, bounds: [minX, minZ, maxX, maxZ] }) =>
+      y > height && x >= minX && x <= maxX && z >= minZ && z <= maxZ
+      && insideRing(x, z, outline) && !holes.some((hole) => insideRing(x, z, hole)))
+    return match?.height ?? height
+  }
+}
+
+export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
+  const buildings = footprints.map(([outline, ...holes]) => ({
+    outline, holes,
+    bounds: [Math.min(...outline.map(([x]) => x)) - radius, Math.min(...outline.map(([, z]) => z)) - radius,
+      Math.max(...outline.map(([x]) => x)) + radius, Math.max(...outline.map(([, z]) => z)) + radius],
+  }))
+  return ({ x, z, yaw }: DrivePose) => {
+    const dx = Math.sin(yaw)
+    const dz = Math.cos(yaw)
+    for (const offset of [-0.96, 0, 0.96]) {
+      const px = x + offset * dx
+      const pz = z + offset * dz
+      if (!insideRing(px, pz, boundary) || nearEdge(px, pz, boundary)) return false
+      if (trunks.some(([tx, tz]) => (px - tx) ** 2 + (pz - tz) ** 2 < 1.04 ** 2)) return false
+      if (buildings.some(({ outline, holes, bounds: [minX, minZ, maxX, maxZ] }) =>
+        px >= minX && px <= maxX && pz >= minZ && pz <= maxZ
+        && (nearEdge(px, pz, outline) || (insideRing(px, pz, outline)
+          && !holes.some((hole) => insideRing(px, pz, hole) && !nearEdge(px, pz, hole)))))) return false
+    }
+    return true
+  }
+}
+
+export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: DrivePose) => boolean, preferredRoad?: string) {
+  let best = Infinity
   let spawn: DriveState | undefined
-  let fallbackSpawn: DriveState | undefined
   for (const road of roads) {
     for (const line of road.lines) {
       for (let i = 1; i < line.length; i++) {
-        const from = getNode(line[i - 1])
-        const to = getNode(line[i])
-        const length = distance(from.point, to.point)
+        const [ax, az] = line[i - 1]
+        const dx = line[i][0] - ax
+        const dz = line[i][1] - az
+        const length = Math.hypot(dx, dz)
         if (length < 0.001) continue
-        from.neighbors.add(to)
-        to.neighbors.add(from)
-        const [x0, z0] = from.point
-        const dx = to.point[0] - x0
-        const dz = to.point[1] - z0
+        const projection = ((anchor[0] - ax) * dx + (anchor[1] - az) * dz) / length
         const inset = Math.min(2, length / 2)
-        const projection = ((anchor[0] - x0) * dx + (anchor[1] - z0) * dz) / length
-        const offset = Math.max(inset, Math.min(length - inset, projection))
-        const separation = distance(anchor, [x0 + dx * offset / length, z0 + dz * offset / length])
-        const state = { from, to, offset, speed: 0, distance: 0, ended: false }
-        if (road.id === preferredRoad && separation < closest) {
-          closest = separation
-          spawn = state
-        }
-        if (separation < fallback) {
-          fallback = separation
-          fallbackSpawn = state
+        for (const shift of [0, -3, 3, -8, 8]) {
+          const fraction = Math.max(inset, Math.min(length - inset, projection + shift)) / length
+          const pose = { x: ax + dx * fraction, z: az + dz * fraction, yaw: Math.atan2(dx, dz) }
+          const score = Math.hypot(pose.x - anchor[0], pose.z - anchor[1]) + (preferredRoad && road.id !== preferredRoad ? 70 : 0)
+          if (score >= best || !fits(pose)) continue
+          best = score
+          spawn = { ...pose, speed: 0, distance: 0, blocked: false }
         }
       }
     }
   }
-  return spawn ?? fallbackSpawn
+  return spawn
 }
 
-export function carPose({ from, to, offset }: DriveState) {
-  const dx = to.point[0] - from.point[0]
-  const dz = to.point[1] - from.point[1]
-  const fraction = offset / Math.hypot(dx, dz)
-  return {
-    x: from.point[0] + dx * fraction, z: from.point[1] + dz * fraction,
-    yaw: Math.atan2(dx, dz),
-  }
-}
+const moveToward = (value: number, target: number, amount: number) =>
+  value + Math.max(-amount, Math.min(amount, target - value))
 
-function chooseExit(previous: Node, junction: Node, turn: Turn | null) {
-  const ix = junction.point[0] - previous.point[0]
-  const iz = junction.point[1] - previous.point[1]
-  const exits = [...junction.neighbors].filter((node) => node !== previous).map((node) => {
-    const dx = node.point[0] - junction.point[0]
-    const dz = node.point[1] - junction.point[1]
-    return { node, angle: Math.atan2(ix * dz - iz * dx, ix * dx + iz * dz) }
-  })
-  const straight = exits.reduce<(typeof exits)[number] | undefined>((best, next) =>
-    !best || Math.abs(next.angle) < Math.abs(best.angle) ? next : best, undefined)
-  const requested = exits.reduce<(typeof exits)[number] | undefined>((best, next) => {
-    const side = turn === 'left' ? next.angle : -next.angle
-    const current = best ? (turn === 'left' ? best.angle : -best.angle) : 0.13
-    return side > current ? next : best
-  }, undefined)
-  return { exit: turn && exits.length > 1 && requested ? requested.node : straight?.node, junction: exits.length > 1 }
-}
-
-export function stepDrive(state: DriveState, delta: number, throttle: number, brake: boolean, turn: Turn | null) {
+export function stepDrive(state: DriveState, delta: number, throttle: number, steering: number, brake: boolean,
+  fits: (pose: DrivePose) => boolean) {
   const dt = Math.min(0.05, delta)
-  const target = brake ? 0 : throttle > 0 ? 9.5 : throttle < 0 ? -3 : 0
-  const rate = brake ? 16 : target === 0 ? 4 : Math.sign(state.speed) !== Math.sign(target) ? 8 : 4.8
-  state.speed += Math.max(-rate * dt, Math.min(rate * dt, target - state.speed))
-  let remaining = state.speed * dt
-  state.ended = false
-
-  while (Math.abs(remaining) > 0.00001) {
-    const length = distance(state.from.point, state.to.point)
-    const forward = remaining > 0
-    const travel = Math.min(Math.abs(remaining), forward ? length - state.offset : state.offset)
-    const signed = forward ? travel : -travel
-    state.offset += signed
-    state.distance += travel
-    remaining -= signed
-    if (Math.abs(remaining) <= 0.00001) break
-
-    const junction = forward ? state.to : state.from
-    const { exit, junction: branch } = chooseExit(forward ? state.from : state.to, junction, turn)
-    if (!exit) {
-      state.speed = 0
-      state.ended = true
-      break
-    }
-    if (branch) turn = null
-    if (forward) {
-      state.from = junction
-      state.to = exit
-      state.offset = 0
-    } else {
-      state.from = exit
-      state.to = junction
-      state.offset = distance(exit.point, junction.point)
-    }
+  const target = brake ? 0 : throttle > 0 ? 9.5 : throttle < 0 ? -3.5 : 0
+  const rate = brake ? 17 : !throttle ? 3.4 : Math.sign(state.speed) !== Math.sign(target) ? 9 : 5.2
+  state.speed = moveToward(state.speed, target, rate * dt)
+  const travel = state.speed * dt
+  if (Math.abs(travel) < 0.00001) return
+  const yaw = state.yaw + steering * Math.sign(travel) * dt * Math.min(Math.abs(state.speed) * 0.43, 1.7)
+  const heading = (state.yaw + yaw) / 2
+  const pose = { yaw, x: state.x + Math.sin(heading) * travel, z: state.z + Math.cos(heading) * travel }
+  if (!fits(pose)) {
+    state.speed = 0
+    state.blocked = true
+    return
   }
-  return turn
+  Object.assign(state, pose, { distance: state.distance + Math.abs(travel), blocked: false })
 }

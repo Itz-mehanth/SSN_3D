@@ -1,38 +1,52 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { carPose, makeDriveSpawn, stepDrive } from '../../apps/web/src/drive-model.ts'
+import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive } from '../../apps/web/src/drive-model.ts'
 
-const roads = [
-  { id: 'main', lines: [[[0, 0], [0, 5], [0, 10]]] },
-  { id: 'left', lines: [[[0, 5], [-6, 5]]] },
-  { id: 'right', lines: [[[0, 5], [5, 5]]] },
-]
+const square = (x, z, size) => [[x, z], [x + size, z], [x + size, z + size], [x, z + size], [x, z]]
+const boundary = square(-20, -20, 40)
+const roads = [{ id: 'main', lines: [[[0, -18], [0, 18]]] }]
 
-function simulate(state, steps, throttle, brake, turn) {
-  for (let i = 0; i < steps; i++) {
-    turn = stepDrive(state, 0.05, throttle, brake, turn)
-  }
-  return turn
+function simulate(state, steps, throttle, steering, brake, fits) {
+  for (let i = 0; i < steps; i++) stepDrive(state, 0.05, throttle, steering, brake, fits)
 }
 
-test('a queued turn is consumed at a mapped junction', () => {
-  const state = makeDriveSpawn(roads, [0, 1], 'main')
+test('steering leaves the mapped road and braking stops off-road', () => {
+  const fits = makeDriveArea(boundary, [])
+  const state = findDriveSpawn(roads, [0, -5], fits)
   assert.ok(state)
-  assert.equal(simulate(state, 34, 1, false, 'left'), null)
-  assert.equal(carPose(state).z, 5)
-  assert.ok(carPose(state).x < 0)
+  simulate(state, 27, 1, 1, false, fits)
+  assert.ok(state.x > 2 && state.yaw > 1)
+  assert.equal(state.blocked, false)
+  assert.ok(state.distance > 3)
+  simulate(state, 15, 1, 0, true, fits)
+  assert.equal(state.speed, 0)
 })
 
-test('the car stops at a dead end and can reverse without leaving the mapped road', () => {
-  const state = makeDriveSpawn(roads, [0, 1], 'main')
-  assert.ok(state)
-  simulate(state, 100, 1, false, null)
+test('building, tree and boundary checks constrain the car while reversing clears a collision', () => {
+  const fits = makeDriveArea(boundary, [[square(-3, 3, 6)]], [[6, 0]])
+  assert.equal(fits({ x: 5.1, z: 0, yaw: 0 }), false)
+  assert.equal(fits({ x: 0, z: 19, yaw: 0 }), false)
+  const state = findDriveSpawn(roads, [0, 4], fits)
+  assert.ok(state && fits(state))
+  // Start south of the obstacle to approach its wall in the forward direction.
+  Object.assign(state, { x: 0, z: -4, yaw: 0 })
+  simulate(state, 100, 1, 0, false, fits)
+  assert.equal(state.blocked, true)
   assert.equal(state.speed, 0)
-  assert.equal(state.ended, true)
-  assert.equal(carPose(state).z, 10)
-  simulate(state, 15, -1, false, null)
-  assert.ok(state.speed < 0)
-  assert.ok(carPose(state).z < 10)
-  simulate(state, 12, -1, true, null)
-  assert.equal(state.speed, 0)
+  assert.ok(state.z < 1.3)
+  const stopped = state.z
+  simulate(state, 15, -1, 0, false, fits)
+  assert.ok(state.z < stopped)
+  assert.equal(state.blocked, false)
+})
+
+test('hotspot placement skips blocked pavement and ride height matches the ground layers', () => {
+  const fits = makeDriveArea(boundary, [[square(-3, -3, 6)]])
+  assert.ok(findDriveSpawn(roads, [0, 0], fits))
+  assert.equal(findDriveSpawn([{ id: 'blocked', lines: [[[0, -1], [0, 1]]] }], [0, 0], fits), undefined)
+  const height = makeRideHeight([{ height: 0.19, polygons: [[square(-5, -5, 10)]] }],
+    [{ lines: roads[0].lines, widthM: 4, height: 0.44 }])
+  assert.equal(height(0, 0), 0.44)
+  assert.equal(height(4, 0), 0.19)
+  assert.equal(height(8, 0), 0)
 })
