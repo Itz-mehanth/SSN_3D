@@ -1,0 +1,238 @@
+import { Suspense, useEffect, useLayoutEffect, useMemo, type RefObject } from 'react'
+import { useThree } from '@react-three/fiber'
+import {
+  BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { PilotLandscape, type LandscapeData } from './landscape-scene'
+import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
+import type { DriveRoad } from './drive-model'
+
+export type Point = [number, number]
+type Polygon = Point[][]
+export type MapView = 'aerial' | 'plan' | 'landscape' | 'drive'
+export interface Place {
+  id: string
+  name: string
+  position: Point
+  reference: string
+}
+export interface CampusData {
+  source: { attribution: string; licenseUrl: string; capturedAt: string; boundary: string }
+  coordinates: { trueNorthClockwiseDeg: number }
+  boundary: { status: 'candidate'; areaM2: number; bounds: [Point, Point]; ring: Point[] }
+  terrain: { status: 'flat-placeholder' }
+  buildings: { id: string; polygons: Polygon[]; height: {
+    metres: number; confidence: 'osm-height' | 'estimated-from-levels' | 'unknown'
+  } }[]
+  routes: { id: string; kind: 'road' | 'path'; lines: Point[][]; widthM: number }[]
+  areas: { id: string; category: 'pitch' | 'green' | 'water'; polygons: Polygon[] }[]
+  landmarks: Place[]
+  pilot: { id: string; name: string; sizeM: number; center: Point; ring: Point[]; reference: string;
+    routes: { id: string; kind: 'road' | 'path'; access: string }[] }
+  landscape: LandscapeData
+  driveRoads: DriveRoad[]
+}
+
+export const mapColors = {
+  boundary: '#557060',
+  roads: '#e6ddc5',
+  paths: '#aa9678',
+  pitch: '#a5b87f',
+  green: '#b8c7a2',
+  water: '#93b4b6',
+  marker: '#295848',
+  pilot: '#aa533c',
+  'osm-height': '#438276',
+  'estimated-from-levels': '#a4a086',
+  unknown: '#c18165',
+}
+
+function shapeFor([outer, ...holes]: Polygon) {
+  const vectors = (ring: Point[]) => ring.slice(0, -1).map(([x, z]) => new Vector2(x, -z))
+  const shape = new Shape(vectors(outer))
+  shape.holes = holes.map((ring) => new Path(vectors(ring)))
+  return shape
+}
+
+function stripGeometry(lines: Point[][], width: number) {
+  const vertices = []
+  const half = width / 2
+  for (const line of lines) {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, az] = line[i - 1]
+      const [bx, bz] = line[i]
+      const length = Math.hypot(bx - ax, bz - az)
+      if (!length) continue
+      const dx = half * (bz - az) / length
+      const dz = half * (ax - bx) / length
+      vertices.push(ax + dx, 0, az + dz, ax - dx, 0, az - dz, bx + dx, 0, bz + dz,
+        bx + dx, 0, bz + dz, ax - dx, 0, az - dz, bx - dx, 0, bz - dz)
+    }
+    for (const [x, z] of line) {
+      for (let side = 0; side < 8; side++) {
+        const a = side * Math.PI / 4
+        const b = (side + 1) * Math.PI / 4
+        vertices.push(x, 0, z, x + half * Math.cos(a), 0, z + half * Math.sin(a),
+          x + half * Math.cos(b), 0, z + half * Math.sin(b))
+      }
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+  return geometry
+}
+
+function MapControls({ data, view, focus, reset, onZoom }: {
+  data: CampusData
+  view: MapView
+  focus?: Place
+  reset: number
+  onZoom: (zoom: number) => void
+}) {
+  const { camera, gl, invalidate, size } = useThree()
+  useLayoutEffect(() => {
+    if (!(camera instanceof OrthographicCamera)) return
+    const landscape = view === 'landscape'
+    const { bounds: [[minX, maxX], [minZ, maxZ]] } = data.boundary
+    const spanX = landscape ? 150 : focus ? 210 : maxX - minX
+    const spanZ = landscape ? 132 : focus ? 210 : maxZ - minZ
+    const [pilotX, pilotZ] = data.pilot.center
+    const [x, z] = landscape ? [pilotX - 15, pilotZ - 14]
+      : focus?.position ?? [(minX + maxX) / 2, (minZ + maxZ) / 2]
+    const zoom = Math.min(size.width / (spanX * 1.14), size.height / (spanZ * 1.26))
+    camera.zoom = zoom
+    if (landscape) camera.position.set(x - 128, 113, z - 124)
+    else camera.position.set(x, view === 'aerial' ? 1120 : 1300, z + (view === 'aerial' ? 630 : 0.1))
+    camera.updateProjectionMatrix()
+
+    const controls = new OrbitControls(camera, gl.domElement)
+    controls.target.copy(new Vector3(x, 0, z))
+    controls.enableRotate = landscape
+    controls.zoomToCursor = true
+    controls.mouseButtons = { LEFT: landscape ? MOUSE.ROTATE : MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN }
+    controls.touches = { ONE: landscape ? TOUCH.ROTATE : TOUCH.PAN, TWO: TOUCH.DOLLY_PAN }
+    controls.maxPolarAngle = landscape ? Math.PI * 0.46 : Math.PI
+    controls.minZoom = landscape ? zoom * 0.58 : Math.min(size.width / (maxX - minX), size.height / (maxZ - minZ)) * 0.55
+    controls.maxZoom = landscape ? zoom * 3.2 : Math.max(4, zoom)
+    const changed = () => {
+      onZoom(camera.zoom)
+      invalidate()
+    }
+    controls.update()
+    controls.addEventListener('change', changed)
+    changed()
+    return () => controls.dispose()
+  }, [camera, data, focus, gl, invalidate, onZoom, reset, size.width, size.height, view])
+  return null
+}
+
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport }: {
+  data: CampusData
+  view: MapView
+  focus?: Place
+  reset: number
+  onZoom: (zoom: number) => void
+  driveControls: RefObject<DriveControls>
+  onDriveReport: (report: DriveReport) => void
+}) {
+  const driving = view === 'drive'
+  const landscape = view === 'landscape' || driving
+  const geometry = useMemo(() => {
+    const ground = new ShapeGeometry(shapeFor([data.boundary.ring])).rotateX(-Math.PI / 2)
+    const boundary = stripGeometry([data.boundary.ring], 2.5)
+    const pilot = stripGeometry([data.pilot.ring], 2)
+    const pilotBuilding = data.buildings.find(({ id }) => id === data.pilot.id)
+    const pilotRoof = pilotBuilding && {
+      height: pilotBuilding.height.metres + 0.6,
+      mesh: stripGeometry(pilotBuilding.polygons.flat(), 0.8),
+    }
+    const areas = data.areas.map(({ id, polygons, category }) => ({
+      id, category, mesh: new ShapeGeometry(polygons.map(shapeFor)).rotateX(-Math.PI / 2),
+    }))
+    const widths = new Map<number, Point[][]>()
+    for (const route of data.routes) {
+      const lines = widths.get(route.widthM) ?? []
+      lines.push(...route.lines)
+      widths.set(route.widthM, lines)
+    }
+    const routes = [...widths].map(([width, lines]) => ({ width, mesh: stripGeometry(lines, width) }))
+    const buildings = data.buildings.map(({ id, polygons, height }) => ({
+      id, confidence: height.confidence,
+      mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
+        .rotateX(-Math.PI / 2),
+    }))
+    return { ground, boundary, pilot, pilotRoof, areas, routes, buildings }
+  }, [data])
+
+  useEffect(() => () => {
+    geometry.ground.dispose()
+    geometry.boundary.dispose()
+    geometry.pilot.dispose()
+    geometry.pilotRoof?.mesh.dispose()
+    for (const { mesh } of [...geometry.areas, ...geometry.routes, ...geometry.buildings]) mesh.dispose()
+  }, [geometry])
+
+  return (
+    <>
+      {driving ? (
+        <Suspense fallback={null}>
+          <CampusDrive roads={data.driveRoads} anchor={data.pilot.center} controls={driveControls}
+            reset={reset} onReport={onDriveReport} onZoom={onZoom} />
+        </Suspense>
+      ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
+      <color attach="background" args={[landscape ? '#e3eacb' : '#e8ece2']} />
+      <hemisphereLight args={landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
+      {landscape ? (
+        <directionalLight position={[-92, 155, -68]} color="#fff3d9" intensity={2.55}
+          castShadow shadow-mapSize={driving ? [1024, 1024] : [2048, 2048]} shadow-camera-left={-136} shadow-camera-right={136}
+          shadow-camera-top={136} shadow-camera-bottom={-136} shadow-camera-near={10} shadow-camera-far={380}
+          shadow-normalBias={0.13} />
+      ) : (
+        <directionalLight position={[-530, 900, -320]} color="#fff3dd" intensity={2.25}
+          castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-1050} shadow-camera-right={1050}
+          shadow-camera-top={730} shadow-camera-bottom={-730} shadow-camera-near={50} shadow-camera-far={2000}
+          shadow-normalBias={0.45} />
+      )}
+      <mesh geometry={geometry.ground} receiveShadow>
+        <meshStandardMaterial color={landscape ? '#a7ad7d' : '#b4c4a3'} roughness={1} />
+      </mesh>
+      {geometry.areas.map(({ id, category, mesh }) => (
+        <mesh key={id} geometry={mesh} position-y={0.16}>
+          <meshBasicMaterial color={mapColors[category]} />
+        </mesh>
+      ))}
+      {geometry.routes.map(({ width, mesh }) => (
+        <mesh key={width} geometry={mesh} position-y={width < 2 ? 0.38 : 0.28}>
+          <meshBasicMaterial color={driving
+            ? (width < 2 ? '#c6bba1' : '#a6a498')
+            : (width < 2 ? mapColors.paths : mapColors.roads)} side={DoubleSide} />
+        </mesh>
+      ))}
+      {geometry.buildings.map(({ id, mesh, confidence }) => (
+        <mesh key={id} geometry={mesh} castShadow receiveShadow position-y={0.4}>
+          <meshStandardMaterial color={landscape ? '#c9c4ae' : mapColors[confidence]} roughness={0.94} />
+        </mesh>
+      ))}
+      <mesh geometry={geometry.boundary} position-y={0.62}>
+        <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
+      </mesh>
+      {landscape && <PilotLandscape data={data.landscape} />}
+      {!landscape && <mesh geometry={geometry.pilot} position-y={0.64} renderOrder={4}>
+        <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} depthTest={false} depthWrite={false} />
+      </mesh>}
+      {!landscape && focus?.id === data.pilot.id && geometry.pilotRoof && (
+        <mesh geometry={geometry.pilotRoof.mesh} position-y={geometry.pilotRoof.height} renderOrder={4}>
+          <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} />
+        </mesh>
+      )}
+      {!landscape && data.landmarks.map(({ id, position: [x, z] }) => (
+        <mesh key={id} position={[x, 28, z]} rotation-x={-Math.PI / 2} renderOrder={3}>
+          <circleGeometry args={[focus?.id === id ? 7 : 4.7, 20]} />
+          <meshBasicMaterial color={mapColors.marker} depthTest={false} depthWrite={false} />
+        </mesh>
+      ))}
+    </>
+  )
+}

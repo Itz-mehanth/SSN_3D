@@ -1,0 +1,48 @@
+{
+  "id": "cdc-landscape",
+  "pilotId": "way/1435780748",
+  "contextRing": [[-120,-121],[164,-121],[164,142],[-120,142],[-120,-121]],
+  "references": [
+    {
+      "id": "ssn-audit-aerial",
+      "label": "SSN audit · aerial photo",
+      "url": "https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9",
+      "evidence": "CDC setting, paved approaches, lawns, palms and mature broadleaf canopies"
+    },
+    {
+      "id": "ssn-brochure",
+      "label": "SSN brochure · landscape",
+      "url": "https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=1",
+      "evidence": "Rectangular stone paving, lawn margins, palms and ornamental planting"
+    },
+    {
+      "id": "hed-courtyard",
+      "label": "CDC side of the courtyard",
+      "url": "https://www.highereducationdigest.com/wp-content/uploads/2019/04/Img-3_800x480-5.jpg",
+      "evidence": "Low clipped hedges, layered green planting, pale slabs and the courtyard beyond"
+    },
+    {
+      "id": "fmc-aerial",
+      "label": "CDC approach from above",
+      "url": "https://assets.findmycollege.com/FMC_IMAGES/75/assets/sri-sivasubramaniya-nadar-college-of-engineering-kalavakkam-featured.jpg",
+      "evidence": "Light drive surface, pale raised kerbs, varied palms, shade trees and broad open lawns"
+    }
+  ],
+  "planting": [
+    { "id": "west-palms", "area": "way/765612843", "kind": "palm", "points": [
+      [-45,43,8.6,4.8,35],[-15,43,7.2,4.2,112],[-11,64,8.9,5.3,198],[-55,86,8.4,4.9,248],[-15,91,9.2,5.1,312],[-17,112,7.6,4.4,86],[-69,110,9,5.1,157]
+    ] },
+    { "id": "west-canopies", "area": "way/765612843", "kind": "broadleaf", "points": [
+      [-53,58,7.1,8.6,68],[-43,75,8.3,9.4,139],[-72,95,7.8,10.1,225],[-58,114,8.9,10.4,264],[-35,120,7.6,9.1,308],[-23,98,6.7,8.2,17]
+    ] },
+    { "id": "walkside-shrubs", "area": "way/765612843", "kind": "shrub", "points": [
+      [-39,38,0.8,1.8,8],[-36,39,0.8,1.7,44],[-35,42,0.7,1.7,77],[-24,40,0.8,1.8,120],[-24,43,0.9,1.9,162],[-24,46,0.7,1.6,200],[-23,49,0.8,1.8,236],[-21,51,0.7,1.6,272]
+    ] },
+    { "id": "north-palms", "area": "way/765659608", "kind": "palm", "points": [
+      [-75,-72,9.6,5.4,78],[-52,-60,8.4,4.7,148],[-30,-67,9.2,5.1,209],[-15,-87,8,4.8,246],[108,-62,8.4,5,297],[135,-62,9.5,5.2,5],[146,-23,8.1,4.8,50]
+    ] },
+    { "id": "north-canopies", "area": "way/765659608", "kind": "broadleaf", "points": [
+      [-62,-78,8.4,11,75],[-39,-85,9.2,11.6,163],[-23,-46,7.3,8.2,234],[89,-87,7.4,9.5,290],[119,-74,9.4,11,344],[100,-23,7,8.6,41]
+    ] }
+  ]
+}

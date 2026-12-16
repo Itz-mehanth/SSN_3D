@@ -1,0 +1,53 @@
+# Campus data provenance
+
+## Sources and usage
+
+| Source | Role | Usage |
+| --- | --- | --- |
+| [OpenStreetMap map extract](https://api.openstreetmap.org/api/0.6/map.json?bbox=80.1879,12.7478,80.2047,12.7563) and [college boundary way 128920944](https://www.openstreetmap.org/way/128920944) | Candidate perimeter, buildings, paths, roads, pitches, green areas, and point anchors | © OpenStreetMap contributors. The source and derived map data are available under [ODbL 1.0](https://www.openstreetmap.org/copyright). The viewer links to attribution and the derived dataset download. |
+| [Official SSN campus map](https://www.ssn.edu.in/campus-map/) and [institutional site plan](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-NAAC-SSR-2017.pdf#page=164) | Institutional identity and general campus layout | Reference links. The viewer uses the OSM vector data for coordinates. |
+| [SSN energy audit](https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9) and [SSN auditorium page](https://www.ssn.edu.in/infrastructure-auditorium/) | Administration, Mechanical, and auditorium identities. The audit also shows the Career Development Centre and its setting. | Reference links. Phase 1 contains generated geometry and UI. |
+
+The extract was retrieved on 16 December 2026 at 01:44:59 UTC. The original response SHA-256 is `80556c77f6a6126aaf23bab637a3dc62c733ee4e5675ff34b4f6a2763a80afbe`. The local original is under `data/raw/`. The checked-in [reduced snapshot](../data/campus/osm-snapshot.json) retains 1,491 relevant elements and geometry dependencies, source IDs, tags, versions, and edit timestamps. Contributor account fields and unrelated elements were removed. The original response and reference imagery are outside the browser bundle.
+
+The Overpass mirror returned a database socket error and the main instance returned HTTP 406 for the bounded query. The read-only OpenStreetMap map API served the same geographic area. The local offline build uses the checked-in snapshot. `npm run data:fetch` explicitly requests a new snapshot and preserves its raw response by hash.
+
+## Extent and coordinates
+
+The candidate OSM ring is version 7 and encloses **758,150 m²** in [WGS 84 / UTM zone 44N](https://epsg.io/32644). It is around 1,705 m east–west and 821 m north–south by its bounding box. SSN and SNU Chennai share the Kalavakkam site, so the relationship between the candidate and the institutions’ full property extent needs an approved perimeter. [SSN FAQ](https://www.ssn.edu.in/faq-to-students-parents-ssnce/)
+
+The canonical [boundary GeoJSON](../data/normalized/campus-boundary.geojson) uses WGS84 longitude and latitude. The Three.js scene is in local metres with the WGS84 origin at **80.196100° E, 12.752200° N**, or 412,735.708 m E and 1,409,867.851 m N in UTM. Positive X is easting, positive Y is up, and negative Z is grid north. The north arrow accounts for the 0.177° difference between grid and true north at the origin. Height zero is a display datum.
+
+| Anchor | OSM point | Longitude | Latitude | Identity cross-check |
+| --- | --- | ---: | ---: | --- |
+| Administration Block | [5147015165](https://www.openstreetmap.org/node/5147015165) | 80.1954201 | 12.7516582 | Listed as Admin Block in SSN’s audit. |
+| Mechanical Block | [5147015166](https://www.openstreetmap.org/node/5147015166) | 80.1943436 | 12.7516582 | Listed as Mechanical Block in SSN’s audit. |
+| Main Auditorium | [5147015167](https://www.openstreetmap.org/node/5147015167) | 80.2001685 | 12.7528520 | SSN documents two auditoria. The point and main-auditorium label come from OSM. |
+
+The three point pairs measure 116.9 m, 532.1 m, and 646.0 m on the projected grid. Each agrees within 2 m with an independent distance approximation from the source coordinates. The tests cover the closed campus ring, projection round trips, east and north directions, courtyard holes, line clipping, and the pilot square. The institution references establish landmark identities. Landmark coordinate accuracy remains at OSM confidence pending field or survey checks.
+
+## Inventory and gaps
+
+- **55 building footprints** include multipart polygons and holes. One height comes from an OSM `height` tag. Fifty are coarse estimates using 3.2 m per mapped level. Four lack height tags and use visibly marked 5 m placeholders. Facades, openings, materials, and roofs need reference coverage.
+- **25 roads, 8 paths and 10 mapped open areas** fall within the candidate boundary. Road and path widths are display estimates. The map records OSM access tags for later review. Path coverage and access require confirmation, including two converging OSM footways near the circular feature north of the pilot.
+- **13 source features** were outside the candidate boundary and zero were omitted for geometry defects. The normalized snapshot retains the excluded IDs. The map displays a flat campus base. Elevation, vegetation, complete building coverage, and campus property limits remain unverified.
+
+## Candidate pilot
+
+The 100 × 100 m square is centered on the mapped [Career Development Centre footprint](https://www.openstreetmap.org/way/1435780748). Its local bounds are X −28.556 to 71.444 m and Z 2.137 to 102.137 m. The OSM extract contains one mapped path crossing the square with unspecified access. The audit identifies the CDC and shows its entrance landscape, providing a reference for the selection. Confirm the walkway, public access, and the pilot boundary before detailing the site. [SSN energy audit](https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9)
+
+Collect reference photos that the project can use for the CDC front, both sides, rear if accessible, roofline, signage, main entrance and the approach along the adjacent path. Include the adjoining buildings and nearby paved and landscaped edges visible within the square. Record where and when each view was taken, its usage permission, and at least one horizontal and one vertical measured dimension with uncertainty.
+
+## Pilot landscape references
+
+| Photo | Observations used in the model | Local reference SHA-256 |
+| --- | --- | --- |
+| [CDC approach aerial](https://assets.findmycollege.com/FMC_IMAGES/75/assets/sri-sivasubramaniya-nadar-college-of-engineering-kalavakkam-featured.jpg) | Muted drive surface, raised pale kerbs, open grass, palms, and broadleaf shade canopy. | `15f36f2bfb721a00fd33bffdbf48be836090fd69d12676916946144b8566756a` |
+| [CDC courtyard photograph](https://www.highereducationdigest.com/wp-content/uploads/2019/04/Img-3_800x480-5.jpg) | Pale slab paving, low clipped hedges, lawn edges, and mixed planting heights. | `54f634b9dc3959cdf1f44656afbb800ad06be4aa07aa2cfe4aeb52751a0f5118` |
+| [SSN campus brochure](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=1) and [SSN energy audit](https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9) | Institutional context for the CDC, paving, ornamental planting, and the circular garden. | Links to the source publications. |
+
+The two photographs were inspected at full size. The workspace copies live under ignored `data/raw/pilot-references/`. The viewer links to the original sources and uses generated materials and plant geometry.
+
+The [landscape input](../data/campus/pilot-landscape.json) defines a 284 × 263 m context covering the 100 m pilot and adjacent mapped roads. Nine road and path centerlines come from the Phase 1 snapshot. Surface widths follow the Phase 1 display estimates. The visual pass uses a 0.24 m kerb band, a 0.14 m kerb rise and generated paving textures. Building footprints are excluded from the generated road, path and lawn surfaces.
+
+Fourteen palms, twelve broadleaf trees, and eight low shrubs are approximate placements in two OSM grass polygons. Their sizes, positions, and appearance use the photos as visual guidance. The build checks the proposed crown clearance against mapped routes and footprints. The two photos show a fountain and planted pergola. Aligning them to a reliable map footprint remains open. The roads use the mapped centerlines as captured, including the footways in the adjacent northern lawn that still need a field check.
