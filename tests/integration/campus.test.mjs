@@ -105,6 +105,17 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   const [waterFountain, clockTower] = data.scenicSpots
   assert.equal(waterFountain.id, 'water-fountain')
   assert.equal(waterFountain.sourceId, data.pilot.id)
+  const approach = data.routes.find(({ id }) => id === waterFountain.approachId)
+  assert.equal(approach.kind, 'path')
+  const approachEnd = approach.lines[0].at(-1)
+  assert.ok(Math.abs(waterFountain.position[0] - approachEnd[0]) < 1)
+  assert.ok(waterFountain.position[1] > approachEnd[1])
+  assert.ok(waterFountain.position[0] < data.pilot.center[0] - 40)
+  assert.ok(Math.abs(waterFountain.position[1] - data.pilot.center[1]) < 12)
+  const contains = (point, [outer, ...holes]) =>
+    pointInRing(point, outer) && !holes.some((hole) => pointInRing(point, hole))
+  assert.ok(!landscape.grassPolygons.some((polygon) => contains(waterFountain.position, polygon)))
+  assert.ok(!landscape.vegetation.some(({ position }) => contains(position, waterFountain.outline[0])))
   assert.equal(clockTower.id, 'clock-tower')
   assert.equal(clockTower.sourceId, 'way/765659607')
   assert.ok(!data.buildings.some(({ id }) => id === clockTower.sourceId))

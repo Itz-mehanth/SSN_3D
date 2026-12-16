@@ -4,11 +4,11 @@ The campus viewer includes a drivable compact car. The surrounding landscape use
 
 ## Inventory-guided roadside planting
 
-The main-road and CSE/IT corridors now include 188 estimated palms and broadleaf trees sampled from the supplied 2023 species counts. The aerial, landscape, and drive views share compact tree geometry across spatial batches that the renderer culls independently. The car checks the generated trunks for collision, and close grass follows the camera into the new verge strips. The mapped centerlines, estimated setback, and seed make the same placements rebuild offline. [Roadside planting provenance](DATA-PROVENANCE.md#roadside-planting)
+The main-road and CSE/IT corridors now include 190 estimated palms and broadleaf trees sampled from the supplied 2023 species counts. The aerial, landscape, and drive views share compact tree geometry across spatial batches that the renderer culls independently. The car checks the generated trunks for collision, and close grass follows the camera into the new verge strips. The mapped centerlines, estimated setback, and seed make the same placements rebuild offline. [Roadside planting provenance](DATA-PROVENANCE.md#roadside-planting)
 
 ## Sculta landmarks and geographic evidence
 
-The pinned Sculta CLI compiles the Water Fountain and Clock Tower from the two supplied packs in strict scene mode. The circular plaza is the Clock Tower anchor. The Water Fountain and its flowering pergola use a separate estimated location in the approach to the CDC. Each has a Landscape close-up and Drive hotspot. Their exact position, scale, and orientation remain provisional.
+The pinned Sculta CLI compiles the Water Fountain and Clock Tower from the two supplied packs in strict scene mode. The Water Fountain and its flowering pergola sit in the courtyard west of the CDC, aligned with the mapped approach from the north. The circular plaza is the Clock Tower anchor. Each landmark has a Landscape close-up and Drive hotspot. Their exact positions, scale, and orientations remain provisional.
 
 The supplied geographic evidence links the ECE way and Biomedical multipolygon to their asset pack exteriors, bringing the fitted building total to eight. Projected IT and CSE reference points are available as hotspots. The landscape overlay links to the 45-zone 2023 inventory and identifies the 19,316 counted entries as aggregate records. [Fountain and geo pack provenance](DATA-PROVENANCE.md#supplied-geographic-evidence-and-fountain)
 
@@ -23,7 +23,7 @@ The canvas takes the full viewer width in every mode. Details, vehicle controls,
 
 ## Street-level rendering
 
-The chase view uses a perspective camera about 1.1 m above the road surface. Street rendering adds daylight, local shadows, a procedural sky, and distance haze. Asphalt uses generated color, bump and roughness maps. Paving and raised kerbs have their own surface detail. An instanced grass patch follows the camera across mapped lawns and estimated road verges with a fixed limit of 16,000 clumps. Palms, branching broadleaf trees, and layered shrubs use shared instanced meshes. The pilot contains 39 reference-guided plant placements.
+The chase view uses a perspective camera about 1.1 m above the road surface. Street rendering adds daylight, local shadows, a procedural sky, and distance haze. Asphalt uses generated color, bump and roughness maps. Paving and raised kerbs have their own surface detail. An instanced grass patch follows the camera across mapped lawns and estimated road verges with a fixed limit of 16,000 clumps. Palms, branching broadleaf trees, and layered shrubs use shared instanced meshes.
 
 The asset library intake found 190 GLB files representing 42 distinct binaries. Four building candidates validated in Three.js and in the Khronos validator. Their existing transforms and dimensions require review against the current OSM world. [Asset intake and CDC fit](DATA-PROVENANCE.md#campus-asset-library)
 
@@ -38,7 +38,7 @@ The original [Sculta car](../assets/source/sculta/props/campus-car.sculta) expor
 
 ## CDC pilot landscape
 
-The **Landscape** tab places textured drive surfaces, kerbs and paved paths on nine mapped centerlines. The model places 34 palms, broadleaf trees and shrubs in mapped green areas, with offline clearance checks against roads and building footprints. Two inspected photographs guide the materials and vegetation. The sidebar labels the estimates and links to the references. The circular garden needs a map alignment check. [Sources and model decisions](DATA-PROVENANCE.md#pilot-landscape-references)
+The **Landscape** tab places textured drive surfaces, kerbs and paved paths on nine mapped centerlines. The model places palms, broadleaf trees and shrubs in mapped green areas, with offline clearance checks against roads, buildings and landmark plazas. Two inspected photographs guide the materials and vegetation. The details overlay labels the estimates and links to the references. [Sources and model decisions](DATA-PROVENANCE.md#pilot-landscape-references)
 
 - [Landscape overview](../reports/visual-qa/pilot-landscape-overview.png)
 - [Orbit and zoom capture](../reports/visual-qa/pilot-landscape-orbit.png)

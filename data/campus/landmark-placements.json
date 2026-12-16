@@ -3,7 +3,8 @@
     "id": "water-fountain",
     "name": "Water Fountain",
     "anchor": "way/1435780748",
-    "offsetM": [-8, -36],
+    "approachId": "way/529921193",
+    "approachSetbackM": 13,
     "radiusM": 13.6,
     "reference": "https://www.ssn.edu.in/wp-content/uploads/2025/03/7.1.6_ENERGY-AUDIT-REPORT-SSN-23.06.2022.pdf#page=9"
   },
@@ -11,7 +12,6 @@
     "id": "clock-tower",
     "name": "Clock Tower",
     "outline": "way/765659607",
-    "offsetM": [0, 0],
     "radiusM": 31.5,
     "reference": "https://idp.ssn.edu.in/public/assets/images/slides/2.jpg"
   }
