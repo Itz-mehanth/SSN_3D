@@ -2,6 +2,12 @@
 
 The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
 
+## Street-level rendering
+
+The chase view uses a perspective camera about 1.1 m above the road surface. Street rendering adds daylight, local shadows, a procedural sky, and distance haze. Asphalt uses generated color, bump and roughness maps. Paving and raised kerbs have their own surface detail. An instanced grass patch follows the camera across mapped lawns and estimated road verges with a fixed limit of 16,000 clumps. Palms, branching broadleaf trees, and layered shrubs use shared instanced meshes. The pilot contains 39 reference-guided plant placements.
+
+The asset library intake found 190 GLB files representing 42 distinct binaries. Four building candidates validated in Three.js and in the Khronos validator. Their existing transforms and dimensions require review against the current OSM world. [Asset intake and CDC fit](DATA-PROVENANCE.md#campus-asset-library)
+
 ## Campus drive
 
 The car starts on the mapped service road near the Career Development Centre. Its connected road network contains about **7.3 km of centerlines**. The vehicle automatically follows bends, accepts turn selections at junctions, and stops at dead ends. The drive graph uses mapped roads and clips centerlines against mapped footprints. Campus access remains unverified.

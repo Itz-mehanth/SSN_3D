@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
-  Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
+  Float32BufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
   Object3D, Path, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { LandscapeGrass, scatterSample } from './landscape-grass'
 import type { Point } from './campus-scene'
 
 type PlantKind = 'palm' | 'broadleaf' | 'shrub'
@@ -28,15 +29,19 @@ export interface LandscapeData {
   routeIds: string[]
 }
 
-const tone: Record<SurfaceKind, string> = {
-  asphalt: '#92938b',
+const tone: Record<SurfaceKind | 'soil', string> = {
+  asphalt: '#65645f',
   paving: '#cabea6',
   kerb: '#ded5be',
   lawn: '#83a454',
+  soil: '#9d9878',
 }
 const surfaceLevel: Record<SurfaceKind, number> = { asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
 const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
-const surfaceTileM: Record<SurfaceKind, number> = { asphalt: 4, paving: 2.4, kerb: 3, lawn: 41 }
+const surfaceTileM: Record<SurfaceKind, number> = { asphalt: 4.2, paving: 2.4, kerb: 3.6, lawn: 41 }
+export const asphaltTileM = surfaceTileM.asphalt
+export const groundTileM = surfaceTileM.lawn
+export const asphaltRelief = 0.010
 
 function tileNoise(x: number, z: number, cells: number) {
   const ix = Math.floor(x)
@@ -53,24 +58,56 @@ function tileNoise(x: number, z: number, cells: number) {
     blend(random(ix, iz + 1), random(ix + 1, iz + 1), u), v)
 }
 
-function terrainTexture(kind: SurfaceKind) {
-  const size = 128
+function surfaceTexture(texels: Uint8Array, size: number, color: boolean) {
+  const texture = new DataTexture(texels, size, size)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  if (color) texture.colorSpace = SRGBColorSpace
+  texture.magFilter = LinearFilter
+  texture.minFilter = LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  return texture
+}
+
+export function terrainTextures(kind: SurfaceKind | 'soil') {
+  const size = kind === 'asphalt' ? 384 : 128
   const texels = new Uint8Array(size * size * 4)
+  const heights = new Uint8Array(texels.length)
+  const roughness = new Uint8Array(texels.length)
   const background = new Color(tone[kind])
   const grout = new Color('#99937e')
   const pixel = new Color()
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
-      const grain = ((Math.imul(x + 19, 20873) ^ Math.imul(z + 3, 37547)) & 255) / 255
-      if (kind === 'paving') {
+      const grain = scatterSample(x, z)
+      let relief = 0.5
+      let rough = 0.87
+      if (kind === 'asphalt') {
+        const patch = tileNoise(x * 6 / size, z * 6 / size, 6)
+        const aggregate = tileNoise(x * 131 / size, z * 131 / size, 131)
+        const dust = tileNoise(x * 28 / size, z * 28 / size, 28)
+        const repaired = tileNoise(x * 3 / size, z * 3 / size, 3)
+        const binder = 0.73 + aggregate * 0.53
+        pixel.copy(background).multiplyScalar(binder * (0.77 + patch * 0.27 + dust * 0.18 + grain * 0.1))
+        if (repaired > 0.73) pixel.multiplyScalar(0.92)
+        relief = 0.14 + aggregate * 0.46 + grain * 0.29
+        rough = 0.76 + dust * 0.21
+      } else if (kind === 'paving') {
         const row = Math.floor(z / 32)
         const seam = z % 32 < 2 || (x + row % 2 * 16) % 32 < 2
         const tile = ((Math.floor((x + row % 2 * 16) / 32) * 7 + row * 3) % 5) / 5
         pixel.copy(seam ? grout : background).multiplyScalar(0.92 + tile * 0.13 + grain * 0.07)
-      } else if (kind === 'lawn') {
+        relief = seam ? 0.22 : 0.65 + grain * 0.12
+      } else if (kind === 'lawn' || kind === 'soil') {
         const patch = tileNoise(x * 7 / size, z * 7 / size, 7)
         const blades = tileNoise(x * 19 / size, z * 19 / size, 19)
         pixel.copy(background).multiplyScalar(0.77 + patch * 0.24 + blades * 0.13 + grain * 0.08)
+      } else if (kind === 'kerb') {
+        const wear = tileNoise(x * 14 / size, z * 14 / size, 14)
+        const seam = x % 43 < 2 || z % 43 < 2
+        pixel.copy(background).multiplyScalar((seam ? 0.78 : 1) * (0.82 + wear * 0.19 + grain * 0.08))
+        relief = seam ? 0.27 : 0.63 + wear * 0.23
       } else {
         pixel.copy(background).multiplyScalar(0.89 + grain * 0.22)
       }
@@ -80,17 +117,17 @@ function terrainTexture(kind: SurfaceKind) {
       texels[i + 1] = Math.min(255, Math.round(pixel.g * 255))
       texels[i + 2] = Math.min(255, Math.round(pixel.b * 255))
       texels[i + 3] = 255
+      heights.fill(Math.round(relief * 255), i, i + 3)
+      heights[i + 3] = 255
+      roughness.fill(Math.round(rough * 255), i, i + 3)
+      roughness[i + 3] = 255
     }
   }
-  const texture = new DataTexture(texels, size, size)
-  texture.wrapS = texture.wrapT = RepeatWrapping
-  texture.colorSpace = SRGBColorSpace
-  texture.magFilter = LinearFilter
-  texture.minFilter = LinearMipmapLinearFilter
-  texture.generateMipmaps = true
-  texture.anisotropy = 8
-  texture.needsUpdate = true
-  return texture
+  return {
+    map: surfaceTexture(texels, size, true),
+    bumpMap: surfaceTexture(heights, size, false),
+    roughnessMap: surfaceTexture(roughness, size, false),
+  }
 }
 
 function surfaceGeometry(polygons: Polygon[], kind: SurfaceKind) {
@@ -113,9 +150,9 @@ function surfaceGeometry(polygons: Polygon[], kind: SurfaceKind) {
   return geometry
 }
 
-function twig(start: Vector3, end: Vector3, base: number, tip: number) {
+function twig(start: Vector3, end: Vector3, base: number, tip: number, segments = 1) {
   const delta = end.clone().sub(start)
-  const mesh = new CylinderGeometry(tip, base, delta.length(), 7)
+  const mesh = new CylinderGeometry(tip, base, delta.length(), 9, segments)
   mesh.applyQuaternion(new Object3D().quaternion.setFromUnitVectors(new Vector3(0, 1, 0), delta.normalize()))
   return mesh.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2)
 }
@@ -127,30 +164,62 @@ function mergeParts(parts: BufferGeometry[]) {
 }
 
 function grownCrown(kind: 'broadleaf' | 'shrub') {
-  const trunkTop = kind === 'shrub' ? 0.4 : 0.78
-  const trunk = twig(new Vector3(), new Vector3(-0.025, trunkTop, 0.018), 0.036, 0.014)
-  const layers: number[][] = kind === 'shrub' ? [
-    [0, 0.59, 0, 0.37, 0.38, 0.36], [-0.22, 0.49, 0.09, 0.22, 0.29, 0.27],
-    [0.23, 0.45, -0.07, 0.24, 0.24, 0.29],
-  ] : [
-    [0.02, 0.69, 0.02, 0.32, 0.28, 0.31], [-0.25, 0.62, -0.08, 0.25, 0.22, 0.22],
-    [0.24, 0.62, 0.06, 0.25, 0.22, 0.23], [-0.08, 0.67, 0.26, 0.24, 0.19, 0.23],
-    [0.05, 0.7, -0.26, 0.23, 0.19, 0.23], [-0.13, 0.84, 0, 0.22, 0.16, 0.21],
-    [0.16, 0.79, -0.1, 0.22, 0.2, 0.21],
-  ]
-  const crown = mergeParts(layers.map(([x, y, z, sx, sy, sz], index) => {
-    const leaf = new IcosahedronGeometry(1, 2).rotateY(index * 1.3)
-      .scale(sx, sy, sz).translate(x, y, z)
-    const positions = leaf.getAttribute('position')
-    const colors: number[] = []
-    for (let i = 0; i < positions.count; i++) {
-      const light = 0.77 + 0.26 * positions.getY(i) + (index % 3) * 0.04
-      const color = new Color(kind === 'shrub' ? '#759244' : '#648747').multiplyScalar(light)
-      colors.push(color.r, color.g, color.b)
+  const shrub = kind === 'shrub'
+  const forks = shrub ? 5 : 8
+  const wood = [twig(new Vector3(), new Vector3(-0.04, 0.63, 0.02), 0.044, 0.018, 8)]
+  const clusters: Vector3[] = [new Vector3(0.015, 0.84, 0)]
+  for (let i = 0; i < forks; i++) {
+    const angle = i * 2.39996
+    const y = 0.42 + scatterSample(i, 3) * 0.17
+    const base = new Vector3(-0.035, shrub ? 0.14 : y - 0.12, 0.015)
+    const elbow = new Vector3(Math.cos(angle) * 0.14, y + 0.08, Math.sin(angle) * 0.14)
+    wood.push(twig(base, elbow, 0.023, 0.012, 3))
+    for (const fork of [-1, 1]) {
+      const radial = angle + fork * 0.43
+      const reach = 0.20 + scatterSample(i, fork, 23) * 0.13
+      const end = new Vector3(Math.cos(radial) * reach, y + 0.15 + scatterSample(i, fork, 71) * 0.17,
+        Math.sin(radial) * reach)
+      wood.push(twig(elbow, end, 0.012, 0.003, 3))
+      clusters.push(end)
     }
-    leaf.setAttribute('color', new Float32BufferAttribute(colors, 3))
-    return leaf
-  }))
+  }
+  const positions: number[] = []
+  const colors: number[] = []
+  const palette = (shrub ? ['#3d5b29', '#657e37', '#8d9e4c'] : ['#2c4927', '#486436', '#6c8948'])
+    .map((color) => new Color(color))
+  clusters.forEach((cluster, index) => {
+    for (let i = 0; i < (shrub ? 104 : 164); i++) {
+      const phi = scatterSample(index, i, 2) * Math.PI * 2
+      const vertical = 2 * scatterSample(index, i, 5) - 1
+      const radial = Math.sqrt(1 - vertical * vertical) * Math.cbrt(scatterSample(index, i, 3))
+      const spread = shrub ? 0.17 : 0.156
+      const x = cluster.x + Math.cos(phi) * radial * spread
+      const z = cluster.z + Math.sin(phi) * radial * spread
+      const y = Math.min(0.977, cluster.y + vertical * (shrub ? 0.21 : 0.155))
+      const yaw = scatterSample(index, i, 7) * Math.PI * 2
+      const length = (shrub ? 0.067 : 0.025) + scatterSample(index, i, 9) * 0.035
+      const width = length * (0.25 + scatterSample(index, i, 11) * 0.20)
+      const rise = (scatterSample(index, i, 10) - 0.48) * length * 1.4
+      const dx = Math.cos(yaw)
+      const dz = Math.sin(yaw)
+      const root = [x - dx * length, y - rise, z - dz * length]
+      const tip = [x + dx * length, y + rise, z + dz * length]
+      const a = [x - dz * width, y, z + dx * width]
+      const b = [x + dz * width, y, z - dx * width]
+      const fold = [x, y + width * 0.28, z]
+      for (const point of [root, a, fold, fold, a, tip, root, fold, b, fold, tip, b]) {
+        positions.push(...point)
+        const tone = palette[Math.floor(scatterSample(index, i, 13) * palette.length)]
+        const shade = point === fold ? 1.12 : 0.88 + scatterSample(i, index, 14) * 0.2
+        colors.push(tone.r * shade, tone.g * shade, tone.b * shade)
+      }
+    }
+  })
+  const crown = new BufferGeometry()
+  crown.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  crown.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  crown.computeVertexNormals()
+  const trunk = mergeParts(wood)
   return { trunk, crown }
 }
 
@@ -160,7 +229,7 @@ function palmCrown() {
   const top = new Vector3(0, 0.82, 0)
   const collar = new Vector3(0, 0.85, 0)
   const trunk = mergeParts([
-    twig(foot, knee, 0.046, 0.029), twig(knee, top, 0.029, 0.027),
+    twig(foot, knee, 0.046, 0.029, 24), twig(knee, top, 0.029, 0.027, 18),
     twig(top, collar, 0.044, 0.03),
   ])
   const positions: number[] = []
@@ -238,34 +307,36 @@ function PlantGroup({ plants, kind }: { plants: Plant[]; kind: PlantKind }) {
         <meshStandardMaterial color={kind === 'palm' ? '#aa9677' : '#78674b'} roughness={1} />
       </instancedMesh>
       <instancedMesh ref={crown} args={[model.crown, undefined, plants.length]} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors side={kind === 'palm' ? DoubleSide : undefined} roughness={0.94} />
+        <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.94} />
       </instancedMesh>
     </>
   )
 }
 
-export function PilotLandscape({ data }: { data: LandscapeData }) {
+export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
-    kind, geometry: surfaceGeometry(polygons, kind), texture: terrainTexture(kind),
+    kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
   })), [data])
   const planting = useMemo(() => plantKinds.map((kind) => ({
     kind, plants: data.vegetation.filter((plant) => plant.kind === kind),
   })), [data])
   useEffect(() => () => {
-    for (const { geometry, texture } of surfaces) {
+    for (const { geometry, textures } of surfaces) {
       geometry.dispose()
-      texture.dispose()
+      for (const texture of Object.values(textures)) texture.dispose()
     }
   }, [surfaces])
 
   return (
     <>
-      {surfaces.map(({ kind, geometry, texture }) => (
+      {surfaces.map(({ kind, geometry, textures }) => (
         <mesh key={kind} geometry={geometry} position-y={surfaceLevel[kind]} receiveShadow>
-          <meshStandardMaterial map={texture} roughness={0.91} />
+          <meshStandardMaterial {...textures} bumpScale={kind === 'asphalt' ? asphaltRelief : kind === 'lawn' ? 0 : 0.015}
+            roughness={1} />
         </mesh>
       ))}
       {planting.map(({ kind, plants }) => plants.length > 0 && <PlantGroup key={kind} {...{ kind, plants }} />)}
+      {street && <LandscapeGrass polygons={data.surfaces.find(({ kind }) => kind === 'lawn')?.polygons ?? []} />}
     </>
   )
 }

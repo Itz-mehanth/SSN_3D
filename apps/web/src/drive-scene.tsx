@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
-import { Box3, Group, Mesh, OrthographicCamera, Vector3 } from 'three'
+import { Box3, Group, Mesh, PerspectiveCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { carPose, makeDriveSpawn, stepDrive, type DriveRoad, type DriveState, type Turn } from './drive-model'
 import type { Point } from './campus-scene'
@@ -30,7 +30,7 @@ export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }
 }) {
   const { scene } = useLoader(GLTFLoader, carUrl)
   const { camera, size } = useThree()
-  const spawn = useMemo(() => makeDriveSpawn(roads, anchor, 'way/384463571'), [roads, anchor])
+  const spawn = useMemo(() => makeDriveSpawn(roads, [anchor[0] - 65, anchor[1] - 73], 'way/384463571'), [roads, anchor])
   const state = useRef<DriveState>(null)
   const heading = useRef(0)
   const reportClock = useRef(0)
@@ -70,11 +70,10 @@ export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }
   }, [spawn, reset, onReport, wheels])
 
   useLayoutEffect(() => {
-    if (!spawn || !(camera instanceof OrthographicCamera)) return
-    const zoom = Math.min(size.width / 31, size.height / 22)
-    camera.zoom = zoom
+    if (!spawn || !(camera instanceof PerspectiveCamera)) return
+    camera.fov = size.width >= size.height ? 57 : 66
     camera.updateProjectionMatrix()
-    onZoom(zoom)
+    onZoom(1)
   }, [spawn, camera, size.width, size.height, onZoom])
 
   useFrame((_, delta) => {
@@ -91,13 +90,13 @@ export function CampusDrive({ roads, anchor, controls, reset, onReport, onZoom }
     const { x, z, yaw } = carPose(car)
     const turn = Math.atan2(Math.sin(yaw - heading.current), Math.cos(yaw - heading.current))
     heading.current += turn * (1 - Math.exp(-dt * 9))
-    model.position.set(x, 0.52, z)
+    model.position.set(x, 0.442, z)
     model.rotation.y = heading.current
     for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.28
     const dx = Math.sin(heading.current)
     const dz = Math.cos(heading.current)
-    camera.position.set(x - dx * 26, 17, z - dz * 26)
-    camera.lookAt(target.set(x + dx * 3, 0.8, z + dz * 3))
+    camera.position.set(x - dx * 5.7 + dz * 1.15, 1.55, z - dz * 5.7 - dx * 1.15)
+    camera.lookAt(target.set(x + dx * 10 + dz * 0.45, 1.52, z + dz * 10 - dx * 0.45))
     reportClock.current += dt
     if (reportClock.current >= 0.12) {
       reportClock.current = 0

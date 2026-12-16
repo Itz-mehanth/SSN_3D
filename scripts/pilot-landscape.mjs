@@ -71,12 +71,13 @@ export function buildPilotLandscape({ data, layout }) {
   const asphalt = polygonClipping.difference(road, exclusions)
   const paving = polygonClipping.difference(paths, shoulder, exclusions)
   const kerbs = polygonClipping.difference(shoulder, road, paths, exclusions)
+  const verge = clipPolygons(polygonClipping.difference(roadBuffers(1.55), shoulder, paths, exclusions), context)
   const surfaces = [
     { kind: 'asphalt', polygons: clipPolygons(asphalt, context) },
     { kind: 'paving', polygons: clipPolygons(paving, context) },
     { kind: 'kerb', polygons: clipPolygons(kerbs, context) },
     { kind: 'lawn', polygons: roundPolygons(polygonClipping.difference(
-      merge(mappedGreens.map(({ polygons }) => polygons)), shoulder, paths, exclusions,
+      merge([...mappedGreens.map(({ polygons }) => polygons), verge]), shoulder, paths, exclusions,
     )) },
   ]
 

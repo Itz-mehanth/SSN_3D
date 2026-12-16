@@ -50,4 +50,19 @@ The two photographs were inspected at full size. The workspace copies live under
 
 The [landscape input](../data/campus/pilot-landscape.json) defines a 284 × 263 m context covering the 100 m pilot and adjacent mapped roads. Nine road and path centerlines come from the Phase 1 snapshot. Surface widths follow the Phase 1 display estimates. The visual pass uses a 0.24 m kerb band, a 0.14 m kerb rise and generated paving textures. Building footprints are excluded from the generated road, path and lawn surfaces.
 
-Fourteen palms, twelve broadleaf trees, and eight low shrubs are approximate placements in two OSM grass polygons. Their sizes, positions, and appearance use the photos as visual guidance. The build checks the proposed crown clearance against mapped routes and footprints. The two photos show a fountain and planted pergola. Aligning them to a reliable map footprint remains open. The roads use the mapped centerlines as captured, including the footways in the adjacent northern lawn that still need a field check.
+Seventeen palms, fourteen broadleaf trees, and eight low shrubs are approximate placements in two OSM grass polygons. Their sizes, positions, and appearance use the photos as visual guidance. The build checks the proposed crown clearance against mapped routes and footprints. Near-camera grass follows the lawn polygons and estimated 1.31 m verges outside the pilot kerbs. The two photos show a fountain and planted pergola. Aligning them to a reliable map footprint remains open. The roads use the mapped centerlines as captured, including the footways in the adjacent northern lawn that still need a field check.
+
+## Campus asset library
+
+The supplied `3d_assets/` folder contains eleven landmark packs and four campus snapshots. All 190 GLB files passed a container and embedded-resource check. Content hashes identify 42 distinct GLBs across the folders. The v0.5 snapshot contains the asset registry, baked previews, six tree LOD models, seven procedural material sets, collision masks, and a GIS workbench. Its layout uses a schematic coordinate frame. The individual building assets are described by the pack as procedural reconstructions.
+
+The GIS workbench identifies four candidate matches already present in the live OSM snapshot. These four files load in Three.js and returned zero Khronos glTF Validator errors or warnings. The table compares axis-aligned spans before any alignment, and the heights are GLB model dimensions.
+
+| Asset | OSM feature | Model X × Y × Z | OSM footprint X × Z |
+| --- | --- | --- | --- |
+| CDC | `way/1435780748` | 68.7 × 12.0 × 27.2 m | 33.4 × 30.3 m |
+| CSE exterior | `way/1435780741` | 74.0 × 9.0 × 64.0 m | 40.7 × 63.7 m |
+| IT | `way/1435780742` | 38.2 × 8.5 × 27.2 m | 44.2 × 63.5 m |
+| ECE | `way/525641243` | 42.2 × 8.5 × 27.2 m | 178.6 × 71.5 m |
+
+The CDC preview shows a tall glazed bay and a low attached wing. Confirm the orientation and whether the footprint covers both volumes before selecting a transform. Use the standalone architectural shell for that review so its baked landscape can be evaluated independently against the live roads and planting.
