@@ -43,7 +43,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
     ...data.scenicSpots.map(({ model }) => [model.envelope]),
   ],
-    data.landscape.vegetation.filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
+    [...data.landscape.vegetation, ...data.landscape.campusVegetation]
+      .filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const rideHeight = useMemo(() => {
     const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }
     return makeRideHeight([

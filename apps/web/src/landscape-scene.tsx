@@ -18,6 +18,7 @@ interface Plant {
   heightM: number
   crownM: number
   yaw: number
+  baseY?: number
 }
 export interface LandscapeData {
   id: string
@@ -26,6 +27,7 @@ export interface LandscapeData {
   references: { id: string; label: string; url: string; evidence: string }[]
   surfaces: { kind: SurfaceKind; polygons: Polygon[] }[]
   vegetation: Plant[]
+  campusVegetation: Plant[]
   routeIds: string[]
 }
 
@@ -163,9 +165,9 @@ function mergeParts(parts: BufferGeometry[]) {
   return geometry
 }
 
-function grownCrown(kind: 'broadleaf' | 'shrub') {
+function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean) {
   const shrub = kind === 'shrub'
-  const forks = shrub ? 5 : 8
+  const forks = shrub ? 5 : compact ? 6 : 8
   const wood = [twig(new Vector3(), new Vector3(-0.04, 0.63, 0.02), 0.044, 0.018, 8)]
   const clusters: Vector3[] = [new Vector3(0.015, 0.84, 0)]
   for (let i = 0; i < forks; i++) {
@@ -188,7 +190,8 @@ function grownCrown(kind: 'broadleaf' | 'shrub') {
   const palette = (shrub ? ['#3d5b29', '#657e37', '#8d9e4c'] : ['#2c4927', '#486436', '#6c8948'])
     .map((color) => new Color(color))
   clusters.forEach((cluster, index) => {
-    for (let i = 0; i < (shrub ? 104 : 164); i++) {
+    const leafCount = compact ? 22 : shrub ? 104 : 164
+    for (let i = 0; i < leafCount; i++) {
       const phi = scatterSample(index, i, 2) * Math.PI * 2
       const vertical = 2 * scatterSample(index, i, 5) - 1
       const radial = Math.sqrt(1 - vertical * vertical) * Math.cbrt(scatterSample(index, i, 3))
@@ -197,7 +200,7 @@ function grownCrown(kind: 'broadleaf' | 'shrub') {
       const z = cluster.z + Math.sin(phi) * radial * spread
       const y = Math.min(0.977, cluster.y + vertical * (shrub ? 0.21 : 0.155))
       const yaw = scatterSample(index, i, 7) * Math.PI * 2
-      const length = (shrub ? 0.067 : 0.025) + scatterSample(index, i, 9) * 0.035
+      const length = (shrub ? 0.067 : compact ? 0.054 : 0.025) + scatterSample(index, i, 9) * 0.035
       const width = length * (0.25 + scatterSample(index, i, 11) * 0.20)
       const rise = (scatterSample(index, i, 10) - 0.48) * length * 1.4
       const dx = Math.cos(yaw)
@@ -272,16 +275,17 @@ function palmCrown() {
   return { trunk, crown }
 }
 
-function PlantGroup({ plants, kind }: { plants: Plant[]; kind: PlantKind }) {
+type PlantMesh = ReturnType<typeof grownCrown>
+
+function PlantGroup({ plants, kind, model }: { plants: Plant[]; kind: PlantKind; model: PlantMesh }) {
   const trunk = useRef<InstancedMesh>(null)
   const crown = useRef<InstancedMesh>(null)
-  const model = useMemo(() => kind === 'palm' ? palmCrown() : grownCrown(kind), [kind])
 
   useLayoutEffect(() => {
     if (!trunk.current || !crown.current) return
     const transform = new Object3D()
-    plants.forEach(({ position: [x, z], crownM, heightM, yaw }, index) => {
-      transform.position.set(x, 0.22, z)
+    plants.forEach(({ position: [x, z], crownM, heightM, yaw, baseY = 0.22 }, index) => {
+      transform.position.set(x, baseY, z)
       transform.scale.set(crownM, heightM, crownM)
       transform.rotation.y = yaw * Math.PI / 180
       transform.updateMatrix()
@@ -296,11 +300,6 @@ function PlantGroup({ plants, kind }: { plants: Plant[]; kind: PlantKind }) {
     crown.current.computeBoundingSphere()
   }, [model, plants])
 
-  useEffect(() => () => {
-    model.trunk?.dispose()
-    model.crown?.dispose()
-  }, [model])
-
   return (
     <>
       <instancedMesh ref={trunk} args={[model.trunk, undefined, plants.length]} castShadow>
@@ -313,12 +312,36 @@ function PlantGroup({ plants, kind }: { plants: Plant[]; kind: PlantKind }) {
   )
 }
 
+function PlantKindGroups({ plants, kind, compact }: { plants: Plant[]; kind: PlantKind; compact: boolean }) {
+  const model = useMemo(() => kind === 'palm' ? palmCrown() : grownCrown(kind, compact), [kind, compact])
+  const groups = useMemo(() => {
+    const byTile = new Map<string, Plant[]>()
+    for (const plant of plants) {
+      const [x, z] = plant.position
+      const key = compact ? `${Math.floor(x / 96)}:${Math.floor(z / 96)}` : 'pilot'
+      const group = byTile.get(key) ?? []
+      group.push(plant)
+      byTile.set(key, group)
+    }
+    return [...byTile]
+  }, [plants, compact])
+  useEffect(() => () => {
+    model.trunk?.dispose()
+    model.crown.dispose()
+  }, [model])
+  return groups.map(([key, tile]) => <PlantGroup key={key} kind={kind} model={model} plants={tile} />)
+}
+
+export function Planting({ plants, compact = false }: { plants: Plant[]; compact?: boolean }) {
+  const groups = useMemo(() => plantKinds.map((kind) => ({
+    kind, plants: plants.filter((plant) => plant.kind === kind),
+  })), [plants])
+  return groups.map(({ kind, plants }) => plants.length > 0 && <PlantKindGroups key={kind} {...{ kind, plants, compact }} />)
+}
+
 export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
-  })), [data])
-  const planting = useMemo(() => plantKinds.map((kind) => ({
-    kind, plants: data.vegetation.filter((plant) => plant.kind === kind),
   })), [data])
   useEffect(() => () => {
     for (const { geometry, textures } of surfaces) {
@@ -335,7 +358,7 @@ export function PilotLandscape({ data, street }: { data: LandscapeData; street: 
             roughness={1} />
         </mesh>
       ))}
-      {planting.map(({ kind, plants }) => plants.length > 0 && <PlantGroup key={kind} {...{ kind, plants }} />)}
+      <Planting plants={data.vegetation} />
       {street && <LandscapeGrass polygons={data.surfaces.find(({ kind }) => kind === 'lawn')?.polygons ?? []} />}
     </>
   )

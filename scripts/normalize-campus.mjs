@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buildPilotLandscape } from './pilot-landscape.mjs'
+import { buildPilotLandscape, extendRoadsideLandscape } from './pilot-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
 import { Box3 } from 'three'
@@ -18,11 +18,13 @@ const sourceBytes = await readFile(join(source, 'osm-snapshot.json'))
 const snapshot = JSON.parse(sourceBytes)
 const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
+const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
-const [pointEvidence, vegetationEvidence, featureIndex] = await Promise.all([
+const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
   readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
   readFile(join(evidenceDirectory, 'vegetation-zones.json'), 'utf8').then(JSON.parse),
   readFile(join(evidenceDirectory, 'osm-feature-index.csv'), 'utf8'),
+  readFile(join(evidenceDirectory, 'species-selected-zones.csv'), 'utf8'),
 ])
 // Only the first three columns are used. They contain plain names, OSM types and IDs.
 const identities = new Map(featureIndex.trim().split(/\r?\n/).slice(1).map((line) => {
@@ -36,6 +38,16 @@ for (const [category, amount] of Object.entries(inventoryTotals)) {
 for (const zone of vegetationEvidence.zones) {
   assert.equal(Object.keys(inventoryTotals).filter((key) => key !== 'reported_total')
     .reduce((total, key) => total + zone[key], 0), zone.reported_total)
+}
+const species = speciesInventory.trim().split(/\r?\n/).slice(1).map((row) => {
+  const [zoneId, label, count] = row.split(',')
+  assert.ok(Number.isInteger(Number(count)) && Number(count) > 0, `Invalid planting inventory row: ${row}`)
+  return { zoneId: Number(zoneId), label, count: Number(count) }
+})
+for (const zoneId of new Set(roadsideLayout.corridors.map((corridor) => corridor.zoneId))) {
+  const zone = vegetationEvidence.zones.find(({ zone_id }) => zone_id === zoneId)
+  assert.equal(species.filter((entry) => entry.zoneId === zoneId).reduce((sum, entry) => sum + entry.count, 0),
+    zone.reported_total, `Planting inventory totals for zone ${zoneId}`)
 }
 assert.equal(snapshot.license, sources.osm.license)
 assert.equal(snapshot.source, sources.osm.endpoint)
@@ -254,6 +266,7 @@ for (const { id, name, anchor, outline, offsetM, radiusM, reference } of placeme
   })
   console.log(`Sculta ${name}: ${bytes.length} bytes, SHA-256 ${sha256}.`)
 }
+landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
@@ -286,4 +299,5 @@ for (const [file, content] of outputs) {
 console.log(`${check ? 'Verified' : 'Normalized'} ${buildings.length} footprints, ${routes.length} roads and paths, ${areas.length} areas, ${landmarks.length} named map anchors and a ${pilot.sizeM} m candidate pilot.`)
 console.log(`Candidate boundary: ${metadata.boundary.areaM2} m². ${metadata.inventory.outside.length} source features outside the boundary; ${omitted.length} omitted for geometry issues.`)
 console.log(`Pilot landscape: ${landscape.routeIds.length} route centerlines, ${landscape.vegetation.length} reference-guided plantings.`)
+console.log(`Campus landscaping: ${landscape.campusVegetation.length} inventory-guided estimated trees.`)
 console.log(`Campus exteriors: ${campusModels.length} supplied GLBs fitted to mapped footprints.`)

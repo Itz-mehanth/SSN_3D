@@ -1,0 +1,20 @@
+{
+  "seed": 216472021,
+  "corridors": [
+    {
+      "id": "main-road",
+      "zoneId": 2,
+      "routeIds": ["way/384463571", "way/1220469457", "way/1220469458"],
+      "spacingM": 10.5,
+      "setbackM": 7
+    },
+    {
+      "id": "cse-it",
+      "zoneId": 17,
+      "routeIds": ["way/384463572"],
+      "bounds": [[43, 166], [106, 164]],
+      "spacingM": 7.5,
+      "setbackM": 6
+    }
+  ]
+}

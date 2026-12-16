@@ -282,7 +282,7 @@ export function CampusApp() {
               <h2 id="landscape-confidence">Landscape confidence</h2>
               <dl className="landscape-notes">
                 <div><dt>Roads and paths</dt><dd>Mapped centerlines. Widths and surface finishes are estimated.</dd></div>
-                <div><dt>Planting</dt><dd>{data.landscape.vegetation.length} photo-guided placements. The <a href={data.geoEvidence.vegetation.reference}>2023 campus inventory</a> lists {data.geoEvidence.vegetation.inventoryCount.toLocaleString('en-GB')} entries across {data.geoEvidence.vegetation.zoneCount} zones. Individual locations are unverified.</dd></div>
+                <div><dt>Planting</dt><dd>{data.landscape.vegetation.length} photo-guided placements and {data.landscape.campusVegetation.length} estimated roadside trees. Tree selection uses the main-road and CSE/IT species counts from the <a href={data.geoEvidence.vegetation.reference}>2023 campus inventory</a>. Individual locations are unverified.</dd></div>
                 <div><dt>Landmarks</dt><dd>Sculta models of the Water Fountain near the CDC and the Clock Tower on the circular plaza. Placement is approximate.</dd></div>
                 <div><dt>Terrain</dt><dd>Flat base. The mapped approach has unverified access.</dd></div>
                 <div><dt>Buildings</dt><dd>{exteriorCount} supplied exteriors with provisional placement. Other footprints use schematic volumes.</dd></div>
@@ -324,7 +324,7 @@ export function CampusApp() {
         </details>}
         {data && <footer className="campus-data">
           <div>{driving ? 'Free drive · Buildings and the campus boundary block the car' : landscape
-            ? `${data.landscape.routeIds.length} mapped road and path centerlines · ${data.landscape.vegetation.length} estimated plantings`
+            ? `${data.landscape.routeIds.length} pilot road and path centerlines · ${data.landscape.vegetation.length + data.landscape.campusVegetation.length} estimated plantings`
             : `${footprintCount} mapped buildings · ${exteriorCount} supplied exteriors · ${snapshotDate.format(new Date(data.source.capturedAt))} snapshot`}</div>
           <div><a href={data.source.boundary}>Boundary source</a><a href={datasetUrl} download>Download map data</a></div>
         </footer>}

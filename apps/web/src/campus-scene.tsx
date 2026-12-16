@@ -5,7 +5,7 @@ import {
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, terrainTextures, type LandscapeData } from './landscape-scene'
+import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
 import type { DriveRoad } from './drive-model'
 import { StreetLight } from './street-light'
@@ -278,6 +278,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
       {landscape && <PilotLandscape data={data.landscape} street={driving} />}
+      {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {!landscape && <mesh geometry={geometry.pilot} position-y={0.64} renderOrder={4}>
         <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} depthTest={false} depthWrite={false} />
       </mesh>}

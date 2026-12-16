@@ -77,6 +77,19 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   assert.ok(landscape.routeIds.every((id) => data.routes.some((route) => route.id === id)))
   assert.deepEqual([...new Set(landscape.vegetation.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm', 'shrub'])
   assert.equal(new Set(landscape.vegetation.map(({ id }) => id)).size, landscape.vegetation.length)
+  const roadsideTrees = landscape.campusVegetation
+  assert.ok(roadsideTrees.length >= 90 && roadsideTrees.length <= 240)
+  assert.deepEqual([...new Set(roadsideTrees.map(({ zoneId }) => zoneId))].sort((a, b) => a - b), [2, 17])
+  assert.deepEqual([...new Set(roadsideTrees.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm'])
+  assert.equal(new Set(roadsideTrees.map(({ id }) => id)).size, roadsideTrees.length)
+  for (const { position, kind, routeId, species, confidence, baseY } of roadsideTrees) {
+    assert.equal(confidence, 'procedural-estimate')
+    assert.ok(pointInRing(position, data.boundary.ring))
+    assert.ok(data.routes.some(({ id, kind }) => id === routeId && kind === 'road'))
+    assert.ok(species && species !== 'Bougainvillea')
+    assert.equal(kind === 'palm', species.endsWith(' palm'))
+    assert.ok([0, 0.16, 0.19].includes(baseY))
+  }
   const models = data.buildings.filter(({ model }) => model).map(({ model }) => model)
   assert.equal(models.length, 8)
   for (const model of models) {
