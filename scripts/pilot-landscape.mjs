@@ -47,6 +47,12 @@ function merge(polygons) {
 
 const roundPolygons = (polygons) => polygons.map((polygon) => polygon.map((ring) => ring.map(rounded)))
 
+export function clearLandmarkPlanting(vegetation, scenicSpots) {
+  const envelopes = scenicSpots.map(({ model }) => model.envelope)
+  return vegetation.filter(({ position, crownM }) => !envelopes.some((ring) =>
+    pointInRing(position, ring) || distanceToLine(position, ring) < crownM / 2))
+}
+
 function routeSlots(line, spacing) {
   const points = []
   let remaining = spacing / 2

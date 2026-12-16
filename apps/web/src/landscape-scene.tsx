@@ -28,6 +28,7 @@ export interface LandscapeData {
   surfaces: { kind: SurfaceKind; polygons: Polygon[] }[]
   vegetation: Plant[]
   campusVegetation: Plant[]
+  grassPolygons: Polygon[]
   routeIds: string[]
 }
 
@@ -359,7 +360,7 @@ export function PilotLandscape({ data, street }: { data: LandscapeData; street: 
         </mesh>
       ))}
       <Planting plants={data.vegetation} />
-      {street && <LandscapeGrass polygons={data.surfaces.find(({ kind }) => kind === 'lawn')?.polygons ?? []} />}
+      {street && <LandscapeGrass polygons={data.grassPolygons} />}
     </>
   )
 }

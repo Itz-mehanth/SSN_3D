@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buildPilotLandscape, extendRoadsideLandscape } from './pilot-landscape.mjs'
+import { buildPilotLandscape, clearLandmarkPlanting, extendRoadsideLandscape } from './pilot-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
 import { Box3 } from 'three'
@@ -234,12 +234,26 @@ const campusModels = await buildCampusModels(buildings, routes, identities)
 const placements = JSON.parse(await readFile(join(source, 'landmark-placements.json'), 'utf8'))
 const scenicSpots = []
 const scenicAssets = []
-for (const { id, name, anchor, outline, offsetM, radiusM, reference } of placements) {
+for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, reference } of placements) {
   const anchorIndex = buildings.findIndex(({ id }) => id === (outline ?? anchor))
   assert.ok(anchorIndex >= 0, `Missing map anchor for ${name}`)
   const feature = buildings[anchorIndex]
   if (outline) buildings.splice(anchorIndex, 1)
-  const center = rounded(centroidOf(feature.polygons[0]).map((value, axis) => value + offsetM[axis]))
+  let center = rounded(centroidOf(feature.polygons[0]))
+  if (approachId) {
+    const approach = routes.find(({ id, kind }) => id === approachId && kind === 'path')
+    assert.ok(approach?.lines.length === 1 && approach.lines[0].length >= 2, `Missing approach for ${name}`)
+    const [line] = approach.lines
+    const distanceToAnchor = ([x, z]) => Math.hypot(x - center[0], z - center[1])
+    const [previous, end] = distanceToAnchor(line.at(-1)) <= distanceToAnchor(line[0])
+      ? line.slice(-2) : [line[1], line[0]]
+    const length = Math.hypot(end[0] - previous[0], end[1] - previous[1])
+    assert.ok(length > 0 && approachSetbackM > 0)
+    center = rounded(end.map((coordinate, axis) => coordinate + (coordinate - previous[axis]) * approachSetbackM / length))
+    const inGreenSpace = areas.filter(({ category }) => category === 'green').some(({ polygons }) =>
+      polygons.some(([outer, ...holes]) => pointInRing(center, outer) && !holes.some((hole) => pointInRing(center, hole))))
+    assert.ok(inGreenSpace, `Approach extension misses mapped green space for ${name}`)
+  }
   const envelope = Array.from({ length: 24 }, (_, index) => {
     const angle = index * 2 * Math.PI / 24
     return rounded([center[0] + radiusM * Math.cos(angle), center[1] + radiusM * Math.sin(angle)])
@@ -259,14 +273,18 @@ for (const { id, name, anchor, outline, offsetM, radiusM, reference } of placeme
   const { file, sha256, artifact } = publishCampusMesh(bytes, assetName)
   scenicAssets.push(artifact)
   scenicSpots.push({
-    id, name, position: center, reference, sourceId: feature.id,
+    id, name, position: center, reference, sourceId: feature.id, approachId,
     confidence: 'provisional-placement', outline: outline ? feature.polygons : [[envelope]],
     model: { label: name, file, sha256, center, yaw: 0, pivot: [0, 0, 0],
       scale: [1, 1, 1], envelope, omit: [], engine: 'Sculta 0.4.7' },
   })
   console.log(`Sculta ${name}: ${bytes.length} bytes, SHA-256 ${sha256}.`)
 }
+landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
+const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
+landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
+  .map((polygon) => polygon.map((ring) => ring.map(rounded)))
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
