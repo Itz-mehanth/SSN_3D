@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { buildPilotLandscape } from './pilot-landscape.mjs'
-import { buildCampusModels } from './campus-models.mjs'
+import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
+import { compileScenicModel } from './campus-fountain.mjs'
+import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -16,6 +18,25 @@ const sourceBytes = await readFile(join(source, 'osm-snapshot.json'))
 const snapshot = JSON.parse(sourceBytes)
 const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
+const evidenceDirectory = join(source, 'geo-evidence')
+const [pointEvidence, vegetationEvidence, featureIndex] = await Promise.all([
+  readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
+  readFile(join(evidenceDirectory, 'vegetation-zones.json'), 'utf8').then(JSON.parse),
+  readFile(join(evidenceDirectory, 'osm-feature-index.csv'), 'utf8'),
+])
+// Only the first three columns are used. They contain plain names, OSM types and IDs.
+const identities = new Map(featureIndex.trim().split(/\r?\n/).slice(1).map((line) => {
+  const [, name, type, id] = /^([^,]+),(node|way|relation),(\d+),/.exec(line)
+  return [name, `${type}/${id}`]
+}))
+const inventoryTotals = vegetationEvidence.reported_category_totals
+for (const [category, amount] of Object.entries(inventoryTotals)) {
+  assert.equal(vegetationEvidence.zones.reduce((total, zone) => total + zone[category], 0), amount)
+}
+for (const zone of vegetationEvidence.zones) {
+  assert.equal(Object.keys(inventoryTotals).filter((key) => key !== 'reported_total')
+    .reduce((total, key) => total + zone[key], 0), zone.reported_total)
+}
 assert.equal(snapshot.license, sources.osm.license)
 assert.equal(snapshot.source, sources.osm.endpoint)
 const idOf = ({ type, id }) => `${type}/${id}`
@@ -134,6 +155,23 @@ const landmarks = sources.anchors.map(({ id, name, reference }) => {
   return { id, name, position, lonLat: lonLat(node), confidence: 'osm-mapped', reference: sources.references[reference] }
 })
 
+const geoEvidence = {
+  referencePoints: pointEvidence.features.map(({ geometry, properties }) => {
+    const { name, osm_type, osm_id, source: reference, coordinate_source: coordinateSource } = properties
+    const id = `${osm_type}/${osm_id}`
+    assert.equal(id, identities.get(name))
+    assert.ok(elements.has(id), `No mapped feature for ${name}`)
+    assert.equal(geometry.type, 'Point')
+    const position = rounded(toLocal(geometry.coordinates))
+    assert.ok(pointInRing(position, boundaryRing), `${name} representative point is outside the campus`)
+    return { id, name, position, reference, coordinateSource, confidence: 'representative-point' }
+  }),
+  vegetation: {
+    date: vegetationEvidence.as_of, zoneCount: vegetationEvidence.zones.length,
+    inventoryCount: inventoryTotals.reported_total, reference: vegetationEvidence.source,
+  },
+}
+
 const pilotBuilding = buildings.find(({ id }) => id === sources.pilot.id)
 assert.ok(pilotBuilding, 'Candidate pilot building must be inside the campus')
 const pilotCenter = rounded(centroidOf(pilotBuilding.polygons[0]))
@@ -167,7 +205,7 @@ const metadata = {
   boundary: { status: 'candidate', sourceId: 'way/128920944', sourceVersion: campus.version,
     areaM2: Math.round(areaOf(boundary)), bounds: extents(boundaryRing), ring: boundaryRing },
   terrain: { status: 'flat-placeholder', elevationM: 0 },
-  buildings, routes, areas, landmarks, pilot,
+  buildings, routes, areas, landmarks, pilot, geoEvidence,
   inventory: { outside: [...new Set(outside)].sort(), omitted, anchorChecks,
     gridNorthWgs84: toWgs84(gridNorthOffsetM), pilotRingWgs84: pilotRing.map(toWgs84) },
 }
@@ -180,7 +218,42 @@ const boundaryGeoJSON = {
   geometry: { type: 'Polygon', coordinates: [geographicRing] },
 }
 const landscape = buildPilotLandscape({ data: metadata, layout: landscapeLayout })
-const campusModels = await buildCampusModels(buildings, routes)
+const campusModels = await buildCampusModels(buildings, routes, identities)
+const placements = JSON.parse(await readFile(join(source, 'landmark-placements.json'), 'utf8'))
+const scenicSpots = []
+const scenicAssets = []
+for (const { id, name, anchor, outline, offsetM, radiusM, reference } of placements) {
+  const anchorIndex = buildings.findIndex(({ id }) => id === (outline ?? anchor))
+  assert.ok(anchorIndex >= 0, `Missing map anchor for ${name}`)
+  const feature = buildings[anchorIndex]
+  if (outline) buildings.splice(anchorIndex, 1)
+  const center = rounded(centroidOf(feature.polygons[0]).map((value, axis) => value + offsetM[axis]))
+  const envelope = Array.from({ length: 24 }, (_, index) => {
+    const angle = index * 2 * Math.PI / 24
+    return rounded([center[0] + radiusM * Math.cos(angle), center[1] + radiusM * Math.sin(angle)])
+  })
+  envelope.push(envelope[0])
+  assert.ok(envelope.every((point) => pointInRing(point, outline ? feature.polygons[0][0] : boundaryRing)), name)
+  assert.ok(!scenicSpots.some((spot) => clipPolygons([[spot.model.envelope]], [envelope]).length), `${name} overlaps a landmark`)
+  assert.ok(!buildings.some(({ polygons }) => clipPolygons(polygons, [envelope]).length), `${name} overlaps a building`)
+  assert.ok(!routes.some(({ kind, lines }) => kind === 'road' && lines.some((line) => clipLine(line, [envelope]).length)),
+    `${name} overlaps a road centreline`)
+
+  const assetName = `ssn-${id}-sculta.glb`
+  const bytes = await compileScenicModel(id)
+  const scene = await validateCampusMesh(bytes, assetName)
+  const bounds = new Box3().setFromObject(scene, true)
+  assert.ok(bounds.min.x < -18 && bounds.max.x > 18 && bounds.max.y > (outline ? 15 : 3), name)
+  const { file, sha256, artifact } = publishCampusMesh(bytes, assetName)
+  scenicAssets.push(artifact)
+  scenicSpots.push({
+    id, name, position: center, reference, sourceId: feature.id,
+    confidence: 'provisional-placement', outline: outline ? feature.polygons : [[envelope]],
+    model: { label: name, file, sha256, center, yaw: 0, pivot: [0, 0, 0],
+      scale: [1, 1, 1], envelope, omit: [], engine: 'Sculta 0.4.7' },
+  })
+  console.log(`Sculta ${name}: ${bytes.length} bytes, SHA-256 ${sha256}.`)
+}
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
@@ -189,8 +262,9 @@ assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn 
 
 const outputs = [
   ...campusModels,
+  ...scenicAssets,
   [join(root, 'data/normalized/campus-boundary.geojson'), `${JSON.stringify(boundaryGeoJSON)}\n`],
-  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads })}\n`],
+  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots })}\n`],
 ]
 const check = process.argv[2] === '--check'
 assert.ok(process.argv.length === 2 || (process.argv.length === 3 && check), 'Usage: node scripts/normalize-campus.mjs [--check]')

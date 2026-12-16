@@ -24,7 +24,7 @@ export function CampusApp() {
     const requested = new URLSearchParams(window.location.search).get('view')
     return requested === 'drive' || requested === 'landscape' ? requested : 'aerial'
   })
-  const [selected, setSelected] = useState<string>()
+  const [selected, setSelected] = useState(() => new URLSearchParams(window.location.search).get('place') ?? undefined)
   const [reset, setReset] = useState(0)
   const [zoom, setZoom] = useState(0)
   const mapRef = useRef<HTMLElement>(null)
@@ -52,6 +52,8 @@ export function CampusApp() {
   const places = useMemo<Place[]>(() => data ? [
     ...data.landmarks,
     { id: data.pilot.id, name: data.pilot.name, position: data.pilot.center, reference: data.pilot.reference },
+    ...data.scenicSpots,
+    ...data.geoEvidence.referencePoints.filter(({ id }) => id !== 'way/128920944'),
   ] : [], [data])
   const focus = places.find(({ id }) => id === selected)
   const landscape = view === 'landscape'
@@ -208,6 +210,14 @@ export function CampusApp() {
                 setReset(reset + 1)
               }}>Whole campus</button>
             </div>
+            {data && landscape && <div className="map-spot-controls" aria-label="Landscape landmarks">
+              {data.scenicSpots.map(({ id, name }) => (
+                <button key={id} type="button" aria-pressed={focus?.id === id} onClick={() => {
+                  setSelected(focus?.id === id ? undefined : id)
+                  setReset((value) => value + 1)
+                }}>{name}</button>
+              ))}
+            </div>}
             {data && driving && (
               <div className="drive-hud">
                 <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h</span></div>
@@ -272,7 +282,8 @@ export function CampusApp() {
               <h2 id="landscape-confidence">Landscape confidence</h2>
               <dl className="landscape-notes">
                 <div><dt>Roads and paths</dt><dd>Mapped centerlines. Widths and surface finishes are estimated.</dd></div>
-                <div><dt>Planting</dt><dd>{data.landscape.vegetation.length} photo-guided placements in mapped green areas. Exact locations and species are unverified.</dd></div>
+                <div><dt>Planting</dt><dd>{data.landscape.vegetation.length} photo-guided placements. The <a href={data.geoEvidence.vegetation.reference}>2023 campus inventory</a> lists {data.geoEvidence.vegetation.inventoryCount.toLocaleString('en-GB')} entries across {data.geoEvidence.vegetation.zoneCount} zones. Individual locations are unverified.</dd></div>
+                <div><dt>Landmarks</dt><dd>Sculta models of the Water Fountain near the CDC and the Clock Tower on the circular plaza. Placement is approximate.</dd></div>
                 <div><dt>Terrain</dt><dd>Flat base. The mapped approach has unverified access.</dd></div>
                 <div><dt>Buildings</dt><dd>{exteriorCount} supplied exteriors with provisional placement. Other footprints use schematic volumes.</dd></div>
               </dl>
@@ -295,7 +306,7 @@ export function CampusApp() {
                   <span aria-hidden="true">↗</span>
                 </button>
               ))}
-              {focus && <a className="place-source" href={focus.reference}>Institutional reference</a>}
+              {focus && <a className="place-source" href={focus.reference}>{data.geoEvidence.referencePoints.includes(focus) ? 'Map reference' : 'Institutional reference'}</a>}
               {focus?.id === data.pilot.id &&
                 <p className="pilot-access">{data.pilot.routes.length ? 'Mapped approach. Access unverified.' : 'Approach unmapped in this extract.'}</p>}
             </section>

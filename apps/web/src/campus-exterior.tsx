@@ -2,6 +2,7 @@ import { Component, useMemo, type ReactNode } from 'react'
 import { useLoader } from '@react-three/fiber'
 import { Mesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { Point } from './campus-scene'
 
 export interface BuildingModel {
@@ -29,7 +30,8 @@ export class ExteriorFallback extends Component<{ fallback: ReactNode; children:
 }
 
 export function CampusExterior({ placement }: { placement: BuildingModel }) {
-  const { scene } = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}world/campus-models/${placement.file}`)
+  const { scene } = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}world/campus-models/${placement.file}`,
+    (loader) => loader.setMeshoptDecoder(MeshoptDecoder))
   const model = useMemo(() => {
     const copy = scene.clone()
     copy.traverse((node) => {

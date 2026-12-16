@@ -4,5 +4,7 @@
   { "feature": "way/1435780742", "file": "ssn-it.glb", "label": "Information Technology", "omit": ["base", "paving"] },
   { "feature": "way/765612844", "file": "ssn-admin-block.glb", "label": "Administration Block", "prefix": "architecture__", "omit": ["architecture__paving"] },
   { "feature": "way/765612841", "file": "ssn-mechanical.glb", "label": "Mechanical Block", "omit": ["base", "paving"] },
-  { "feature": "way/765612856", "file": "ssn-auditorium-exterior.glb", "label": "Main Auditorium", "omit": ["lawn", "pave", "road", "bark", "leaf0", "leaf1", "leaf2"] }
+  { "feature": "way/765612856", "file": "ssn-auditorium-exterior.glb", "label": "Main Auditorium", "omit": ["lawn", "pave", "road", "bark", "leaf0", "leaf1", "leaf2"] },
+  { "feature": "way/525641243", "file": "ssn-ece.glb", "label": "Electronics and Communication Engineering", "evidence": "ECE", "omit": ["base", "paving"] },
+  { "feature": "relation/19682649", "file": "ssn-biomedical.glb", "label": "Biomedical Engineering", "evidence": "Biomedical", "omit": ["base", "paving"] }
 ]
