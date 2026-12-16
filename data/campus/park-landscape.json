@@ -1,0 +1,14 @@
+{
+  "id": "vama-sundari-park",
+  "areaId": "way/765659608",
+  "landmarkId": "clock-tower",
+  "promenadeId": "way/765659604",
+  "perimeterPathIds": ["way/765659605", "way/765659606"],
+  "zoneId": 45,
+  "seed": 256419,
+  "medians": [[0.04, 0.25], [0.31, 0.81]],
+  "estimatedPaths": [
+    [[-30, -99], [-64, -69], [-87, -54]],
+    [[-64, -69], [-43, -35]]
+  ]
+}

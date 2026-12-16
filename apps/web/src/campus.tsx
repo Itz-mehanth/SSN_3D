@@ -53,6 +53,7 @@ export function CampusApp() {
     ...data.landmarks,
     { id: data.pilot.id, name: data.pilot.name, position: data.pilot.center, reference: data.pilot.reference },
     ...data.scenicSpots,
+    data.landscape.park,
     ...data.geoEvidence.referencePoints.filter(({ id }) => id !== 'way/128920944'),
   ] : [], [data])
   const focus = places.find(({ id }) => id === selected)
@@ -211,7 +212,7 @@ export function CampusApp() {
               }}>Whole campus</button>
             </div>
             {data && landscape && <div className="map-spot-controls" aria-label="Landscape landmarks">
-              {data.scenicSpots.map(({ id, name }) => (
+              {[...data.scenicSpots, data.landscape.park].map(({ id, name }) => (
                 <button key={id} type="button" aria-pressed={focus?.id === id} onClick={() => {
                   setSelected(focus?.id === id ? undefined : id)
                   setReset((value) => value + 1)
@@ -283,6 +284,7 @@ export function CampusApp() {
               <dl className="landscape-notes">
                 <div><dt>Roads and paths</dt><dd>Mapped centerlines. Widths and surface finishes are estimated.</dd></div>
                 <div><dt>Planting</dt><dd>{data.landscape.vegetation.length} photo-guided placements and {data.landscape.campusVegetation.length} estimated roadside trees. Tree selection uses the main-road and CSE/IT species counts from the <a href={data.geoEvidence.vegetation.reference}>2023 campus inventory</a>. Individual locations are unverified.</dd></div>
+                <div><dt>Vama Sundari Park</dt><dd>{data.landscape.park.vegetation.length} estimated plants, two planted medians on the east walk, and reference-guided west paths.</dd></div>
                 <div><dt>Landmarks</dt><dd>Sculta models of the Water Fountain near the CDC and the Clock Tower on the circular plaza. Placement is approximate.</dd></div>
                 <div><dt>Terrain</dt><dd>Flat base. The mapped approach has unverified access.</dd></div>
                 <div><dt>Buildings</dt><dd>{exteriorCount} supplied exteriors with provisional placement. Other footprints use schematic volumes.</dd></div>
@@ -324,7 +326,7 @@ export function CampusApp() {
         </details>}
         {data && <footer className="campus-data">
           <div>{driving ? 'Free drive · Buildings and the campus boundary block the car' : landscape
-            ? `${data.landscape.routeIds.length} pilot road and path centerlines · ${data.landscape.vegetation.length + data.landscape.campusVegetation.length} estimated plantings`
+            ? `${data.landscape.routeIds.length} pilot road and path centerlines · ${data.landscape.vegetation.length + data.landscape.campusVegetation.length + data.landscape.park.vegetation.length} estimated plantings`
             : `${footprintCount} mapped buildings · ${exteriorCount} supplied exteriors · ${snapshotDate.format(new Date(data.source.capturedAt))} snapshot`}</div>
           <div><a href={data.source.boundary}>Boundary source</a><a href={datasetUrl} download>Download map data</a></div>
         </footer>}

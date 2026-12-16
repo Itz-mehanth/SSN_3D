@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { buildPilotLandscape, clearLandmarkPlanting, extendRoadsideLandscape } from './pilot-landscape.mjs'
+import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
 import { Box3 } from 'three'
@@ -19,6 +20,7 @@ const snapshot = JSON.parse(sourceBytes)
 const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
 const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting.json'), 'utf8'))
+const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
   readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
@@ -44,7 +46,7 @@ const species = speciesInventory.trim().split(/\r?\n/).slice(1).map((row) => {
   assert.ok(Number.isInteger(Number(count)) && Number(count) > 0, `Invalid planting inventory row: ${row}`)
   return { zoneId: Number(zoneId), label, count: Number(count) }
 })
-for (const zoneId of new Set(roadsideLayout.corridors.map((corridor) => corridor.zoneId))) {
+for (const zoneId of new Set([...roadsideLayout.corridors.map((corridor) => corridor.zoneId), parkLayout.zoneId])) {
   const zone = vegetationEvidence.zones.find(({ zone_id }) => zone_id === zoneId)
   assert.equal(species.filter((entry) => entry.zoneId === zoneId).reduce((sum, entry) => sum + entry.count, 0),
     zone.reported_total, `Planting inventory totals for zone ${zoneId}`)
@@ -282,6 +284,7 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
 }
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
+landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
   .map((polygon) => polygon.map((ring) => ring.map(rounded)))
@@ -318,4 +321,5 @@ console.log(`${check ? 'Verified' : 'Normalized'} ${buildings.length} footprints
 console.log(`Candidate boundary: ${metadata.boundary.areaM2} m². ${metadata.inventory.outside.length} source features outside the boundary; ${omitted.length} omitted for geometry issues.`)
 console.log(`Pilot landscape: ${landscape.routeIds.length} route centerlines, ${landscape.vegetation.length} reference-guided plantings.`)
 console.log(`Campus landscaping: ${landscape.campusVegetation.length} inventory-guided estimated trees.`)
+console.log(`Vama Sundari Park: ${landscape.park.vegetation.length} estimated plantings and ${landscape.park.medians.length} approach medians.`)
 console.log(`Campus exteriors: ${campusModels.length} supplied GLBs fitted to mapped footprints.`)

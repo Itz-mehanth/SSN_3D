@@ -114,6 +114,20 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   assert.ok(Math.abs(waterFountain.position[1] - data.pilot.center[1]) < 12)
   const contains = (point, [outer, ...holes]) =>
     pointInRing(point, outer) && !holes.some((hole) => pointInRing(point, hole))
+  const { park } = landscape
+  const parkOutline = data.areas.find(({ id }) => id === park.areaId).polygons
+  assert.equal(park.zoneId, 45)
+  assert.equal(park.medians.length, 2)
+  assert.ok(park.paths.length >= 2 && park.estimatedPaths.length === 2)
+  assert.ok(park.vegetation.length >= 130 && park.vegetation.length <= 380)
+  assert.ok(park.vegetation.some(({ kind }) => kind === 'shrub'))
+  assert.equal(new Set(park.vegetation.map(({ id }) => id)).size, park.vegetation.length)
+  for (const plant of park.vegetation) {
+    assert.ok(parkOutline.some((polygon) => contains(plant.position, polygon)))
+    assert.ok(!park.paths.some((polygon) => contains(plant.position, polygon)))
+    assert.ok(!clockTower.outline.some((polygon) => contains(plant.position, polygon)))
+    if (plant.kind === 'shrub') assert.ok(park.medians.some((polygon) => contains(plant.position, polygon)))
+  }
   assert.ok(!landscape.grassPolygons.some((polygon) => contains(waterFountain.position, polygon)))
   assert.ok(!landscape.vegetation.some(({ position }) => contains(position, waterFountain.outline[0])))
   assert.equal(clockTower.id, 'clock-tower')

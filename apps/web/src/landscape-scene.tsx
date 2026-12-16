@@ -6,7 +6,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LandscapeGrass, scatterSample } from './landscape-grass'
-import type { Point } from './campus-scene'
+import type { Place, Point } from './campus-scene'
 
 type PlantKind = 'palm' | 'broadleaf' | 'shrub'
 type SurfaceKind = 'asphalt' | 'paving' | 'kerb' | 'lawn'
@@ -28,6 +28,7 @@ export interface LandscapeData {
   surfaces: { kind: SurfaceKind; polygons: Polygon[] }[]
   vegetation: Plant[]
   campusVegetation: Plant[]
+  park: Place & { paths: Polygon[]; medians: Polygon[]; vegetation: Plant[] }
   grassPolygons: Polygon[]
   routeIds: string[]
 }
@@ -166,7 +167,7 @@ function mergeParts(parts: BufferGeometry[]) {
   return geometry
 }
 
-function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean) {
+function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean, dense: boolean) {
   const shrub = kind === 'shrub'
   const forks = shrub ? 5 : compact ? 6 : 8
   const wood = [twig(new Vector3(), new Vector3(-0.04, 0.63, 0.02), 0.044, 0.018, 8)]
@@ -191,7 +192,7 @@ function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean) {
   const palette = (shrub ? ['#3d5b29', '#657e37', '#8d9e4c'] : ['#2c4927', '#486436', '#6c8948'])
     .map((color) => new Color(color))
   clusters.forEach((cluster, index) => {
-    const leafCount = compact ? 22 : shrub ? 104 : 164
+    const leafCount = compact ? (dense && !shrub ? 42 : 22) : shrub ? 104 : 164
     for (let i = 0; i < leafCount; i++) {
       const phi = scatterSample(index, i, 2) * Math.PI * 2
       const vertical = 2 * scatterSample(index, i, 5) - 1
@@ -313,8 +314,10 @@ function PlantGroup({ plants, kind, model }: { plants: Plant[]; kind: PlantKind;
   )
 }
 
-function PlantKindGroups({ plants, kind, compact }: { plants: Plant[]; kind: PlantKind; compact: boolean }) {
-  const model = useMemo(() => kind === 'palm' ? palmCrown() : grownCrown(kind, compact), [kind, compact])
+function PlantKindGroups({ plants, kind, compact, dense }: {
+  plants: Plant[]; kind: PlantKind; compact: boolean; dense: boolean
+}) {
+  const model = useMemo(() => kind === 'palm' ? palmCrown() : grownCrown(kind, compact, dense), [kind, compact, dense])
   const groups = useMemo(() => {
     const byTile = new Map<string, Plant[]>()
     for (const plant of plants) {
@@ -333,11 +336,11 @@ function PlantKindGroups({ plants, kind, compact }: { plants: Plant[]; kind: Pla
   return groups.map(([key, tile]) => <PlantGroup key={key} kind={kind} model={model} plants={tile} />)
 }
 
-export function Planting({ plants, compact = false }: { plants: Plant[]; compact?: boolean }) {
+export function Planting({ plants, compact = false, dense = false }: { plants: Plant[]; compact?: boolean; dense?: boolean }) {
   const groups = useMemo(() => plantKinds.map((kind) => ({
     kind, plants: plants.filter((plant) => plant.kind === kind),
   })), [plants])
-  return groups.map(({ kind, plants }) => plants.length > 0 && <PlantKindGroups key={kind} {...{ kind, plants, compact }} />)
+  return groups.map(({ kind, plants }) => plants.length > 0 && <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />)
 }
 
 export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
