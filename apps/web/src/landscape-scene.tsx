@@ -81,6 +81,8 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
   const roughness = new Uint8Array(texels.length)
   const background = new Color(tone[kind])
   const grout = new Color('#a19d91')
+  const kerbYellow = new Color('#e6b72b')
+  const kerbBlack = new Color('#292b29')
   const pixel = new Color()
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
@@ -110,7 +112,7 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
       } else if (kind === 'kerb') {
         const wear = tileNoise(x * 14 / size, z * 14 / size, 14)
         const seam = x % 43 < 2 || z % 43 < 2
-        pixel.copy(background).multiplyScalar((seam ? 0.78 : 1) * (0.82 + wear * 0.19 + grain * 0.08))
+        pixel.copy(x < size / 2 ? kerbYellow : kerbBlack).lerp(background, wear > 0.78 ? 0.18 : 0.025).multiplyScalar((seam ? 0.88 : 1) * (0.86 + wear * 0.14 + grain * 0.06))
         relief = seam ? 0.27 : 0.63 + wear * 0.23
       } else {
         pixel.copy(background).multiplyScalar(0.89 + grain * 0.22)
