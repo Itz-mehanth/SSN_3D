@@ -182,7 +182,13 @@ function ParkedCollegeBuses({data}:{data:CampusData}) {
     for(let row=0;row<5&&result.length<8;row++)for(let col=0;col<11&&result.length<8;col++){
       const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-28-row*14
       const samples=[-1.5,0,1.5].flatMap(a=>[-5.7,-2.8,0,2.8,5.7].map(b=>[x+a,z+b]))
-      if(samples.every(([a,b])=>inside(a,b,data.boundary.ring)&&!nearRoute(a,b)&&!data.buildings.some(building=>building.polygons.some(p=>inside(a,b,p[0])))&&!data.areas.some(area=>area.category==='water'&&area.polygons.some(p=>inside(a,b,p[0])))))result.push([x,z])
+      const clear = samples.every(([a,b]) => {
+        if (!inside(a,b,data.boundary.ring) || nearRoute(a,b)) return false
+        if (data.buildings.some(building => building.polygons.some(p => inside(a,b,p[0])))) return false
+        if (data.areas.some(area => area.category === 'water' && area.polygons.some(p => inside(a,b,p[0])))) return false
+        return true
+      })
+      if (clear) result.push([x,z])
     }
     return result
   },[data])
