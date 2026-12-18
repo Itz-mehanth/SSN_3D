@@ -480,6 +480,46 @@ function ParkMedianDetails({ data }: { data: LandscapeData }) {
   </mesh>)}</>
 }
 
+/** White pedestrian edging, restricted to park paths bordering mapped lawn. */
+function ParkPathEdging({ data }: { data: LandscapeData }) {
+  const geometry = useMemo(() => {
+    const lawns = data.surfaces.filter(s => s.kind === 'lawn').flatMap(s => s.polygons)
+    const inside = (x: number, z: number, ring: Point[]) => {
+      let hit = false
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [a,b] = ring[i], [c,d] = ring[j]
+        if ((b > z) !== (d > z) && x < (c-a)*(z-b)/(d-b)+a) hit = !hit
+      }
+      return hit
+    }
+    const onLawn = (x: number,z: number) => lawns.some(p => inside(x,z,p[0]) && !p.slice(1).some(r => inside(x,z,r)))
+    const parts: BufferGeometry[] = []
+    for (const polygon of data.park.paths) for (const ring of polygon) {
+      for (let i = 1; i < ring.length; i++) {
+        const [ax,az] = ring[i-1], [bx,bz] = ring[i]
+        const dx = bx-ax, dz = bz-az, len = Math.hypot(dx,dz)
+        if (len < 0.08) continue
+        const count = Math.ceil(len / 1.5)
+        for (let j = 0; j < count; j++) {
+          const t = (j+0.5)/count, x = ax+dx*t, z = az+dz*t
+          if (!onLawn(x-dz/len*0.16,z+dx/len*0.16) && !onLawn(x+dz/len*0.16,z-dx/len*0.16)) continue
+          if (data.park.medians.some(p => p.some(r => r.slice(1).some(([u,v],k) => {
+            const [a,b] = r[k], ex=u-a, ez=v-b, l=ex*ex+ez*ez
+            const q=l ? Math.max(0,Math.min(1,((x-a)*ex+(z-b)*ez)/l)) : 0
+            return Math.hypot(x-a-q*ex,z-b-q*ez)<0.25
+          })))) continue
+          parts.push(new BoxGeometry(len/count,0.12,0.13).rotateY(-Math.atan2(dz,dx)).translate(x,0.48,z))
+        }
+      }
+    }
+    return parts.length ? mergeParts(parts) : null
+  }, [data])
+  useEffect(() => () => geometry?.dispose(), [geometry])
+  return geometry ? <mesh geometry={geometry} receiveShadow castShadow>
+    <meshStandardMaterial color="#e5e4de" roughness={0.92} />
+  </mesh> : null
+}
+
 export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
@@ -502,6 +542,7 @@ export function PilotLandscape({ data, street }: { data: LandscapeData; street: 
       <Planting plants={data.vegetation} />
       <CampusFurniture data={data} />
       <ParkMedianDetails data={data} />
+      <ParkPathEdging data={data} />
       {street && <LandscapeGrass polygons={data.grassPolygons} />}
     </>
   )
