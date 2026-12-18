@@ -92,8 +92,14 @@ export async function buildCampusModels(buildings, routes, identities) {
       + (frontage[1] - center[1]) * Math.cos(initialYaw)
     const roadYaw = towardRoad < 0 ? initialYaw + Math.PI : initialYaw
     // CDC's main entrance faces the fountain courtyard, not the nearest road.
-    const yaw = feature === 'way/1435780748' ? roadYaw + Math.PI : roadYaw
-    const horizontal = Math.min(1.28, fit * 0.96)
+    const isCdc = feature === 'way/1435780748'
+    const sideYaw = roadYaw + Math.PI / 2
+    // Choose the perpendicular frontage pointing west (toward the fountain).
+    const yaw = isCdc ? sideYaw + (Math.sin(sideYaw) > 0 ? Math.PI : 0) : roadYaw
+    const projected = isCdc ? building.polygons.flat(2).map((point) => rotate(point, -yaw)) : []
+    const span = (axis) => Math.max(...projected.map((point) => point[axis])) - Math.min(...projected.map((point) => point[axis]))
+    const orientedFit = isCdc ? Math.min(span(0) / size.x, span(1) / size.z) : fit
+    const horizontal = Math.min(1.28, orientedFit * 0.96)
     const vertical = building.height.confidence === 'unknown' ? Math.min(1, horizontal * 1.35)
       : Math.max(0.58, Math.min(1.32, building.height.metres / size.y))
     const pivot = box.getCenter(new Vector3())
