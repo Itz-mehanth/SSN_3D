@@ -158,6 +158,53 @@ function MapControls({ data, view, focus, reset, onZoom }: {
   return null
 }
 
+
+function ParkedCollegeBuses({data}:{data:CampusData}) {
+  const positions=useMemo(()=>{
+    const anchor=data.landmarks.find(p=>p.id==='node/5147015166'||/mechanical/i.test(p.name))
+    if(!anchor)return []
+    const inside=(x:number,z:number,ring:Point[])=>{
+      let yes=false
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [a,b]=ring[i],[c,d]=ring[j]
+        if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes
+      }
+      return yes
+    }
+    const nearRoute=(x:number,z:number)=>{
+      return data.routes.some(r=>r.lines.some(line=>line.slice(1).some(([bx,bz],i)=>{
+        const [ax,az]=line[i],dx=bx-ax,dz=bz-az
+        const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)))
+        return Math.hypot(x-ax-t*dx,z-az-t*dz)<r.widthM/2+1
+      })))
+    }
+    const result:Point[]=[]
+    for(let row=0;row<5&&result.length<8;row++)for(let col=0;col<11&&result.length<8;col++){
+      const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-28-row*14
+      const samples=[-1.5,0,1.5].flatMap(a=>[-5.7,-2.8,0,2.8,5.7].map(b=>[x+a,z+b]))
+      if(samples.every(([a,b])=>inside(a,b,data.boundary.ring)&&!nearRoute(a,b)&&!data.buildings.some(building=>building.polygons.some(p=>inside(a,b,p[0])))&&!data.areas.some(area=>area.category==='water'&&area.polygons.some(p=>inside(a,b,p[0])))))result.push([x,z])
+    }
+    return result
+  },[data])
+  return <>{positions.map(([x,z],i)=><group key={i} position={[x,0.22,z]}>
+    <mesh position={[0,1.65,0]} castShadow receiveShadow><boxGeometry args={[2.48,2.5,10.5]}/><meshStandardMaterial color="#e5b62c" roughness={0.38}/></mesh>
+    <mesh position={[0,2.95,0]}><boxGeometry args={[2.42,0.16,10.35]}/><meshStandardMaterial color="#e9c34c"/></mesh>
+    {[-1,1].map(side=><group key={side}>
+      {Array.from({length:9},(_,j)=><mesh key={j} position={[side*1.245,2.22,-4.45+j*1.08]}><boxGeometry args={[0.035,0.85,0.94]}/><meshStandardMaterial color="#253a40" roughness={0.19} metalness={0.3}/></mesh>)}
+      <mesh position={[side*1.25,1.4,0]}><boxGeometry args={[0.025,0.13,10.3]}/><meshStandardMaterial color="#353632"/></mesh>
+      {[-3.25,3.25].map(w=><group key={w} position={[side*1.2,0.52,w]} rotation={[0,0,Math.PI/2]}>
+        <mesh><cylinderGeometry args={[0.52,0.52,0.34,24]}/><meshStandardMaterial color="#202020" roughness={0.95}/></mesh>
+        <mesh position={[0,-side*0.18,0]}><cylinderGeometry args={[0.28,0.28,0.045,16]}/><meshStandardMaterial color="#9b9b94" metalness={0.65}/></mesh>
+      </group>)}
+      <mesh position={[side*1.43,2.12,-4.8]}><boxGeometry args={[0.2,0.34,0.15]}/><meshStandardMaterial color="#242424"/></mesh>
+      <mesh position={[side*0.85,0.95,-5.26]}><boxGeometry args={[0.42,0.22,0.05]}/><meshStandardMaterial color="#eee5ce"/></mesh>
+      <mesh position={[side*0.85,0.95,5.26]}><boxGeometry args={[0.25,0.24,0.05]}/><meshStandardMaterial color="#a5211c"/></mesh>
+    </group>)}
+    <mesh position={[0,2.24,-5.26]}><boxGeometry args={[2.15,0.96,0.035]}/><meshStandardMaterial color="#293c42" roughness={0.16}/></mesh>
+    <mesh position={[0,2.25,5.26]}><boxGeometry args={[2.05,0.75,0.035]}/><meshStandardMaterial color="#293c42" roughness={0.2}/></mesh>
+  </group>)}</>
+}
+
 export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination }: {
   data: CampusData
   view: MapView
@@ -282,6 +329,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
       {landscape && <PilotLandscape data={data.landscape} street={driving} />}
+      {view !== 'plan' && <ParkedCollegeBuses data={data} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
       {view === 'aerial' && <mesh geometry={geometry.parkPaths} position-y={0.46}>
