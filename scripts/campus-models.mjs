@@ -90,7 +90,9 @@ export async function buildCampusModels(buildings, routes, identities) {
     const frontage = nearestRoad(center, routes)
     const towardRoad = frontage && (frontage[0] - center[0]) * Math.sin(initialYaw)
       + (frontage[1] - center[1]) * Math.cos(initialYaw)
-    const yaw = towardRoad < 0 ? initialYaw + Math.PI : initialYaw
+    const roadYaw = towardRoad < 0 ? initialYaw + Math.PI : initialYaw
+    // CDC's main entrance faces the fountain courtyard, not the nearest road.
+    const yaw = feature === 'way/1435780748' ? roadYaw + Math.PI : roadYaw
     const horizontal = Math.min(1.28, fit * 0.96)
     const vertical = building.height.confidence === 'unknown' ? Math.min(1, horizontal * 1.35)
       : Math.max(0.58, Math.min(1.32, building.height.metres / size.y))
