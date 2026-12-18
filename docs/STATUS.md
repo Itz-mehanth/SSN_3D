@@ -104,3 +104,18 @@ Playwright tested Google Chrome 159.0.8154.58 on Windows x64. The checks cover W
 ## Pilot confirmation
 
 Confirm the 100 m Career Development Centre square and its pedestrian approach, then capture usable references and dimensions for the pilot building and its immediate surroundings.
+
+
+## Reference-first expansion gate
+
+New named facilities must not receive invented exterior geometry. Require identifiable exterior imagery and independently grounded placement before modelling. Interior-only evidence is insufficient. Do not duplicate existing footprints.
+
+| Facility | Evidence | Decision |
+| --- | --- | --- |
+| New sports complex | [Official NSS report, p.16](https://www.ssn.edu.in/wp-content/uploads/2025/02/3.6.2_Evidence_4.pdf#page=16), geotagged interior at 12.75343, 80.194655 (2023-06-21) | Hold exterior |
+| Old sports complex | [Official sports facilities](https://www.ssn.edu.in/infrastructure-sports-annexes/) | Hold pending identified exterior |
+| Gym | [Official facilities gallery](https://www.ssn.edu.in/gallery/facilities/) | Hold pending exterior and location |
+| Rishabh Food Court / Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
+| Open-air theatre | Exterior and footprint not yet verified | Hold |
+
+[2023 campus brochure, p.44](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=44) provides campus context, not sufficient identification of individual missing structures.
