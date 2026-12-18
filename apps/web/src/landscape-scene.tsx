@@ -34,9 +34,9 @@ export interface LandscapeData {
 }
 
 const tone: Record<SurfaceKind | 'soil', string> = {
-  asphalt: '#65645f',
-  paving: '#cabea6',
-  kerb: '#ded5be',
+  asphalt: '#777773',
+  paving: '#c9c3b5',
+  kerb: '#d4d1c7',
   lawn: '#83a454',
   soil: '#9d9878',
 }
@@ -45,7 +45,7 @@ const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
 const surfaceTileM: Record<SurfaceKind, number> = { asphalt: 4.2, paving: 2.4, kerb: 3.6, lawn: 41 }
 export const asphaltTileM = surfaceTileM.asphalt
 export const groundTileM = surfaceTileM.lawn
-export const asphaltRelief = 0.010
+export const asphaltRelief = 0.004
 
 function tileNoise(x: number, z: number, cells: number) {
   const ix = Math.floor(x)
@@ -80,7 +80,7 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
   const heights = new Uint8Array(texels.length)
   const roughness = new Uint8Array(texels.length)
   const background = new Color(tone[kind])
-  const grout = new Color('#99937e')
+  const grout = new Color('#a19d91')
   const pixel = new Color()
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
@@ -92,14 +92,14 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
         const aggregate = tileNoise(x * 131 / size, z * 131 / size, 131)
         const dust = tileNoise(x * 28 / size, z * 28 / size, 28)
         const repaired = tileNoise(x * 3 / size, z * 3 / size, 3)
-        const binder = 0.73 + aggregate * 0.53
-        pixel.copy(background).multiplyScalar(binder * (0.77 + patch * 0.27 + dust * 0.18 + grain * 0.1))
-        if (repaired > 0.73) pixel.multiplyScalar(0.92)
-        relief = 0.14 + aggregate * 0.46 + grain * 0.29
+        const binder = 0.84 + aggregate * 0.32
+        pixel.copy(background).multiplyScalar(binder * (0.86 + patch * 0.16 + dust * 0.12 + grain * 0.06))
+        if (repaired > 0.73) pixel.multiplyScalar(0.96)
+        relief = 0.32 + aggregate * 0.28 + grain * 0.18
         rough = 0.76 + dust * 0.21
       } else if (kind === 'paving') {
-        const row = Math.floor(z / 32)
-        const seam = z % 32 < 2 || (x + row % 2 * 16) % 32 < 2
+        const row = Math.floor(z / 16)
+        const seam = z % 16 < 1 || (x + row % 2 * 16) % 32 < 1
         const tile = ((Math.floor((x + row % 2 * 16) / 32) * 7 + row * 3) % 5) / 5
         pixel.copy(seam ? grout : background).multiplyScalar(0.92 + tile * 0.13 + grain * 0.07)
         relief = seam ? 0.22 : 0.65 + grain * 0.12
