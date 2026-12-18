@@ -460,8 +460,9 @@ function ParkMedianDetails({ data }: { data: LandscapeData }) {
         if(data.park.vegetation.some(p=>Math.hypot(p.position[0]-x,p.position[1]-z)<0.7))continue
         leaves.push(new SphereGeometry(0.24,8,5).scale(1,0.65,1).translate(x,0.32,z))
         for(let k=0;k<3;k++){
-          const a=k*2.39996+scatterSample(i,j,33)*6.28
-          (scatterSample(i,j,34)>0.45 ? flowers : redFlowers).push(new SphereGeometry(0.045,6,4).translate(x+Math.cos(a)*0.13,0.48,z+Math.sin(a)*0.13))
+          const angle = k * 2.39996 + scatterSample(i,j,33) * 6.28
+          const flowerBatch = scatterSample(i,j,34) > 0.45 ? flowers : redFlowers
+          flowerBatch.push(new SphereGeometry(0.045,6,4).translate(x+Math.cos(angle)*0.13,0.48,z+Math.sin(angle)*0.13))
         }
       }
     }
