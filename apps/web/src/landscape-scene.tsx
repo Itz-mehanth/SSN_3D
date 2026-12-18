@@ -426,7 +426,7 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
   },[data])
   useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
   return <>{geometry.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
-    <meshStandardMaterial color={['#b9b5a8','#444b48','#c4c9c7'][i]} roughness={i===0?0.94:0.48} metalness={i===0?0:0.55}/>
+    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7'][i]} roughness={i===0?0.94:0.48} metalness={i===0?0:0.55}/>
   </mesh>)}</>
 }
 
@@ -434,7 +434,7 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
 /** Low planting and stone edging on mapped park medians. */
 function ParkMedianDetails({ data }: { data: LandscapeData }) {
   const geometry = useMemo(() => {
-    const edging: BufferGeometry[] = [], flowers: BufferGeometry[] = [], leaves: BufferGeometry[] = []
+    const edging: BufferGeometry[] = [], flowers: BufferGeometry[] = [], redFlowers: BufferGeometry[] = [], leaves: BufferGeometry[] = []
     for (const polygon of data.park.medians) {
       const ring = polygon[0]
       if (!ring || ring.length < 4) continue
@@ -461,15 +461,15 @@ function ParkMedianDetails({ data }: { data: LandscapeData }) {
         leaves.push(new SphereGeometry(0.24,8,5).scale(1,0.65,1).translate(x,0.32,z))
         for(let k=0;k<3;k++){
           const a=k*2.39996+scatterSample(i,j,33)*6.28
-          flowers.push(new SphereGeometry(0.045,6,4).translate(x+Math.cos(a)*0.13,0.48,z+Math.sin(a)*0.13))
+          (scatterSample(i,j,34)>0.45 ? flowers : redFlowers).push(new SphereGeometry(0.045,6,4).translate(x+Math.cos(a)*0.13,0.48,z+Math.sin(a)*0.13))
         }
       }
     }
-    return [edging,leaves,flowers].map(parts=>parts.length?mergeParts(parts):null)
+    return [edging,leaves,flowers,redFlowers].map(parts=>parts.length?mergeParts(parts):null)
   },[data])
   useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
   return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} receiveShadow castShadow>
-    <meshStandardMaterial color={['#c5bca7','#47642c','#dba33b'][i]} roughness={0.9}/>
+    <meshStandardMaterial color={['#e5e4dc','#47642c','#d65b93','#b83e49'][i]} roughness={0.9}/>
   </mesh>)}</>
 }
 
