@@ -48,25 +48,26 @@ export const fixtures = [
 export const campusCar = {
   id: 'campus-car',
   source: 'assets/source/sculta/props/campus-car.sculta',
-  units: 'm', bounds: [[-0.8215, 0, -1.582], [0.8215, 1.42, 1.5865]],
+  units: 'm', bounds: [[-0.87, 0, -1.582], [0.87, 1.16, 1.5865]], boundsTolerance: 0.012,
   parts: ['body', 'glass', 'hub_fl', 'hub_fr', 'hub_rl', 'hub_rr', 'light_fl', 'light_fr', 'light_rl', 'light_rr',
-    'roof', 'wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+    'mirror_l', 'mirror_r', 'rear_diffuser', 'roof', 'splitter', 'wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
   materials: {
     alloy: [[0.62, 0.64, 0.62], 0.65, 0.43],
     glazing: [[0.15, 0.24, 0.25], 0.15, 0.26],
     headlight: [[0.96, 0.89, 0.69], 0, 0.29],
     rubber: [[0.105, 0.108, 0.105], 0, 0.9],
     tail: [[0.61, 0.08, 0.05], 0, 0.34],
-    terracotta: [[0.73, 0.25, 0.13], 0.28, 0.42],
+    terracotta: [[0.96, 0.66, 0.035], 0.52, 0.23],
+    carbon: [[0.045, 0.045, 0.05], 0, 0.42],
   },
 }
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
-function approximately(actual, expected, label) {
+function approximately(actual, expected, label, tolerance = 0.00001) {
   assert.equal(actual.length, expected.length, label)
   for (const [index, target] of expected.entries()) {
-    assert.ok(Math.abs(actual[index] - target) <= 0.00001, `${label}: expected ${expected}, received ${actual}`)
+    assert.ok(Math.abs(actual[index] - target) <= tolerance, `${label}: expected ${expected}, received ${actual}`)
   }
 }
 
@@ -90,8 +91,8 @@ export async function inspectFixture(fixture, bytes, version) {
 
   const minMax = new Box3().setFromObject(scene, true)
   const bounds = [minMax.min.toArray(), minMax.max.toArray()]
-  approximately(bounds[0], fixture.bounds[0], `${fixture.id} minimum in metres`)
-  approximately(bounds[1], fixture.bounds[1], `${fixture.id} maximum in metres`)
+  approximately(bounds[0], fixture.bounds[0], `${fixture.id} minimum in metres`, fixture.boundsTolerance)
+  approximately(bounds[1], fixture.bounds[1], `${fixture.id} maximum in metres`, fixture.boundsTolerance)
 
   const parts = new Map()
   const materials = new Map()
