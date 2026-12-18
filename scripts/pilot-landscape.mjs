@@ -129,6 +129,35 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
       }
     }
   }
+  // Conservative supplementary canopy along mapped internal service corridors.
+  // Route-based estimates only: no claim of surveyed stems or species identity.
+  const supplementalRoutes = new Set([
+    'way/384463569', 'way/384463570', 'way/384463572',
+    'way/525641238', 'way/525641239', 'way/525641240',
+    'way/765619655', 'way/765619656', 'way/826957670',
+    'way/826987760', 'way/829195969', 'way/829195976', 'way/829195983',
+  ])
+  for (const route of data.routes.filter(r => r.kind === 'road' && supplementalRoutes.has(r.id))) {
+    for (const [lineIndex, line] of route.lines.entries()) {
+      for (const [index, { center, normal }] of routeSlots(line, 9).entries()) {
+        for (const side of [-1, 1]) {
+          const crownM = 5.5 + random() * 3
+          const radius = crownM / 2
+          const offset = route.widthM / 2 + radius + 1.5 + random() * 2
+          const position = rounded([center[0] + normal[0] * offset * side, center[1] + normal[1] * offset * side])
+          if (!pointInRing(position, data.boundary.ring) || distanceToLine(position, data.boundary.ring) < radius) continue
+          if (obstaclePolygons.some(p => contains(position, p) || p.some(r => distanceToLine(position, r) < radius + 1))) continue
+          if (routeLines.some(({widthM,line}) => distanceToLine(position,line) < widthM/2 + radius + 0.5)) continue
+          if (existingPlants.some(p => Math.hypot(position[0]-p.position[0],position[1]-p.position[1]) < (p.crownM/2+radius)*0.9)) continue
+          const plant = { id: `internal-verge-${route.id.slice(4)}-${lineIndex}-${index}-${side}`,
+            kind: 'broadleaf', position, crownM: +crownM.toFixed(2), heightM: +(6+random()*4).toFixed(2),
+            yaw: Math.round(random()*360), routeId: route.id, confidence: 'route-based-estimate' }
+          campusVegetation.push(plant)
+          existingPlants.push(plant)
+        }
+      }
+    }
+  }
   // Satellite reference shows wooded margins around the cricket and football fields.
   // These are perimeter-based canopy estimates, not individually surveyed trees.
   for (const area of data.areas.filter(a => ['way/765612824', 'way/765612827'].includes(a.id))) {
