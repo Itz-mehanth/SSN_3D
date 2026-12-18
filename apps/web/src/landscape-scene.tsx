@@ -391,7 +391,8 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
     }
     const inPoly = (x: number,z: number,p: Polygon) => insideRing(x,z,p[0]) && !p.slice(1).some(r => insideRing(x,z,r))
     const stones: BufferGeometry[] = [], poles: BufferGeometry[] = [], lamps: BufferGeometry[] = []
-    const accepted: Point[] = [], lightPoints: Point[] = []
+    const accepted: Point[] = [], lightPoints: Point[] = [], binPoints: Point[] = []
+    const bins: BufferGeometry[] = [], binLids: BufferGeometry[] = []
     for (const polygon of paving) {
       const ring = polygon[0]
       let carry = 0
@@ -415,6 +416,11 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
               poles.push(new BoxGeometry(0.65,0.065,0.065).translate(px+0.28,4.72,pz))
               lamps.push(new BoxGeometry(0.34,0.11,0.22).translate(px+0.58,4.68,pz))
             }
+            if (Math.hypot(px-data.park.position[0],pz-data.park.position[1]) < 65 && !binPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<32) && !lightPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<1.2)) {
+              binPoints.push([px,pz])
+              bins.push(new CylinderGeometry(0.23,0.19,0.65,16).translate(px,0.515,pz))
+              binLids.push(new CylinderGeometry(0.245,0.245,0.055,16).translate(px,0.865,pz))
+            }
             break
           }
         }
@@ -422,11 +428,11 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
         if(carry<0) carry+=2.8
       }
     }
-    return [stones,poles,lamps].map(parts=>parts.length ? mergeParts(parts) : null)
+    return [stones,poles,lamps,bins,binLids].map(parts=>parts.length ? mergeParts(parts) : null)
   },[data])
   useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
   return <>{geometry.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
-    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7'][i]} roughness={i===0?0.94:0.48} metalness={i===0?0:0.55}/>
+    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#245c9b','#24415e'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55}/>
   </mesh>)}</>
 }
 
