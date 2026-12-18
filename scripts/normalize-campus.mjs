@@ -131,7 +131,8 @@ for (const [id, element] of elements) {
       const footway = ['footway', 'path', 'steps', 'pedestrian', 'cycleway'].includes(tags.highway)
       routes.push({
         id, lines, kind: footway ? 'path' : 'road', highway: tags.highway,
-        widthM: footway ? 1.7 : tags.highway === 'primary' ? 8 : 4,
+        // Main campus avenue: two-way carriageway, provisional width from campus feedback.
+        widthM: footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
         widthConfidence: 'estimated', access: tags.access ?? 'unknown',
       })
     } else outside.push(id)
