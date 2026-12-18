@@ -86,7 +86,7 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
   const routeLines = data.routes.flatMap(({ widthM, lines }) => lines.map((line) => ({ widthM, line })))
   const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
   const vergeAreas = []
-  for (const { id, zoneId, routeIds, bounds, spacingM, setbackM } of layout.corridors) {
+  for (const { id, zoneId, routeIds, bounds, spacingM, setbackM, depthBands = id === 'main-road' ? 3 : 1, bandSpacingM = 8.5 } of layout.corridors) {
     const candidates = species.filter((entry) => entry.zoneId === zoneId && entry.label !== 'Bougainvillea')
     const inventoryCount = candidates.reduce((sum, entry) => sum + entry.count, 0)
     assert.ok(inventoryCount, `Missing tree species for inventory zone ${zoneId}`)
@@ -99,14 +99,14 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
       vergeAreas.push(bufferLines(lines, route.widthM / 2 + 2.1))
       const slots = lines.flatMap((line) => routeSlots(line, spacingM))
       for (const [index, { center, normal }] of slots.entries()) {
-        for (const side of (id === 'main-road' ? [-3, -2, -1, 1, 2, 3] : [-1, 1])) {
+        for (const side of Array.from({ length: depthBands }, (_, i) => [-(i + 1), i + 1]).flat()) {
           let pick = random() * inventoryCount
           const entry = candidates.find(({ count }) => (pick -= count) <= 0)
           const kind = entry.label.endsWith(' palm') ? 'palm' : 'broadleaf'
           const smallPalm = entry.label === 'Areca palm'
           const crownM = kind === 'palm' ? (smallPalm ? 2.8 : 4.3) + random() * 1.2 : 6 + random() * 4.1
           const heightM = kind === 'palm' ? (smallPalm ? 4.4 : 7.8) + random() * 3 : 6.8 + random() * 4.8
-          const offset = setbackM + (Math.abs(side) - 1) * 8.5 + random() * 4.1
+          const offset = setbackM + (Math.abs(side) - 1) * bandSpacingM + random() * 4.1
           const drift = (random() - 0.5) * spacingM * 0.46
           const position = rounded([center[0] + normal[0] * offset * Math.sign(side) - normal[1] * drift,
             center[1] + normal[1] * offset * Math.sign(side) + normal[0] * drift])
