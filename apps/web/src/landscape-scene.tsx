@@ -430,6 +430,49 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
   </mesh>)}</>
 }
 
+
+/** Low planting and stone edging on mapped park medians. */
+function ParkMedianDetails({ data }: { data: LandscapeData }) {
+  const geometry = useMemo(() => {
+    const edging: BufferGeometry[] = [], flowers: BufferGeometry[] = [], leaves: BufferGeometry[] = []
+    for (const polygon of data.park.medians) {
+      const ring = polygon[0]
+      if (!ring || ring.length < 4) continue
+      for (let i=1;i<ring.length;i++) {
+        const [ax,az]=ring[i-1], [bx,bz]=ring[i]
+        const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
+        if(len<0.01) continue
+        edging.push(new BoxGeometry(len,0.14,0.12).rotateY(-Math.atan2(dz,dx)).translate((ax+bx)/2,0.26,(az+bz)/2))
+      }
+      const minX=Math.min(...ring.map(p=>p[0])),maxX=Math.max(...ring.map(p=>p[0]))
+      const minZ=Math.min(...ring.map(p=>p[1])),maxZ=Math.max(...ring.map(p=>p[1]))
+      const inside=(x:number,z:number,r:Point[])=>{
+        let yes=false
+        for(let i=0,j=r.length-1;i<r.length;j=i++){
+          const [a,b]=r[i],[c,d]=r[j]
+          if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes
+        }
+        return yes
+      }
+      for(let i=Math.ceil(minX/0.85);i<maxX/0.85;i++)for(let j=Math.ceil(minZ/0.85);j<maxZ/0.85;j++){
+        const x=(i+scatterSample(i,j,31)*0.35)*0.85,z=(j+scatterSample(i,j,32)*0.35)*0.85
+        if(![[0,0],[0.24,0],[-0.24,0],[0,0.24],[0,-0.24]].every(([a,b])=>inside(x+a,z+b,ring)&&!polygon.slice(1).some(h=>inside(x+a,z+b,h))))continue
+        if(data.park.vegetation.some(p=>Math.hypot(p.position[0]-x,p.position[1]-z)<0.7))continue
+        leaves.push(new SphereGeometry(0.24,8,5).scale(1,0.65,1).translate(x,0.32,z))
+        for(let k=0;k<3;k++){
+          const a=k*2.39996+scatterSample(i,j,33)*6.28
+          flowers.push(new SphereGeometry(0.045,6,4).translate(x+Math.cos(a)*0.13,0.48,z+Math.sin(a)*0.13))
+        }
+      }
+    }
+    return [edging,leaves,flowers].map(parts=>parts.length?mergeParts(parts):null)
+  },[data])
+  useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
+  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} receiveShadow castShadow>
+    <meshStandardMaterial color={['#c5bca7','#47642c','#dba33b'][i]} roughness={0.9}/>
+  </mesh>)}</>
+}
+
 export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
@@ -451,6 +494,7 @@ export function PilotLandscape({ data, street }: { data: LandscapeData; street: 
       ))}
       <Planting plants={data.vegetation} />
       <CampusFurniture data={data} />
+      <ParkMedianDetails data={data} />
       {street && <LandscapeGrass polygons={data.grassPolygons} />}
     </>
   )
