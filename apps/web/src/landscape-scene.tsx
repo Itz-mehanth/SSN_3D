@@ -171,12 +171,12 @@ function mergeParts(parts: BufferGeometry[]) {
 
 function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean, dense: boolean) {
   const shrub = kind === 'shrub'
-  const forks = shrub ? 5 : compact ? 6 : 8
+  const forks = shrub ? 5 : compact ? 6 : 10
   const wood = [twig(new Vector3(), new Vector3(-0.04, 0.63, 0.02), 0.044, 0.018, 8)]
   const clusters: Vector3[] = [new Vector3(0.015, 0.84, 0)]
   for (let i = 0; i < forks; i++) {
-    const angle = i * 2.39996
-    const y = 0.42 + scatterSample(i, 3) * 0.17
+    const angle = i * 2.39996 + (scatterSample(i, 17) - 0.5) * 0.48
+    const y = 0.35 + scatterSample(i, 3) * 0.27
     const base = new Vector3(-0.035, shrub ? 0.14 : y - 0.12, 0.015)
     const elbow = new Vector3(Math.cos(angle) * 0.14, y + 0.08, Math.sin(angle) * 0.14)
     wood.push(twig(base, elbow, 0.023, 0.012, 3))
@@ -187,19 +187,24 @@ function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean, dense: boolea
         Math.sin(radial) * reach)
       wood.push(twig(elbow, end, 0.012, 0.003, 3))
       clusters.push(end)
+      if (!compact && !shrub) {
+        const tip = end.clone().add(new Vector3(Math.cos(radial + 0.5) * 0.07, 0.065, Math.sin(radial + 0.5) * 0.07))
+        wood.push(twig(end, tip, 0.004, 0.0015, 2))
+        clusters.push(tip)
+      }
     }
   }
   const positions: number[] = []
   const colors: number[] = []
-  const palette = (shrub ? ['#3d5b29', '#657e37', '#8d9e4c'] : ['#2c4927', '#486436', '#6c8948'])
+  const palette = (shrub ? ['#3d5b29', '#657e37', '#8d9e4c'] : ['#294326', '#3d582c', '#526e35', '#718943', '#8b9b50'])
     .map((color) => new Color(color))
   clusters.forEach((cluster, index) => {
-    const leafCount = compact ? (dense && !shrub ? 42 : 22) : shrub ? 104 : 164
+    const leafCount = compact ? (dense && !shrub ? 42 : 22) : shrub ? 104 : 112
     for (let i = 0; i < leafCount; i++) {
       const phi = scatterSample(index, i, 2) * Math.PI * 2
       const vertical = 2 * scatterSample(index, i, 5) - 1
       const radial = Math.sqrt(1 - vertical * vertical) * Math.cbrt(scatterSample(index, i, 3))
-      const spread = shrub ? 0.17 : 0.156
+      const spread = shrub ? 0.17 : 0.13 + scatterSample(index, 22) * 0.055
       const x = cluster.x + Math.cos(phi) * radial * spread
       const z = cluster.z + Math.sin(phi) * radial * spread
       const y = Math.min(0.977, cluster.y + vertical * (shrub ? 0.21 : 0.155))
@@ -217,7 +222,7 @@ function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean, dense: boolea
       for (const point of [root, a, fold, fold, a, tip, root, fold, b, fold, tip, b]) {
         positions.push(...point)
         const tone = palette[Math.floor(scatterSample(index, i, 13) * palette.length)]
-        const shade = point === fold ? 1.12 : 0.88 + scatterSample(i, index, 14) * 0.2
+        const shade = (point === fold ? 1.12 : 0.88 + scatterSample(i, index, 14) * 0.2) * (0.78 + 0.25 * Math.min(1, y))
         colors.push(tone.r * shade, tone.g * shade, tone.b * shade)
       }
     }
@@ -241,10 +246,10 @@ function palmCrown() {
   ])
   const positions: number[] = []
   const colors: number[] = []
-  for (let frond = 0; frond < 16; frond++) {
-    const angle = frond * Math.PI * 2 / 16 + (frond % 3) * 0.13
-    const length = 0.35 + (frond % 4) * 0.034
-    const lift = 0.16 + (frond % 3) * 0.086
+  for (let frond = 0; frond < 20; frond++) {
+    const angle = frond * Math.PI * 2 / 20 + (frond % 3) * 0.13
+    const length = 0.32 + scatterSample(frond, 29) * 0.17
+    const lift = 0.10 + scatterSample(frond, 31) * 0.23
     const spine = (t: number, side = 0, drop = 0) => [
       Math.cos(angle) * length * t - Math.sin(angle) * side,
       0.82 + Math.sin(Math.PI * t) * lift - t * 0.22 - drop,
@@ -255,9 +260,9 @@ function palmCrown() {
       positions.push(...a, ...b, ...c)
       for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b)
     }
-    for (let segment = 0; segment < 11; segment++) {
-      const a = segment / 11
-      const b = (segment + 1) / 11
+    for (let segment = 0; segment < 16; segment++) {
+      const a = segment / 16
+      const b = (segment + 1) / 16
       const widthA = 0.005 + Math.sin(a * Math.PI) * 0.027
       const widthB = 0.005 + Math.sin(b * Math.PI) * 0.027
       triangle(spine(a, -widthA), spine(a, widthA), spine(b, widthB))
