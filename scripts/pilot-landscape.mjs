@@ -129,6 +129,28 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
       }
     }
   }
+  // Satellite reference shows wooded margins around the cricket and football fields.
+  // These are perimeter-based canopy estimates, not individually surveyed trees.
+  for (const area of data.areas.filter(a => ['way/765612824', 'way/765612827'].includes(a.id))) {
+    for (const [polygonIndex, polygon] of area.polygons.entries()) {
+      for (const [index, { center, normal }] of routeSlots(polygon[0], 7.5).entries()) {
+        for (const side of [-1, 1]) {
+          const position = rounded([center[0] + normal[0] * 6 * side, center[1] + normal[1] * 6 * side])
+          const crownM = 7 + random() * 3
+          const radius = crownM / 2
+          if (!pointInRing(position, data.boundary.ring) || distanceToLine(position, data.boundary.ring) < radius) continue
+          if (obstaclePolygons.some(p => contains(position, p) || p.some(r => distanceToLine(position, r) < radius + 0.7))) continue
+          if (routeLines.some(({widthM,line}) => distanceToLine(position,line) < widthM/2 + radius + 0.5)) continue
+          if (existingPlants.some(p => Math.hypot(position[0]-p.position[0],position[1]-p.position[1]) < (p.crownM/2+radius)*0.78)) continue
+          const plant = { id: `sports-margin-${area.id.slice(4)}-${polygonIndex}-${index}-${side}`,
+            kind: 'broadleaf', position, crownM: +crownM.toFixed(2), heightM: +(7+random()*4).toFixed(2),
+            yaw: Math.round(random()*360), confidence: 'satellite-pattern-estimate' }
+          campusVegetation.push(plant)
+          existingPlants.push(plant)
+        }
+      }
+    }
+  }
   const mappedRoads = merge(data.routes.map(({ lines, widthM, kind }) =>
     bufferLines(lines, widthM / 2 + (kind === 'road' ? 0.24 : 0))))
   const verges = polygonClipping.difference(merge(vergeAreas), mappedRoads, merge([obstaclePolygons]))
