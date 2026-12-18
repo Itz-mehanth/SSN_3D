@@ -99,17 +99,17 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
       vergeAreas.push(bufferLines(lines, route.widthM / 2 + 2.1))
       const slots = lines.flatMap((line) => routeSlots(line, spacingM))
       for (const [index, { center, normal }] of slots.entries()) {
-        for (const side of [-1, 1]) {
+        for (const side of (id === 'main-road' ? [-3, -2, -1, 1, 2, 3] : [-1, 1])) {
           let pick = random() * inventoryCount
           const entry = candidates.find(({ count }) => (pick -= count) <= 0)
           const kind = entry.label.endsWith(' palm') ? 'palm' : 'broadleaf'
           const smallPalm = entry.label === 'Areca palm'
           const crownM = kind === 'palm' ? (smallPalm ? 2.8 : 4.3) + random() * 1.2 : 6 + random() * 4.1
           const heightM = kind === 'palm' ? (smallPalm ? 4.4 : 7.8) + random() * 3 : 6.8 + random() * 4.8
-          const offset = setbackM + random() * 4.1
+          const offset = setbackM + (Math.abs(side) - 1) * 8.5 + random() * 4.1
           const drift = (random() - 0.5) * spacingM * 0.46
-          const position = rounded([center[0] + normal[0] * offset * side - normal[1] * drift,
-            center[1] + normal[1] * offset * side + normal[0] * drift])
+          const position = rounded([center[0] + normal[0] * offset * Math.sign(side) - normal[1] * drift,
+            center[1] + normal[1] * offset * Math.sign(side) + normal[0] * drift])
           const yaw = Math.round(random() * 360)
           const radius = crownM / 2
           if (!pointInRing(position, data.boundary.ring) || distanceToLine(position, data.boundary.ring) < radius) continue
@@ -119,9 +119,9 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
           if (existingPlants.some((plant) => Math.hypot(position[0] - plant.position[0], position[1] - plant.position[1])
             < (plant.crownM / 2 + radius) * 0.88)) continue
           const plant = {
-            id: `${id}-${routeId.slice(4)}-${index + 1}-${side < 0 ? 'left' : 'right'}`,
+            id: `${id}-${routeId.slice(4)}-${index + 1}-${side < 0 ? 'left' : 'right'}-${Math.abs(side)}`,
             kind, position, heightM: +heightM.toFixed(2), crownM: +crownM.toFixed(2), yaw,
-            routeId, zoneId, species: entry.label, confidence: 'procedural-estimate',
+            routeId, zoneId, species: entry.label, confidence: id === 'main-road' ? 'satellite-pattern-estimate' : 'procedural-estimate',
           }
           campusVegetation.push(plant)
           existingPlants.push(plant)
