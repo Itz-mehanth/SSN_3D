@@ -27,6 +27,23 @@ export function CampusApp() {
   const [selected, setSelected] = useState(() => new URLSearchParams(window.location.search).get('place') ?? undefined)
   const [reset, setReset] = useState(0)
   const [zoom, setZoom] = useState(0)
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    const sync = () => setExpanded(document.fullscreenElement === stageRef.current)
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setExpanded(false) }
+    document.addEventListener('fullscreenchange', sync)
+    window.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('fullscreenchange', sync); window.removeEventListener('keydown', escape) }
+  }, [])
+  async function toggleFullscreen() {
+    if (expanded) {
+      if (document.fullscreenElement === stageRef.current) await document.exitFullscreen()
+      setExpanded(false)
+    } else {
+      try { if (!stageRef.current?.requestFullscreen) throw new Error('Fullscreen unavailable'); await stageRef.current.requestFullscreen(); setExpanded(true) }
+      catch { setExpanded(true) }
+    }
+  }
   const mapRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0 })
@@ -158,15 +175,16 @@ export function CampusApp() {
     }
   }, [driving])
 
-  function pedal(label: string, direction: DriveAction) {
-    return <button type="button" aria-label={label}
+  function pedal(label: string, direction: DriveAction, symbol?: string) {
+    return <button type="button" aria-label={label} style={symbol ? { touchAction: 'none', userSelect: 'none', minWidth: 48, minHeight: 48, borderRadius: 12, background: '#192c29dd', color: 'white', border: '1px solid #ffffff66', fontSize: 22 } : undefined}
       onPointerDown={(event) => {
+        event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
         driveControls.current.touches.set(event.pointerId, direction)
       }}
       onLostPointerCapture={(event) => driveControls.current.touches.delete(event.pointerId)}
       onPointerCancel={(event) => driveControls.current.touches.delete(event.pointerId)}
-      onPointerUp={(event) => driveControls.current.touches.delete(event.pointerId)}>{label}</button>
+      onPointerUp={(event) => driveControls.current.touches.delete(event.pointerId)}>{symbol ?? label}</button>
   }
 
   return (
@@ -181,7 +199,7 @@ export function CampusApp() {
           <h1>{driving ? 'Campus drive' : landscape ? 'CDC landscape' : 'Campus overview'}</h1>
         </div>
         <section className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
-          <div ref={stageRef} className="map-stage" data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
+          <div ref={stageRef} className="map-stage" style={expanded ? { position: 'fixed', inset: 0, width: '100%', height: '100dvh', maxHeight: 'none', zIndex: 9999, borderRadius: 0 } : undefined} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
             {data ? (
               <Canvas key={driving ? 'street' : 'map'} orthographic={!driving} shadows="percentage"
                 frameloop={driving ? 'always' : 'demand'} dpr={[1, 1.5]}
@@ -210,6 +228,7 @@ export function CampusApp() {
                 setSelected(undefined)
                 setReset(reset + 1)
               }}>Whole campus</button>
+              <button type="button" className="map-reset" aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={() => void toggleFullscreen()}>{expanded ? 'Exit full screen' : 'Full screen'}</button>
             </div>
             {data && landscape && <div className="map-spot-controls" aria-label="Landscape landmarks">
               {[...data.scenicSpots, data.landscape.park].map(({ id, name }) => (
@@ -229,6 +248,10 @@ export function CampusApp() {
               data-distance={drive.cameraDistance} data-orbit={drive.cameraOrbit}>
               <button type="button" aria-label="Zoom in" onClick={() => { driveControls.current.zoom -= 0.24 }}>+</button>
               <button type="button" aria-label="Zoom out" onClick={() => { driveControls.current.zoom += 0.24 }}>−</button>
+            </div>}
+            {data && driving && <div className="drive-touch-controls" aria-label="On-screen driving controls" style={{ position: 'absolute', bottom: 65, left: 12, right: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'end', pointerEvents: 'none', zIndex: 3 }}>
+              <div style={{ display: 'flex', gap: 8, pointerEvents: 'auto' }}>{pedal('Turn left', 'left', '←')}{pedal('Turn right', 'right', '→')}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 48px)', gap: 8, pointerEvents: 'auto' }}>{pedal('Stop', 'brake', '■')}{pedal('Drive forward', 'forward', '↑')}{<button type="button" aria-label="Reset vehicle" style={{ minHeight: 48, borderRadius: 12 }} onClick={() => goTo()}>↻</button>}{pedal('Drive backward', 'reverse', '↓')}</div>
             </div>}
             {data && driving && <div className="drive-map-overlay"><DriveMap {...{ data, drive, places }} /></div>}
             {data && !driving && <>
