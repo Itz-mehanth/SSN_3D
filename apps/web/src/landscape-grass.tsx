@@ -7,8 +7,9 @@ import type { Point } from './campus-scene'
 
 type Polygon = Point[][]
 const spacing = 0.24
-const radius = 28
+const radius = 34
 const capacity = 16_000
+const wind = { value: 0 }
 
 export function scatterSample(x: number, z: number, salt = 0) {
   const n = Math.imul(x + 83, 0x1b873593) ^ Math.imul(z + 379, 0xcc9e2d51) ^ Math.imul(salt + 3, 0x85ebca77)
@@ -28,7 +29,7 @@ function inside(x: number, z: number, ring: Point[]) {
 function grassGeometry() {
   const position: number[] = []
   const colors: number[] = []
-  const color = [new Color('#586839'), new Color('#869b52'), new Color('#9eaa5d')]
+  const color = [new Color('#354626'), new Color('#697b39'), new Color('#a2a66a')]
   for (let i = 0; i < 6; i++) {
     const angle = i * 2.39996
     const dx = Math.cos(angle)
@@ -71,7 +72,8 @@ export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
   }), [polygons])
   useEffect(() => () => geometry.dispose(), [geometry])
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, clock }) => {
+    wind.value = clock.elapsedTime
     const mesh = group.current
     if (!mesh) return
     const cx = Math.floor(camera.position.x / 7) * 7 + 3.5
@@ -87,14 +89,16 @@ export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
         const x = (i + scatterSample(i, j, 1)) * spacing
         const z = (j + scatterSample(i, j, 2)) * spacing
         const d = Math.hypot(x - cx, z - cz)
-        const density = Math.min(1, (radius - d) / 14)
+        const patch = 0.68 + 0.22 * Math.sin(x * 0.61 + Math.cos(z * 0.43)) + 0.10 * Math.sin(z * 1.31 + x * 0.77)
+        const density = Math.max(0, Math.min(1, (radius - d) / 18)) * patch
         if (scatterSample(i, j, 3) >= density * 0.88) continue
         if (!local.some(({ rings: [outer, ...holes], bounds: [a, b, c, e] }) =>
           x > a && x < c && z > b && z < e && inside(x, z, outer) && !holes.some((ring) => inside(x, z, ring)))) continue
         const height = 0.58 + scatterSample(i, j, 4) * 0.84
         transform.position.set(x, 0.197, z)
         transform.rotation.y = scatterSample(i, j, 5) * Math.PI * 2
-        transform.scale.set(1.05, height, 1.05)
+        const spread = 0.8 + scatterSample(i, j, 9) * 0.75
+        transform.scale.set(spread, height, spread)
         transform.updateMatrix()
         mesh.setMatrixAt(count, transform.matrix)
         mesh.setColorAt(count++, tint.setRGB(0.7 + scatterSample(i, j, 6) * 0.38,
@@ -103,10 +107,23 @@ export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
     }
     mesh.count = count
     mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += 0.5
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   })
 
-  return <instancedMesh ref={group} args={[geometry, undefined, capacity]} count={0} frustumCulled={false} receiveShadow>
-    <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.96} />
+  return <instancedMesh ref={group} args={[geometry, undefined, capacity]} count={0} frustumCulled receiveShadow>
+    <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.96} onBeforeCompile={(shader) => {
+      shader.uniforms.grassTime = wind
+      shader.vertexShader = 'uniform float grassTime;\n' + shader.vertexShader
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 grassOrigin = instanceMatrix[3].xyz;
+        float gust = sin(grassOrigin.x * 0.24 + grassOrigin.z * 0.17 - grassTime * 1.6);
+        float flutter = sin(grassOrigin.z * 1.7 + grassTime * 3.1);
+        float bend = pow(clamp(position.y / 0.15, 0.0, 1.0), 2.0);
+        vec3 localWind = transpose(mat3(instanceMatrix)) * vec3(1.0, 0.0, 0.45);
+        transformed += normalize(localWind) * bend * (0.018 + gust * 0.013 + flutter * 0.004);
+      `)
+    }} />
   </instancedMesh>
 }
