@@ -35,7 +35,7 @@ export interface LandscapeData {
 
 const tone: Record<SurfaceKind | 'soil', string> = {
   asphalt: '#777773',
-  paving: '#c9c3b5',
+  paving: '#c5c5bf',
   kerb: '#d4d1c7',
   lawn: '#83a454',
   soil: '#9d9878',
@@ -80,7 +80,7 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
   const heights = new Uint8Array(texels.length)
   const roughness = new Uint8Array(texels.length)
   const background = new Color(tone[kind])
-  const grout = new Color('#a19d91')
+  const grout = new Color('#969990')
   const kerbYellow = new Color('#e6b72b')
   const kerbBlack = new Color('#292b29')
   const pixel = new Color()
@@ -103,8 +103,10 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
         const row = Math.floor(z / 16)
         const seam = z % 16 < 1 || (x + row % 2 * 16) % 32 < 1
         const tile = ((Math.floor((x + row % 2 * 16) / 32) * 7 + row * 3) % 5) / 5
-        pixel.copy(seam ? grout : background).multiplyScalar(0.92 + tile * 0.13 + grain * 0.07)
-        relief = seam ? 0.22 : 0.65 + grain * 0.12
+        const mottling = tileNoise(x * 12 / size, z * 12 / size, 12)
+        pixel.copy(seam ? grout : background).multiplyScalar(0.94 + tile * 0.08 + grain * 0.035 + mottling * 0.045)
+        relief = seam ? 0.28 : 0.58 + grain * 0.08
+        rough = 0.86 + mottling * 0.1
       } else if (kind === 'lawn' || kind === 'soil') {
         const patch = tileNoise(x * 7 / size, z * 7 / size, 7)
         const blades = tileNoise(x * 19 / size, z * 19 / size, 19)
