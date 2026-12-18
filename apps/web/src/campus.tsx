@@ -66,13 +66,13 @@ export function CampusApp() {
     return () => abort.abort()
   }, [])
 
-  const places = useMemo<Place[]>(() => data ? [
+  const places = useMemo<Place[]>(() => data ? Array.from(new Map<string, Place>([
     ...data.landmarks,
     { id: data.pilot.id, name: data.pilot.name, position: data.pilot.center, reference: data.pilot.reference },
     ...data.scenicSpots,
     data.landscape.park,
     ...data.geoEvidence.referencePoints.filter(({ id }) => id !== 'way/128920944'),
-  ] : [], [data])
+  ].map((place): [string, Place] => [place.id, place])).values()).sort((a,b) => a.name.localeCompare(b.name)) : [], [data])
   const focus = places.find(({ id }) => id === selected)
   const landscape = view === 'landscape'
   const driving = view === 'drive'
@@ -230,13 +230,20 @@ export function CampusApp() {
               }}>Whole campus</button>
               <button type="button" className="map-reset" aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={() => void toggleFullscreen()}>{expanded ? 'Exit full screen' : 'Full screen'}</button>
             </div>
-            {data && landscape && <div className="map-spot-controls" aria-label="Landscape landmarks">
-              {[...data.scenicSpots, data.landscape.park].map(({ id, name }) => (
-                <button key={id} type="button" aria-pressed={focus?.id === id} onClick={() => {
-                  setSelected(focus?.id === id ? undefined : id)
-                  setReset((value) => value + 1)
-                }}>{name}</button>
-              ))}
+            {data && <div className="map-spot-controls" aria-label="Campus hotspots">
+              <select aria-label="Jump to campus hotspot" value={(driving ? destination?.id : selected) ?? ''}
+                style={{ maxWidth: '100%', minHeight: 40, padding: '8px 12px', borderRadius: 8, background: '#fff', color: '#243c30' }}
+                onChange={(event) => {
+                  const place = places.find(({ id }) => id === event.target.value)
+                  if (driving) goTo(place)
+                  else {
+                    setSelected(place?.id)
+                    setReset(value => value + 1)
+                  }
+                }}>
+                <option value="">{driving ? 'Choose driving hotspot' : 'Campus overview / jump to place'}</option>
+                {places.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
+              </select>
             </div>}
             {data && driving && (
               <div className="drive-hud">
