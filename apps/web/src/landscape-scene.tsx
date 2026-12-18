@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
-  BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
+  BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
   Float32BufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
   Object3D, Path, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3,
 } from 'three'
@@ -345,6 +345,61 @@ export function Planting({ plants, compact = false, dense = false }: { plants: P
   return groups.map(({ kind, plants }) => plants.length > 0 && <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />)
 }
 
+
+/** Provisional street furniture sampled on existing lawn boundaries, never on road surfaces. */
+function CampusFurniture({ data }: { data: LandscapeData }) {
+  const geometry = useMemo(() => {
+    const lawns = data.surfaces.filter(s => s.kind === 'lawn').flatMap(s => s.polygons)
+    const paving = data.surfaces.filter(s => s.kind === 'paving').flatMap(s => s.polygons)
+    const insideRing = (x: number, z: number, ring: Point[]) => {
+      let inside = false
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [a,b] = ring[i], [c,d] = ring[j]
+        if ((b > z) !== (d > z) && x < (c-a)*(z-b)/(d-b)+a) inside = !inside
+      }
+      return inside
+    }
+    const inPoly = (x: number,z: number,p: Polygon) => insideRing(x,z,p[0]) && !p.slice(1).some(r => insideRing(x,z,r))
+    const stones: BufferGeometry[] = [], poles: BufferGeometry[] = [], lamps: BufferGeometry[] = []
+    const accepted: Point[] = [], lightPoints: Point[] = []
+    for (const polygon of paving) {
+      const ring = polygon[0]
+      let carry = 0
+      for (let i=1;i<ring.length;i++) {
+        const [ax,az]=ring[i-1], [bx,bz]=ring[i]
+        const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
+        if (len < 0.01) continue
+        for (let t=carry;t<len;t+=2.8) {
+          const x=ax+dx*t/len,z=az+dz*t/len
+          for (const sign of [-1,1]) {
+            const px=x-sign*dz/len*0.48,pz=z+sign*dx/len*0.48
+            if (!lawns.some(p=>inPoly(px,pz,p))) continue
+            if (accepted.some(([u,v])=>Math.hypot(u-px,v-pz)<2.3)) continue
+            if (data.vegetation.some(p=>Math.hypot(p.position[0]-px,p.position[1]-pz)<0.85)) continue
+            accepted.push([px,pz])
+            stones.push(new SphereGeometry(0.24,16,10).translate(px,0.43,pz))
+            if (!lightPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<18)) {
+              lightPoints.push([px,pz])
+              poles.push(new CylinderGeometry(0.045,0.075,4.6,10).translate(px,2.49,pz))
+              poles.push(new CylinderGeometry(0.12,0.16,0.22,12).translate(px,0.30,pz))
+              poles.push(new BoxGeometry(0.65,0.065,0.065).translate(px+0.28,4.72,pz))
+              lamps.push(new BoxGeometry(0.34,0.11,0.22).translate(px+0.58,4.68,pz))
+            }
+            break
+          }
+        }
+        carry = (carry-len)%2.8
+        if(carry<0) carry+=2.8
+      }
+    }
+    return [stones,poles,lamps].map(parts=>parts.length ? mergeParts(parts) : null)
+  },[data])
+  useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
+  return <>{geometry.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
+    <meshStandardMaterial color={['#b9b5a8','#444b48','#c4c9c7'][i]} roughness={i===0?0.94:0.48} metalness={i===0?0:0.55}/>
+  </mesh>)}</>
+}
+
 export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
@@ -365,6 +420,7 @@ export function PilotLandscape({ data, street }: { data: LandscapeData; street: 
         </mesh>
       ))}
       <Planting plants={data.vegetation} />
+      <CampusFurniture data={data} />
       {street && <LandscapeGrass polygons={data.grassPolygons} />}
     </>
   )
