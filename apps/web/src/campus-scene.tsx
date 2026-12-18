@@ -224,12 +224,13 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const driving = view === 'drive'
   const landscape = view === 'landscape' || driving
   const streetPavement = useMemo(() => driving ? terrainTextures('asphalt') : undefined, [driving])
+  const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
   const roadsideGround = useMemo(() => driving ? terrainTextures('soil') : undefined, [driving])
   useEffect(() => () => {
-    for (const surface of [streetPavement, roadsideGround]) {
+    for (const surface of [streetPavement, roadsideGround, sportsTurf]) {
       if (surface) for (const texture of Object.values(surface)) texture.dispose()
     }
-  }, [streetPavement, roadsideGround])
+  }, [streetPavement, roadsideGround, sportsTurf])
   const geometry = useMemo(() => {
     const ground = worldUvs(new ShapeGeometry(shapeFor([data.boundary.ring])).rotateX(-Math.PI / 2), groundTileM)
     const boundary = stripGeometry([data.boundary.ring], 2.5)
@@ -240,7 +241,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       mesh: stripGeometry(pilotBuilding.polygons.flat(), 0.8),
     }
     const areas = data.areas.map(({ id, polygons, category }) => ({
-      id, category, mesh: new ShapeGeometry(polygons.map(shapeFor)).rotateX(-Math.PI / 2),
+      id, category, mesh: worldUvs(new ShapeGeometry(polygons.map(shapeFor)).rotateX(-Math.PI / 2), groundTileM),
     }))
     const scenicSpots = data.scenicSpots.map(({ id, outline, model }) => ({
       id, model, mesh: new ShapeGeometry(outline.map(shapeFor)).rotateX(-Math.PI / 2),
@@ -301,8 +302,10 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
           map={roadsideGround?.map} roughness={1} />
       </mesh>
       {geometry.areas.map(({ id, category, mesh }) => (
-        <mesh key={id} geometry={mesh} position-y={0.16}>
-          <meshBasicMaterial color={mapColors[category]} />
+        <mesh key={id} geometry={mesh} position-y={0.16} receiveShadow={category === 'pitch'}>
+          {category === 'pitch' && sportsTurf ? (
+            <meshStandardMaterial map={sportsTurf.map} roughnessMap={sportsTurf.roughnessMap} roughness={1} />
+          ) : <meshBasicMaterial color={mapColors[category]} />}
         </mesh>
       ))}
       {geometry.scenicSpots.map(({ id, mesh, model }) => view === 'plan' ? (
