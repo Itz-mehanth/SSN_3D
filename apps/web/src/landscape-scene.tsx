@@ -152,6 +152,31 @@ function surfaceGeometry(polygons: Polygon[], kind: SurfaceKind) {
     uv[index * 2] = positions.getX(index) / surfaceTileM[kind]
     uv[index * 2 + 1] = positions.getZ(index) / surfaceTileM[kind]
   }
+  if (kind === 'kerb') {
+    // Project vertices onto the nearest ring segment, using cumulative perimeter distance.
+    const segments = polygons.flatMap(polygon => polygon.flatMap(ring => {
+      let distance = 0
+      return ring.slice(1).map(([bx,bz], i) => {
+        const [ax,az] = ring[i]
+        const dx = bx-ax, dz = bz-az, length = Math.hypot(dx,dz)
+        const segment = { ax, az, dx, dz, length, distance }
+        distance += length
+        return segment
+      }).filter(segment => segment.length > 0.0001)
+    }))
+    for (let i=0; i<positions.count; i++) {
+      const x=positions.getX(i), z=positions.getZ(i)
+      let best=Infinity, along=0
+      for (const segment of segments) {
+        const {ax,az,dx,dz,length,distance}=segment
+        const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(length*length)))
+        const error=(x-ax-t*dx)**2+(z-az-t*dz)**2
+        if(error<best) { best=error; along=distance+t*length }
+      }
+      uv[i*2]=along/1.6
+      uv[i*2+1]=positions.getY(i)/0.14
+    }
+  }
   geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   return geometry
 }
