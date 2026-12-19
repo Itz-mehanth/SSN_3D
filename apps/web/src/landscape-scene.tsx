@@ -659,23 +659,29 @@ function FountainApproachDetails({data,night}:{data:LandscapeData;night:boolean}
     const dx=p.end[0]-p.start[0],dz=p.end[1]-p.start[1],len=Math.hypot(dx,dz)
     if(len<.5)return []
     const ux=dx/len,uz=dz/len,yaw=-Math.atan2(dz,dx)
-    const parts:BufferGeometry[][]=[[],[],[],[],[],[]]
+    const parts:BufferGeometry[][]=[[],[],[],[],[],[],[]]
     const place=(g:BufferGeometry,t:number,y:number,o:number,k:number)=>parts[k].push(g.rotateY(yaw).translate(p.start[0]+ux*t-uz*o,y,p.start[1]+uz*t+ux*o))
     place(new BoxGeometry(len,.025,p.widthM),len/2,.481,0,0)
+    for(const o of [-1,1])place(new BoxGeometry(len,.10,.12),len/2,.52,o*(p.widthM/2+.06),6)
     const rows=Math.ceil(len/.72),step=len/rows,w=p.widthM/3
     for(let i=0;i<rows;i++)for(let j=0;j<3;j++){
-      place(new BoxGeometry(step-.025,.035,w-.035),(i+.5)*step,.51,(j-1)*w,1+Math.floor(scatterSample(i,j,81)*3))
+      place(new BoxGeometry(step-.045,.035,w-.045),(i+.5)*step,.51,(j-1)*w,1+Math.floor(scatterSample(i,j,81)*3))
     }
     for(let t=4;t<len-2;t+=12){
-      const o=(Math.floor(t/12)%2?1:-1)*(p.widthM/2+.8)
+      const o=(Math.floor(t/12)%2?1:-1)*(p.widthM/2+1.65)
       place(new CylinderGeometry(.045,.065,3.4,8),t,1.89,o,4)
-      place(new CylinderGeometry(.24,.13,.12,12),t,3.65,o,4)
-      place(new CylinderGeometry(.16,.16,.075,12),t,3.56,o,5)
+      place(new CylinderGeometry(.28,.28,.055,16),t,3.76,o,4)
+      place(new CylinderGeometry(.21,.065,.30,12),t,3.58,o,5)
+      for(let j=0;j<3;j++){
+        const angle=j*Math.PI*2/3
+        const brace=new CylinderGeometry(.014,.014,.39,6).rotateZ(-.52).rotateY(angle).translate(.09*Math.cos(angle),0,-.09*Math.sin(angle))
+        place(brace,t,3.57,o,4)
+      }
     }
     return parts.map(p=>p.length?mergeParts(p):null)
   },[data])
   useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
-  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#536b35','#b8ac91','#c3b69a','#bfb197','#657278','#eae9dc'][i]} roughness={.88} emissive={night&&i===5?'#fff2d3':'#000000'} emissiveIntensity={night&&i===5?2:0}/></mesh>)}</>
+  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#45552d','#99978e','#a8a69d','#8d8e86','#41494d','#eae9dc','#e0e0d6'][i]} roughness={.88} emissive={night&&i===5?'#fff2d3':'#000000'} emissiveIntensity={night&&i===5?2:0}/></mesh>)}</>
 }
 
 /** Radial concrete landing and open slab approach at CDC. */
