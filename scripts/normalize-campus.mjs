@@ -3,6 +3,7 @@ import { buildPilotLandscape, clearLandmarkPlanting, extendRoadsideLandscape } f
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
+import { compileScultaBuilding, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -128,12 +129,13 @@ for (const [id, element] of elements) {
   if (element.type === 'way' && tags.highway) {
     const lines = clipLine(wayGeometry(element), boundary)
     if (lines.length) {
-      const footway = ['footway', 'path', 'steps', 'pedestrian', 'cycleway'].includes(tags.highway)
+      const pedestrianCorridor = id === 'way/384463572'
+      const footway = pedestrianCorridor || ['footway', 'path', 'steps', 'pedestrian', 'cycleway'].includes(tags.highway)
       routes.push({
         id, lines, kind: footway ? 'path' : 'road', highway: tags.highway,
         // Main campus avenue: two-way carriageway, provisional width from campus feedback.
-        widthM: id === 'way/1220469457' ? 16 : footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
-        widthConfidence: 'estimated', access: tags.access ?? 'unknown',
+        widthM: id === 'way/1220469457' ? 16 : pedestrianCorridor ? 4 : footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
+        widthConfidence: 'estimated', access: pedestrianCorridor ? 'foot' : (tags.access ?? 'unknown'),
       })
     } else outside.push(id)
   }
@@ -234,6 +236,36 @@ const boundaryGeoJSON = {
 }
 const landscape = buildPilotLandscape({ data: metadata, layout: landscapeLayout })
 const campusModels = await buildCampusModels(buildings, routes, identities)
+// Reference-reconstructed Sculta buildings from verified OSM footprints & aerial solar references.
+for (const spec of [
+  { id: 'way/1435780741', slug: 'cse-block', label: 'Computer Science and Engineering', spine: true, solar: true },
+  { id: 'way/1435780742', slug: 'it-block', label: 'Information Technology', spine: true, solar: true },
+  { id: 'way/1435780743', slug: 'cse-annexure', label: 'CSE Annexure Block', spine: true, solar: true },
+  { id: 'relation/19682650', slug: 'civil-eee-block', label: 'Civil and EEE Block', spine: false, solar: true },
+  { id: 'relation/19682651', slug: 'academic-north-1', label: 'Angular Academic Block 1', spine: false, solar: true },
+  { id: 'relation/19682652', slug: 'academic-north-2', label: 'Angular Academic Block 2', spine: false, solar: true },
+  { id: 'way/765619680', slug: 'mini-auditorium', label: 'Mini Auditorium', spine: true, solar: false },
+  { id: 'way/765619660', slug: 'gents-hostel-4', label: 'Gents Hostel 4', spine: false, solar: false },
+  { id: 'way/765619662', slug: 'gents-hostel-2', label: 'Gents Hostel 2', spine: false, solar: false, roofMat: 'terracotta_roof', roofColor: '(0.64,0.3,0.23)' },
+  { id: 'way/1435780745', slug: 'ug-mess', label: 'UG Mess', spine: false, solar: false },
+  { id: 'way/1435780747', slug: 'international-hostel', label: 'International Hostel', spine: false, solar: false },
+  { id: 'way/1435780749', slug: 'pg-mess', label: 'PG Mess', spine: false, solar: false },
+  { id: 'relation/19682615', slug: 'gents-hostel-5', label: 'Gents Hostel 5', spine: false, solar: false },
+  { id: 'relation/19682616', slug: 'gents-hostel-1', label: 'Gents Hostel 1', spine: false, solar: false },
+  { id: 'relation/19682648', slug: 'gents-hostel-6', label: 'Gents Hostel 6', spine: false, solar: false },
+]) {
+  const building = buildings.find(({ id }) => id === spec.id)
+  assert.ok(building, `Missing building ${spec.id}`)
+  const { center, scultaSource } = generateOsmBuildingSculta(spec.slug.replace(/-/g, '_'), building.polygons, building.height.metres, spec)
+  const { file, sha256, artifact } = await compileScultaBuilding(spec.slug, scultaSource)
+  campusModels.push(artifact)
+  building.model = {
+    label: spec.label, file, sha256, center: rounded(center), yaw: 0, pivot: [0, 0, 0], scale: [1, 1, 1],
+    envelope: building.polygons[0][0],
+    collisions: building.polygons.flat(),
+    omit: [], confidence: 'provisional-fit',
+  }
+}
 const placements = JSON.parse(await readFile(join(source, 'landmark-placements.json'), 'utf8'))
 const scenicSpots = []
 const scenicAssets = []
@@ -307,6 +339,49 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
     confidence:'provisional-placement',outline:[[envelope]],
     model:{label:'Main Entrance',file,sha256,center,yaw,pivot:[0,0,0],scale:[1,1,1],envelope,collisions,
       omit:['architecture__ground','architecture__asphalt','landscape__ground'],engine:'supplied GLB'}})
+}
+// Central Library (modeled from May 2018 entrance photo and aerial roof reference).
+{
+  const center = [21, 100]
+  const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
+  for (const placeholderId of ['way/765619688', 'way/765619689']) {
+    const idx = buildings.findIndex(({ id }) => id === placeholderId)
+    if (idx >= 0) buildings.splice(idx, 1)
+  }
+  const envelope = rect(-21.2, -21.2, 21.2, 21.2)
+  const collisions = [
+    rect(-21.0, -10.0, -1.0, 5.0),
+    rect(-1.0, -13.0, 21.0, 21.0),
+  ]
+  const { file, sha256, artifact } = await compileScultaBuilding('central-library', generateCentralLibrarySculta())
+  scenicAssets.push(artifact)
+  scenicSpots.push({
+    id: 'central-library', name: 'Central Library', position: center,
+    reference: 'May 2018 entrance photo & aerial roof reference', sourceId: 'way/765619688',
+    confidence: 'provisional-placement', outline: [[envelope]],
+    model: {
+      label: 'Central Library', file, sha256, center, yaw: 0, pivot: [0, 0, 0],
+      scale: [1, 1, 1], envelope, collisions, omit: [], engine: 'Sculta 0.4.7',
+    },
+  })
+}
+// Metro Cafe / Brew Lounge (modeled from ground-level photo and satellite pin Q52W+92F).
+{
+  const center = [-106, 126]
+  const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
+  const envelope = rect(-5.8, -5.5, 5.8, 3.8)
+  const collisions = [rect(-5.6, -3.6, 5.6, 3.4)]
+  const { file, sha256, artifact } = await compileScultaBuilding('metro-cafe', generateMetroCafeSculta())
+  scenicAssets.push(artifact)
+  scenicSpots.push({
+    id: 'metro-cafe', name: 'Metro Cafe', position: center,
+    reference: 'Q52W+92F ground-level photo & satellite pin', sourceId: 'way/384463572',
+    confidence: 'provisional-placement', outline: [[envelope]],
+    model: {
+      label: 'Metro Cafe', file, sha256, center, yaw: 0, pivot: [0, 0, 0],
+      scale: [1, 1, 1], envelope, collisions, omit: [], engine: 'Sculta 0.4.7',
+    },
+  })
 }
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
@@ -413,7 +488,7 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     const dir=-Math.sign(near[axis]-f.position[axis])
     const point=(t,o)=>rounded(axis===0?[x+dir*t,z+o]:[x+o,z+dir*t])
     const hits=[]
-    for(const r of routes.filter(r=>r.kind==='road'))for(const l of r.lines)for(let i=1;i<l.length;i++){
+    for(const r of routes.filter(r=>r.kind==='road'||r.id==='way/384463572'))for(const l of r.lines)for(let i=1;i<l.length;i++){
       const a=l[i-1],b=l[i],side=1-axis,d=b[side]-a[side]
       if(Math.abs(d)<1e-6)continue
       const u=(f.position[side]-a[side])/d
@@ -543,6 +618,9 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
   const route=routes.find(r=>r.id==='way/384463572')
   if(route){
     const strips=[], shoulders=[]
+    const pavingPolys=landscape.surfaces.find(s=>s.kind==='paving')?.polygons??[]
+    const inAny=(pos,polys)=>polys.some(([outer,...holes])=>pointInRing(pos,outer)&&!holes.some(h=>pointInRing(pos,h)))
+    const nearOtherRoute=(pos,pad)=>routes.some(r=>r.id!==route.id&&r.lines.some(l=>l.slice(1).some((v,j)=>{const u=l[j],x=v[0]-u[0],z=v[1]-u[1],f=Math.max(0,Math.min(1,((pos[0]-u[0])*x+(pos[1]-u[1])*z)/(x*x+z*z||1)));return Math.hypot(pos[0]-u[0]-f*x,pos[1]-u[1]-f*z)<r.widthM/2+pad})))
     for(const line of route.lines)for(let i=1;i<line.length;i++){
       const p=line[i-1],q=line[i],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
       if(len<.01)continue
@@ -551,9 +629,19 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
       strips.push(strip(2)); shoulders.push(strip(2.35))
       for(let t=4;t<len-4;t+=.65)for(const side of [-1,1]){
         const pos=point(t,side*2.65)
-        if(!pointInRing(pos,boundaryRing)||buildings.some(b=>b.polygons.some(([outer])=>pointInRing(pos,outer))))continue
-        if(routes.some(r=>r.id!==route.id&&r.lines.some(l=>l.slice(1).some((v,j)=>{const u=l[j],x=v[0]-u[0],z=v[1]-u[1],f=Math.max(0,Math.min(1,((pos[0]-u[0])*x+(pos[1]-u[1])*z)/(x*x+z*z||1)));return Math.hypot(pos[0]-u[0]-f*x,pos[1]-u[1]-f*z)<r.widthM/2+1}))))continue
-        landscape.campusVegetation.push({id:'cse-walk-hedge-'+i+'-'+t+'-'+side,kind:'shrub',area:'cse-walk',position:rounded(pos),heightM:.48,crownM:.85,yaw:0})
+        if(!pointInRing(pos,boundaryRing)||buildings.some(b=>inAny(pos,b.polygons))||scenicSpots.some(s=>inAny(pos,s.outline)))continue
+        if(inAny(pos,pavingPolys)||nearOtherRoute(pos,1.5))continue
+        if(landscape.campusVegetation.some(v=>Math.hypot(v.position[0]-pos[0],v.position[1]-pos[1])<.55))continue
+        landscape.campusVegetation.push({id:'cse-walk-hedge-'+i+'-'+t.toFixed(2)+'-'+side,kind:'shrub',area:'cse-walk',position:rounded(pos),heightM:.46,crownM:.82,yaw:0})
+      }
+      for(let t=8;t<len-8;t+=6.8)for(const side of [-1,1]){
+        const offset=4.4+((Math.floor(t)+side)&1)*.7
+        const pos=point(t,side*offset)
+        if(!pointInRing(pos,boundaryRing)||buildings.some(b=>inAny(pos,b.polygons))||scenicSpots.some(s=>inAny(pos,s.outline)))continue
+        if(inAny(pos,pavingPolys)||nearOtherRoute(pos,2.8))continue
+        if(landscape.campusVegetation.some(v=>v.kind!=='shrub'&&Math.hypot(v.position[0]-pos[0],v.position[1]-pos[1])<4.6))continue
+        if(landscape.vegetation.some(v=>v.kind!=='shrub'&&Math.hypot(v.position[0]-pos[0],v.position[1]-pos[1])<4.6))continue
+        landscape.campusVegetation.push({id:'cse-walk-tree-'+i+'-'+t.toFixed(1)+'-'+side,kind:'broadleaf',area:'cse-walk',position:rounded(pos),heightM:9.5+(Math.floor(t*3+side)%4),crownM:7.2+(Math.floor(t+side)%3)*.9,yaw:(Math.round(t*37+side*90)%360+360)%360,confidence:'aerial-pattern-estimate'})
       }
     }
     if(strips.length){
@@ -561,6 +649,20 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
       const edges=polygonClipping.union(...shoulders)
       for(const surface of landscape.surfaces)if(surface.kind==='kerb'||surface.kind==='asphalt'||surface.kind==='paving')surface.polygons=polygonClipping.difference(surface.polygons,edges)
       landscape.surfaces.push({kind:'grooved',polygons:walk})
+    }
+    const [p0,p1]=route.lines[0]
+    const dx=p1[0]-p0[0],dz=p1[1]-p0[1],len=Math.hypot(dx,dz)||1
+    const pt=(t,o)=>rounded([p0[0]+dx*t/len-dz*o/len,p0[1]+dz*t/len+dx*o/len])
+    const yaw=-Math.atan2(dz,dx)
+    landscape.corridorProps={
+      signs:[
+        {id:'sign-library',label:'LIBRARY',position:pt(108,-3.15),yaw},
+        {id:'sign-seminar-hall',label:'CENTRAL SEMINAR HALL',position:pt(122,3.25),yaw:yaw+Math.PI},
+      ],
+      benches:[
+        {id:'bench-corridor-1',position:pt(116,3.45),yaw:yaw+Math.PI},
+        {id:'bench-corridor-2',position:pt(132,3.45),yaw:yaw+Math.PI},
+      ],
     }
   }
 }

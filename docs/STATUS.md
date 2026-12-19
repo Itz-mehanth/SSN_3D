@@ -1,6 +1,13 @@
 # Project status
 
-The campus viewer includes a drivable compact car. The surrounding landscape uses the same mapped pilot roads and photo-guided planting.
+The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
+
+## Reference-grounded Sculta reconstructions & CSE pedestrian corridor
+
+- **CSE pedestrian corridor (`way/384463572`)**: Reclassified to pedestrian `path` (`4 m` width, `access: foot`), excluded from `driveRoads` so vehicles do not route on it, with continuous alternating grooved concrete paving, clipped low hedges, shade canopy trees, localized `LIBRARY` / `CENTRAL SEMINAR HALL` cyan-blue signs, and concrete benches.
+- **Water Fountain collision**: Preserved walking access to the concentric fountain ring while adding collision polygons for the 24 pergola columns and inner hedge arcs.
+- **Central Library & Metro Cafe**: Modeled in Sculta (`scripts/campus-buildings.mjs`) from the May 2018 entrance photo, ground-level Metro Cafe photo, and satellite pin/roof references, compiled in `--strict --scene` mode, and validated with `gltf-validator`.
+- **CSE, IT, CSE Annexure & Campus Blocks**: Reconstructed 15 buildings (`way/1435780741`, `way/1435780742`, `way/1435780743`, `relation/19682650`, `relation/19682651`, `relation/19682652`, `way/765619680`, and hostel/mess blocks) directly from their verified OSM footprints and courtyard holes in Sculta, with parapets, window bands, raised longitudinal roof spines, individual solar panel arrays, and exact polygon/hole collision.
 
 ## Vama Sundari Park
 

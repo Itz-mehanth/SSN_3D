@@ -57,18 +57,24 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const headlightTarget = useMemo(()=>{const o=new Object3D();o.position.set(0,.1,18);return o},[])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
-    ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
+    ...data.buildings.flatMap(({ polygons, model }) => model ? (model.collisions ? [...polygons, ...model.collisions.map(ring => [ring])] : [...polygons, [model.envelope]]) : polygons),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
   ],
     [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation]
       .filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const walkFits = useMemo(() => makeWalkArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
-    ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
+    ...data.buildings.flatMap(({ polygons, model }) => model ? (model.collisions ? [...polygons, ...model.collisions.map(ring => [ring])] : [...polygons, [model.envelope]]) : polygons),
     ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
       ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+6.48*Math.cos(a),model.center[1]+6.48*Math.sin(a)] as Point})]]
       : id === 'water-fountain'
-        ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+3.5*Math.cos(a),model.center[1]+3.5*Math.sin(a)] as Point})]]
+        ? [
+          [Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+3.5*Math.cos(a),model.center[1]+3.5*Math.sin(a)] as Point})],
+          ...Array.from({length:24},(_,k)=>{const a=(7.5+k*15)*Math.PI/180,cx=model.center[0]+11.55*Math.cos(a),cz=model.center[1]+11.55*Math.sin(a),r=0.25;return [[ [cx-r,cz-r],[cx+r,cz-r],[cx+r,cz+r],[cx-r,cz+r],[cx-r,cz-r] ] as Point[]]}),
+          ...[ [5.5,6.2,0.23],[9.3,10.0,0.14],[12.9,13.6,0.105] ].flatMap(([r0,r1,gap])=>
+            [0,1,2,3].map(q=>{const a0=q*Math.PI/2+gap,a1=(q+1)*Math.PI/2-gap,steps=10;const outer=Array.from({length:steps+1},(_,i)=>{const a=a0+(a1-a0)*i/steps;return [model.center[0]+r1*Math.cos(a),model.center[1]+r1*Math.sin(a)] as Point});const inner=Array.from({length:steps+1},(_,i)=>{const a=a1-(a1-a0)*i/steps;return [model.center[0]+r0*Math.cos(a),model.center[1]+r0*Math.sin(a)] as Point});return [[...outer,...inner,outer[0]]]})
+          ),
+        ]
         : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation].filter(p => p.kind !== 'shrub').map(p => p.position)), [data])

@@ -94,7 +94,7 @@ export function extendRoadsideLandscape({ data, landscape, scenicSpots, layout, 
       [bounds[0][1], bounds[1][1]], [bounds[0][0], bounds[1][1]], [bounds[0][0], bounds[1][0]]]
     for (const routeId of routeIds) {
       const route = data.routes.find(({ id }) => id === routeId)
-      assert.ok(route?.kind === 'road', `Missing roadside planting route ${routeId}`)
+      assert.ok(route && (route.kind === 'road' || route.id === 'way/384463572'), `Missing roadside planting route ${routeId}`)
       const lines = clipBounds ? route.lines.flatMap((line) => clipLine(line, [clipBounds])) : route.lines
       vergeAreas.push(bufferLines(lines, route.widthM / 2 + 2.1))
       const slots = lines.flatMap((line) => routeSlots(line, spacingM))
