@@ -257,3 +257,21 @@ h1 span { display: block; }
   .drive-camera button { width: 29px; height: 34px; }
   .drive-hud { bottom: 9px; left: 9px; }
 }
+
+/* Destination picker: compact map control with an independently scrolling panel. */
+.map-spot-controls.hotspot-picker { width: min(290px, calc(100% - 18px)); z-index: 8; display: block; padding: 0; background: transparent; }
+.hotspot-picker .hotspot-trigger { width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:12px; border:1px solid #ffffff55; border-radius:14px; background:#101d3df2; color:#f4f7ff; box-shadow:0 6px 24px #101d3d35; }
+.hotspot-trigger > span:nth-child(2) { flex:1; min-width:0; }
+.hotspot-trigger small,.hotspot-trigger strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hotspot-trigger small { font-size:9px; letter-spacing:.12em; color:#adc8f5; margin-bottom:4px; }
+.hotspot-trigger strong { font-size:13px; font-weight:600; }
+.hotspot-pin { display:grid; place-items:center; width:32px; height:32px; border-radius:10px; background:#adc8f522; color:#adc8f5; font-size:22px; }
+.hotspot-panel { margin-top:7px; padding:10px; border:1px solid #dbe3ef; border-radius:14px; background:#f4f7ff; color:#101d3d; box-shadow:0 12px 36px #101d3d40; }
+.hotspot-panel input { box-sizing:border-box; width:100%; padding:10px; border:1px solid #c9d5e8; border-radius:9px; background:white; color:#101d3d; font:inherit; font-size:13px; }
+.hotspot-results { max-height:min(260px,32dvh); overflow-y:auto; margin:7px 0; overscroll-behavior:contain; }
+.hotspot-picker .hotspot-results button { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; text-align:left; border:0; border-radius:8px; padding:10px; background:transparent; color:#101d3d; font-size:13px; }
+.hotspot-picker .hotspot-results button:hover,.hotspot-picker .hotspot-results button[aria-pressed=true] { background:#dce8fb; color:#101d3d; }
+.hotspot-picker .hotspot-clear { width:100%; border:0; border-top:1px solid #dbe3ef; border-radius:0; background:transparent; color:#425d89; padding:9px; font-size:12px; }
+.hotspot-picker button:focus-visible,.hotspot-picker input:focus-visible { outline:2px solid #7298d5; outline-offset:2px; }
+.hotspot-results p { padding:8px; font-size:13px; }
+@media(max-width:740px){ .map-spot-controls.hotspot-picker { width:min(260px,calc(100% - 18px)); } .hotspot-trigger { min-height:48px; } }
