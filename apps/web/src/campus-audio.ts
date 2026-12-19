@@ -12,6 +12,8 @@ class CampusAudio {
   wind = this.ctx.createGain()
   water = this.ctx.createGain()
   tyre = this.ctx.createGain()
+  skid = this.ctx.createGain()
+  engineFilter = this.ctx.createBiquadFilter()
   pan = this.ctx.createStereoPanner()
   previous?: DriveReport
   stepDistance = 0
@@ -27,12 +29,13 @@ class CampusAudio {
     const samples = this.noise.getChannelData(0)
     for(let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1
     this.motor.gain.value=0
-    const filter=this.ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=260
+    const filter=this.engineFilter;filter.type='lowpass';filter.frequency.value=260
     this.engine.type='triangle';this.engine2.type='sawtooth'
     this.engine.connect(filter);this.engine2.connect(filter);filter.connect(this.motor);this.motor.connect(this.master)
     this.engine.start();this.engine2.start()
     this.loop(this.wind, 'lowpass', 430)
     this.loop(this.tyre, 'bandpass', 900)
+    this.loop(this.skid, 'bandpass', 2400)
     this.pan.connect(this.master)
     this.loop(this.water,'bandpass',1800,this.pan)
     this.foliagePan.connect(this.master)
@@ -52,6 +55,7 @@ class CampusAudio {
     gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
     source.connect(filter);filter.connect(gain);gain.connect(this.master)
     source.start(t,Math.random());source.stop(t+duration)
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect()}
   }
   bird(volume:number){
     const o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime
@@ -62,11 +66,17 @@ class CampusAudio {
   update(r:DriveReport,data?:CampusData){
     const last=this.previous;this.previous=r
     const walking=r.mode==='walk',speed=r.speed/3.6,t=this.ctx.currentTime
-    this.engine.frequency.setTargetAtTime(32+speed*7,t,.13)
-    this.engine2.frequency.setTargetAtTime(64+speed*14,t,.13)
-    this.level(this.motor,walking?0:.055+Math.min(speed*.006,.06))
+    const load = Math.max(0, Math.min(1, r.throttle ?? 0))
+    const moving = !walking && !!r.position
+    const rpm = 32 + speed * 7 + load * 18
+    this.engine.frequency.setTargetAtTime(rpm,t,.13)
+    this.engine2.frequency.setTargetAtTime(rpm*2,t,.13)
+    this.engineFilter.frequency.setTargetAtTime(180+load*420+speed*18,t,.15)
+    this.level(this.motor,moving?.035+Math.min(speed*.004,.04)+load*.035:0)
     this.level(this.wind,.045+Math.min(speed*.004,.04))
-    this.level(this.tyre,walking?0:Math.min(speed*.009,.09))
+    this.level(this.tyre,moving?Math.min(speed*.009,.09):0)
+    const slip = Math.max(0, (r.slipAngle ?? 0) - .06)
+    this.level(this.skid,moving?Math.min(.14, slip * speed * .065 + (r.braking ? speed * .004 : 0)):0)
     const fountain=data?.scenicSpots.find(s=>s.id==='water-fountain')
     const dx=fountain&&r.position?fountain.position[0]-r.position[0]:0
     const dz=fountain&&r.position?fountain.position[1]-r.position[1]:0

@@ -12,6 +12,8 @@ export interface DriveState {
   speed: number
   distance: number
   blocked: boolean
+  /** Signed difference between body heading and travel heading, in radians. */
+  slipAngle?: number
 }
 
 type DrivePose = Pick<DriveState, 'x' | 'z' | 'yaw'>
@@ -119,22 +121,37 @@ const moveToward = (value: number, target: number, amount: number) =>
   value + Math.max(-amount, Math.min(amount, target - value))
 
 export function stepDrive(state: DriveState, delta: number, throttle: number, steering: number, brake: boolean,
-  fits: (pose: DrivePose) => boolean) {
-  const dt = Math.min(0.05, delta)
-  const target = brake ? 0 : throttle > 0 ? 9.5 : throttle < 0 ? -3.5 : 0
-  const rate = brake ? 17 : !throttle ? 3.4 : Math.sign(state.speed) !== Math.sign(target) ? 12 : throttle > 0 ? 10.4 : 5.2
+  fits: (pose: DrivePose) => boolean, handbrake = false) {
+  const dt = Math.min(0.05, Math.max(0, delta))
+  const pedal = Math.max(-1, Math.min(1, throttle))
+  const target = brake || handbrake ? 0 : pedal >= 0 ? 9.5 * pedal : 3.5 * pedal
+  const reversing = state.speed * target < 0
+  const accelerating = Math.abs(target) > Math.abs(state.speed)
+  const rate = brake ? 17 : handbrake ? 5 : reversing ? 12 : !accelerating ? 3.4 : pedal > 0 ? 10.4 - 4 * Math.min(1, Math.abs(state.speed) / 9.5) : 5.2
   state.speed = moveToward(state.speed, target, rate * dt)
   const travel = state.speed * dt
-  if (Math.abs(travel) < 0.00001) return
-  const yaw = state.yaw + steering * Math.sign(travel) * dt * Math.min(Math.abs(state.speed) * 0.43, 1.7)
-  const heading = (state.yaw + yaw) / 2
+  if (Math.abs(travel) < 0.00001) { state.slipAngle = 0; return }
+  const steer = Math.max(-1, Math.min(1, steering))
+  const speed = Math.abs(state.speed)
+  const steeringRate = Math.min(speed * 0.43, 1.7) / (1 + 0.85 * (speed / 9.5) ** 2)
+  const yaw = state.yaw + steer * Math.sign(travel) * dt * steeringRate * (handbrake && speed > 3 ? 1.3 : 1)
+  // Arcade tire model: turning creates a bounded lag in travel direction.
+  // Grip recovers exponentially when steering is released or speed falls.
+  const drifting = handbrake && speed > 3
+  const grip = drifting ? 2.2 : brake ? 3.5 : 9
+  const slipLimit = drifting ? 0.61 : brake ? 0.42 : 0.16
+  const previousSlip = state.slipAngle ?? 0
+  const slip = speed < 0.5 ? 0 : Math.max(-slipLimit, Math.min(slipLimit,
+    (previousSlip - (yaw - state.yaw)) * Math.exp(-grip * dt)))
+  const heading = (state.yaw + yaw) / 2 + (previousSlip + slip) / 2
   const pose = { yaw, x: state.x + Math.sin(heading) * travel, z: state.z + Math.cos(heading) * travel }
   if (!fits(pose)) {
     state.speed = 0
     state.blocked = true
+    state.slipAngle = 0
     return
   }
-  Object.assign(state, pose, { distance: state.distance + Math.abs(travel), blocked: false })
+  Object.assign(state, pose, { distance: state.distance + Math.abs(travel), blocked: false, slipAngle: slip })
 }
 
 /** Pedestrian clearance uses a single circular footprint rather than the car's three probes. */
@@ -149,16 +166,24 @@ export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: P
 export interface WalkState { x: number; z: number; yaw: number; speed: number }
 export function stepWalk(state: WalkState, delta: number, forward: number, lateral: number,
   cameraYaw: number, sprint: boolean, fits: (x: number, z: number) => boolean) {
-  const length = Math.hypot(forward, lateral)
-  state.speed = 0
-  if (!length) return
-  const dx = (Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * lateral) / Math.max(1, length)
-  const dz = (Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * lateral) / Math.max(1, length)
   const dt = Math.min(0.05, Math.max(0, delta))
-  const speed = sprint ? 5.2 : 1.8
+  if (!dt) return
+  const length = Math.hypot(forward, lateral)
+  const targetSpeed = (sprint ? 5.2 : 1.8) * Math.min(1, length)
+  const rate = targetSpeed > state.speed ? 12 : 18
+  const speed = state.speed + Math.max(-rate * dt, Math.min(rate * dt, targetSpeed - state.speed))
+  if (length > 0.001) {
+    const dx = Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * lateral
+    const dz = Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * lateral
+    const desiredYaw = Math.atan2(dx, dz)
+    const difference = Math.atan2(Math.sin(desiredYaw - state.yaw), Math.cos(desiredYaw - state.yaw))
+    state.yaw += Math.max(-16 * dt, Math.min(16 * dt, difference))
+  }
+  if (speed < 0.01) { state.speed = 0; return }
+  const dx = Math.sin(state.yaw), dz = Math.cos(state.yaw)
   const x = state.x + dx * speed * dt
   const z = state.z + dz * speed * dt
-  state.yaw = Math.atan2(dx, dz)
+  state.speed = 0
   if (fits(x, z)) { state.x = x; state.z = z; state.speed = speed; return }
   if (fits(x, state.z)) { state.x = x; state.speed = Math.abs(dx) * speed }
   else if (fits(state.x, z)) { state.z = z; state.speed = Math.abs(dz) * speed }
