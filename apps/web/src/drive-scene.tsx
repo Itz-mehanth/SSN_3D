@@ -165,6 +165,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
     cameraView.current = { ...defaultView }
     cameraInitialized.current = false
+    cameraSafeDistance.current = Infinity
     for (const wheel of wheels) wheel.rotation.x = 0
     const initial: DriveReport = { ...idleDrive, position: displayPoint(spawn.x, spawn.z), yaw: displayHeading(spawn.yaw) }
     lastReport.current = initial
@@ -316,16 +317,28 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     cameraRay.set(cameraOrigin,cameraDirection)
     cameraRay.camera=camera
     cameraRay.far=desiredDistance
-    // Keep the chase camera independent of decorative scene geometry.
-    // Full-scene raycasts can hit vegetation, sky or the vehicle's own descendants.
-    cameraSafeDistance.current=desiredDistance
+    // Conservative footprint-based obstruction check; avoids full-scene mesh raycasts.
+    let safeDistance = desiredDistance
+    if (walkFits(cameraOrigin.x, cameraOrigin.z)) {
+      const samples = Math.min(48, Math.max(1, Math.ceil(desiredDistance / 0.5)))
+      for (let i = 1; i <= samples; i++) {
+        const d = desiredDistance * i / samples
+        if (!walkFits(cameraOrigin.x + cameraDirection.x * d, cameraOrigin.z + cameraDirection.z * d)) {
+          safeDistance = Math.max(0.15, desiredDistance * (i - 1) / samples - 0.15)
+          break
+        }
+      }
+    }
+    cameraSafeDistance.current = Math.min(safeDistance, cameraSafeDistance.current + dt * 5)
+    cameraDesired.copy(cameraOrigin).addScaledVector(cameraDirection, cameraSafeDistance.current)
     const lookTarget = target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : rideHeight(px,pz)+1.25, pz + Math.cos(heading) * lead)
     if (!cameraInitialized.current || camera.position.distanceTo(cameraDesired) > 120) {
       camera.position.copy(cameraDesired)
       smoothTarget.copy(lookTarget)
       cameraInitialized.current = true
     } else {
-      camera.position.lerp(cameraDesired, 1 - Math.exp(-dt * 12))
+      if (safeDistance < desiredDistance) camera.position.copy(cameraDesired)
+      else camera.position.lerp(cameraDesired, 1 - Math.exp(-dt * 12))
       smoothTarget.lerp(lookTarget, 1 - Math.exp(-dt * 16))
     }
     if (camera instanceof PerspectiveCamera) {
