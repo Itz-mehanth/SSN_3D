@@ -10,7 +10,9 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Validate obstruction handling near buildings, trees, boundary and elevated camera angles; 2D footprints may over-restrict elevated views, and blocked origins skip sampling.
 - [x] Commit directional sprint input fix (0b446e1).
 - [ ] Validate keyboard/touch sprint behavior, including any dedicated mobile sprint control.
-- [ ] Review acceleration, braking, jump and animation transitions.
+- [x] Commit character acceleration, deceleration, analog speed and bounded turning (d5955e1).
+- [ ] Validate movement tuning, collision sliding, reversal, stopping and animation speed on desktop/mobile.
+- [ ] Review jump and animation transitions.
 - [ ] Validate vehicle entry/exit and camera transitions.
 - [ ] Run typecheck, build:demo, unit and browser tests; capture desktop/mobile evidence.
 - [ ] Resolve PR mergeability and review before merging.
