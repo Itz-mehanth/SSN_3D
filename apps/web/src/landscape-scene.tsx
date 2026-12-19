@@ -242,6 +242,53 @@ function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean, dense: boolea
       }
     }
   }
+  // Sculpted foliage masses support the leaf silhouettes without requiring alpha textures.
+  // Keep the same instanced geometry and planting coordinates.
+  if (kind === 'broadleaf') {
+    const masses: BufferGeometry[] = []
+    const greens = ['#42682e','#527b35','#60883b','#739744'].map(c=>new Color(c))
+    clusters.forEach((cluster,index)=>{
+      const radius=0.105+scatterSample(index,41)*0.045
+      const mass=new SphereGeometry(1,compact?7:10,compact?5:7)
+      const pos=mass.getAttribute('position')
+      const rgb:number[]=[]
+      for(let j=0;j<pos.count;j++){
+        const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j)
+        const ripple=1+0.12*Math.sin(x*9+index)*Math.cos(z*8+y*5)
+        pos.setXYZ(j,cluster.x+x*radius*ripple,Math.min(0.995,cluster.y+y*radius*0.83*ripple),cluster.z+z*radius*ripple)
+        const tone=greens[index%greens.length].clone().multiplyScalar(0.83+0.24*(y+1)/2)
+        rgb.push(tone.r,tone.g,tone.b)
+      }
+      mass.setAttribute('color',new Float32BufferAttribute(rgb,3))
+      mass.computeVertexNormals()
+      const flat=mass.toNonIndexed()
+      mass.dispose()
+      masses.push(flat)
+    })
+    const core=mergeParts(masses)
+    const positions=Array.from(core.getAttribute('position').array)
+    const colors=Array.from(core.getAttribute('color').array)
+    core.dispose()
+    // A sparse outer layer breaks up the solid silhouette.
+    clusters.forEach((cluster,index)=>{
+      const count=compact?12:28
+      for(let i=0;i<count;i++){
+        const angle=scatterSample(index,i,21)*Math.PI*2
+        const y=cluster.y+(scatterSample(index,i,32)-0.5)*0.19
+        const x=cluster.x+Math.cos(angle)*0.13,z=cluster.z+Math.sin(angle)*0.13
+        const dx=Math.cos(angle)*0.045,dz=Math.sin(angle)*0.045
+        positions.push(x-dx,y-0.012,z-dz,x-dz*0.5,y+0.025,z+dx*0.5,x+dx,y+0.012,z+dz,
+          x-dx,y-0.012,z-dz,x+dx,y+0.012,z+dz,x+dz*0.5,y-0.025,z-dx*0.5)
+        const tone=greens[(index+i)%greens.length]
+        for(let j=0;j<6;j++)colors.push(tone.r,tone.g,tone.b)
+      }
+    })
+    const crown=new BufferGeometry()
+    crown.setAttribute('position',new Float32BufferAttribute(positions,3))
+    crown.setAttribute('color',new Float32BufferAttribute(colors,3))
+    crown.computeVertexNormals()
+    return {trunk:mergeParts(wood),crown}
+  }
   const positions: number[] = []
   const colors: number[] = []
   const palette = (shrub ? ['#3d5b29', '#657e37', '#8d9e4c'] : ['#294326', '#3d582c', '#526e35', '#718943', '#8b9b50'])
@@ -348,7 +395,7 @@ function PlantGroup({ plants, kind, model }: { plants: Plant[]; kind: PlantKind;
       transform.updateMatrix()
       trunk.current!.setMatrixAt(index, transform.matrix)
       crown.current!.setMatrixAt(index, transform.matrix)
-      crown.current!.setColorAt(index, new Color().setScalar(0.83 + (index % 5) * 0.045))
+      crown.current!.setColorAt(index, new Color().setRGB(0.88 + scatterSample(index, 51) * 0.12, 0.87 + scatterSample(index, 52) * 0.13, 0.82 + scatterSample(index, 53) * 0.18))
     })
     trunk.current.instanceMatrix.needsUpdate = true
     crown.current.instanceMatrix.needsUpdate = true
