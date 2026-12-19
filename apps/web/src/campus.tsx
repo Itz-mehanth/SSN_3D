@@ -110,7 +110,7 @@ export function CampusApp() {
   const [photoMode,setPhotoMode]=useState(false)
   const [photoRequest,setPhotoRequest]=useState(0)
   const [photoError,setPhotoError]=useState('')
-  const [settingsTab,setSettingsTab]=useState<'general'|'places'|'about'>('general')
+  const [settingsTab,setSettingsTab]=useState<'general'|'places'|'about'|'challenges'>('general')
   const [showMinimap,setShowMinimap]=useState(false)
   const [showPerformance,setShowPerformance]=useState(false)
   const [metrics,setMetrics]=useState<RenderMetrics|null>(null)
@@ -201,6 +201,28 @@ export function CampusApp() {
   const [discoveryToast,setDiscoveryToast]=useState<string|null>(null)
   const discoverable=useMemo(()=>places.filter(p=>p.id!==data?.pilot.id),[places,data])
   const discoveryCount=discoverable.filter(p=>discovered.includes(p.id)).length
+  const [travelStats,setTravelStats]=useState<{walk:number;drive:number}>(()=>{try{const v=JSON.parse(localStorage.getItem('ssn-travel-v1')??'{}');return {walk:Number.isFinite(v.walk)?Math.max(0,v.walk):0,drive:Number.isFinite(v.drive)?Math.max(0,v.drive):0}}catch{return {walk:0,drive:0}}})
+  const previousTravel=useRef<typeof drive|null>(null)
+  useEffect(()=>{
+    const last=previousTravel.current
+    previousTravel.current=driving?drive:null
+    if(!driving||!last?.position||!drive.position||last.mode!==drive.mode)return
+    const delta=drive.distance-last.distance
+    const displacement=Math.hypot(drive.position[0]-last.position[0],drive.position[1]-last.position[1])
+    if(delta<=0||delta>5||displacement>5)return
+    const mode=drive.mode==='walk'?'walk':'drive'
+    setTravelStats(old=>({...old,[mode]:old[mode]+delta}))
+  },[driving,drive])
+  useEffect(()=>{try{localStorage.setItem('ssn-travel-v1',JSON.stringify(travelStats))}catch{}},[travelStats])
+  const challenges=[
+    {id:'first',name:'First discovery',description:'Discover your first campus location',value:discoveryCount,target:1},
+    {id:'explorer',name:'Campus explorer',description:'Discover five campus locations',value:discoveryCount,target:5},
+    {id:'walker',name:'On foot',description:'Walk 500 metres around campus',value:travelStats.walk,target:500},
+    {id:'driver',name:'Campus cruiser',description:'Drive one kilometre around campus',value:travelStats.drive,target:1000},
+    {id:'fountain',name:'Fountain finder',description:'Discover the water fountain',value:discovered.includes('water-fountain')?1:0,target:1},
+    {id:'tower',name:'Clock tower visitor',description:'Discover the clock tower',value:discovered.includes('clock-tower')?1:0,target:1},
+  ]
+  const completedChallenges=challenges.filter(c=>c.value>=c.target).length
   useEffect(()=>{try{localStorage.setItem('ssn-discovered-v1',JSON.stringify(discovered))}catch{}},[discovered])
   useEffect(()=>{
     if(!driving||!drive.position)return
@@ -415,7 +437,7 @@ export function CampusApp() {
                 `}</style>
                 <div className="ssn-head"><div><p className="ssn-kicker">SSN World</p><h2>Settings</h2></div><button className="ssn-close" onClick={()=>setSettingsOpen(false)} aria-label="Close settings">×</button></div>
                 <div className="ssn-hero"><div><strong>Your campus.<br/>Your adventure.</strong><small>Explore beyond the classroom.</small></div><div className="ssn-hero-art"><CampusArt/></div></div>
-                <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button><button aria-pressed={settingsTab==='about'} onClick={()=>setSettingsTab('about')} style={{gridColumn:'1 / -1'}}>About &amp; Contribute</button></div>
+                <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button><button aria-pressed={settingsTab==='challenges'} onClick={()=>setSettingsTab('challenges')} style={{gridColumn:'1 / -1'}}>Challenges · {completedChallenges}/{challenges.length}</button><button aria-pressed={settingsTab==='about'} onClick={()=>setSettingsTab('about')} style={{gridColumn:'1 / -1'}}>About &amp; Contribute</button></div>
                 {settingsTab==='general'?<>
                   <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
                   {(['aerial','plan','landscape'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
@@ -427,7 +449,7 @@ export function CampusApp() {
                   <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{const input=driveControls.current;input.keys.clear();input.touches.clear();input.stick=undefined;input.sprint=false;setSettingsOpen(false);setPhotoMode(true)}}>Photography mode <span>↗</span></button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
-                </>:settingsTab==='about'?<div className="ssn-section">
+                </>:settingsTab==='challenges'?<div className="ssn-section"><span className="ssn-label">Campus challenges</span><h2>{completedChallenges} / {challenges.length} completed</h2><p>Explore at your own pace. Your progress is saved on this device.</p>{challenges.map(c=><div key={c.id} style={{border:'1px solid #e8e5ee',borderRadius:16,padding:12,marginBottom:8,background:c.value>=c.target?'#edf4e8':'#fff'}}><strong>{c.name}</strong><p style={{fontSize:12,margin:'5px 0',color:'#726b83'}}>{c.description}</p><progress aria-label={c.name} value={Math.min(c.value,c.target)} max={c.target} style={{width:'100%',accentColor:c.value>=c.target?'#64883e':'#9683d4'}}/><span style={{fontSize:12,color:'#527b35'}}>{c.value>=c.target?'Completed':Math.floor(c.value)+' / '+c.target}</span></div>)}</div>:settingsTab==='about'?<div className="ssn-section">
                   <span className="ssn-label">Open source · Work in progress</span>
                   <h2>Build SSN World with us.</h2>
                   <p>A student-led open-source project to recreate the SSN campus as an interactive 3D world. This is an independent project, not an official college service.</p>
