@@ -16,14 +16,21 @@ const models=[
  ['emergency/Ambulance by Poly by Google - 8NOFImgkI5N.glb',5.8]
 ] as const
 function normalize(source:Object3D,length:number){
- const root=new Group(), model=source.clone(true);root.add(model)
- let size=new Box3().setFromObject(model).getSize(new Vector3())
- // Imported vehicles whose longest axis is vertical need a pitch correction before scaling.
- if(size.y>Math.max(size.x,size.z)*1.25){model.rotateX(-Math.PI/2);root.updateMatrixWorld(true);size=new Box3().setFromObject(model).getSize(new Vector3())}
- if(size.x>size.z)model.rotation.y+=Math.PI/2
- const box=new Box3().setFromObject(model), extent=box.getSize(new Vector3()),center=box.getCenter(new Vector3())
+ const root=new Group(), pivot=new Group(), model=source.clone(true)
+ root.add(pivot);pivot.add(model)
+ let size=new Box3().setFromObject(pivot).getSize(new Vector3())
+ // Rotate the parent in world-aligned axes, not the imported scene's local axes.
+ if(size.y>Math.max(size.x,size.z)*1.25){
+   if(size.x>size.z)pivot.rotation.z=Math.PI/2
+   else pivot.rotation.x=-Math.PI/2
+   pivot.updateMatrixWorld(true)
+   size=new Box3().setFromObject(pivot).getSize(new Vector3())
+ }
+ if(size.x>size.z)pivot.rotateOnWorldAxis(new Vector3(0,1,0),Math.PI/2)
+ pivot.updateMatrixWorld(true)
+ const box=new Box3().setFromObject(pivot),extent=box.getSize(new Vector3()),center=box.getCenter(new Vector3())
  const scale=length/Math.max(.001,extent.x,extent.z)
- model.position.sub(new Vector3(center.x,box.min.y,center.z))
+ pivot.position.set(-center.x,-box.min.y,-center.z)
  root.scale.setScalar(scale)
  return root
 }
