@@ -56,12 +56,14 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const playerGroup = useRef<Group>(null)
   const headlightTarget = useMemo(()=>{const o=new Object3D();o.position.set(0,.1,18);return o},[])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
+    ...(data.dividedRoad?.median ?? []),
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
   ],
     [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation]
       .filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const walkFits = useMemo(() => makeWalkArea(data.boundary.ring, [
+    ...(data.dividedRoad?.median ?? []),
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
     ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
       ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+6.48*Math.cos(a),model.center[1]+6.48*Math.sin(a)] as Point})]]
