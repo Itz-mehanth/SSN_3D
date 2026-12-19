@@ -107,12 +107,13 @@ function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
     const p=pose.current;if(!root.current)return
     root.current.position.set(p.x,p.y,p.z);root.current.rotation.y=p.yaw
     const match=(re:RegExp)=>clips.find(c=>re.test(c.name))
-    const idle=match(/idle/i)??clips[0]
+    const idle=match(/(?:^|[|_: ])idle[ _-]*neutral$/i)??match(/(?:^|[|_: ])neutral[ _-]*idle$/i)??match(/(?:^|[|_: ])idle$/i)??match(/idle.*neutral|neutral.*idle/i)
     const clip=p.seated?match(/sit|drive/i)??idle:p.airborne?match(/jump/i)??idle:p.speed>2.5?match(/(?:^|[|_ ])run$/i)??match(/run/i)??idle:p.speed>.15?match(/walk/i)??idle:idle
     if(clip){
       const next=mixer.clipAction(clip)
       if(current.current!==next){current.current?.fadeOut(.18);next.reset().fadeIn(.18).play();current.current=next}
     }
+    if(!clip && current.current){current.current.stop();current.current=null;mixer.setTime(0)}
     mixer.update(Math.min(dt,.1))
   })
   return <group ref={root}><primitive object={model}/></group>
