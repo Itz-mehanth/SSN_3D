@@ -14,7 +14,9 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Validate movement tuning, collision sliding, reversal, stopping and animation speed on desktop/mobile.
 - [x] Commit constant-gravity jump integration (97d58cb) and one-shot airborne clip blending (838d344).
 - [ ] Verify takeoff, landing, jump clip duration, emotes and remote avatar transitions.
-- [ ] Review locomotion animation blending and airborne steering.
+- [x] Commit walk/run hysteresis and smoothed speed-dependent animation cadence (4c90c59).
+- [ ] Validate foot sliding, clip naming, actual stride lengths and remote avatar transitions; tune nominal clip speeds from assets.
+- [ ] Review airborne steering.
 - [ ] Validate vehicle entry/exit and camera transitions.
 - [ ] Run typecheck, build:demo, unit and browser tests; capture desktop/mobile evidence.
 - [ ] Resolve PR mergeability and review before merging.
