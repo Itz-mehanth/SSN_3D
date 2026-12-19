@@ -47,6 +47,47 @@ function SunsetSky() {
         }`}/>
   </mesh>
 }
+function FountainJets({animated,night}:{animated:boolean;night:boolean}){
+  const uniforms=useMemo(()=>({time:{value:0},tint:{value:new Vector3(.77,.91,1)},pixelRatio:{value:1}}),[])
+  const particles=useMemo(()=>{
+    const positions:number[]=[],seeds:number[]=[]
+    for(let jet=0;jet<9;jet++)for(let i=0;i<44;i++){
+      positions.push(0,0,0)
+      seeds.push(jet,i/44,((i*37+jet*17)%101)/101)
+    }
+    const g=new BufferGeometry()
+    g.setAttribute('position',new Float32BufferAttribute(positions,3))
+    g.setAttribute('seed',new Float32BufferAttribute(seeds,3))
+    return g
+  },[])
+  useEffect(()=>()=>particles.dispose(),[particles])
+  useLayoutEffect(()=>{uniforms.tint.value.set(...(night?[.45,.67,.88]:[.77,.91,1]) as [number,number,number])},[night,uniforms])
+  useFrame(({clock,gl})=>{uniforms.time.value=animated?clock.elapsedTime:0;uniforms.pixelRatio.value=gl.getPixelRatio()})
+  return <points geometry={particles} frustumCulled={false}>
+    <shaderMaterial transparent depthWrite={false} uniforms={uniforms}
+      vertexShader={`attribute vec3 seed;uniform float time;uniform float pixelRatio;varying float opacity;
+      void main(){
+        float central=1.-step(.5,seed.x);
+        float angle=(seed.x-1.)*6.283185/8.;
+        float t=fract(seed.y+time*(.72+central*.12));
+        float spread=(seed.z-.5)*.12;
+        float r=mix(.48+1.75*t,.08+.28*t,central)+spread*t;
+        float h=4.*t*(1.-t)*mix(.95,1.85,central);
+        vec3 p=vec3(cos(angle+spread)*r,h+.025,sin(angle+spread)*r);
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp(22.*pixelRatio/max(1.,-mv.z),1.,5.);
+        opacity=(.45+.4*seed.z)*smoothstep(0.,.05,t)*(1.-smoothstep(.88,1.,t));
+      }`}
+      fragmentShader={`uniform vec3 tint;varying float opacity;void main(){
+        float r=length(gl_PointCoord-.5);
+        float a=(1.-smoothstep(.15,.5,r))*opacity;
+        gl_FragColor=vec4(tint,a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`}/>
+  </points>
+}
 function FountainWater({model,animated,night,sunset}:{model:BuildingModel;animated:boolean;night:boolean;sunset:boolean}) {
   const uniforms=useMemo(()=>({time:{value:0},skyTint:{value:new Vector3(.48,.68,.83)},waterTint:{value:new Vector3(.035,.32,.35)}}),[])
   useLayoutEffect(()=>{
@@ -74,6 +115,9 @@ function FountainWater({model,animated,night,sunset}:{model:BuildingModel;animat
             #include <colorspace_fragment>
           }`}/>
     </mesh>
+    <group position={[-model.pivot[0],.528-model.pivot[1],-model.pivot[2]]}>
+      <FountainJets animated={animated} night={night}/>
+    </group>
   </group>
 }
 export type Point = [number, number]
