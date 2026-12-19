@@ -117,6 +117,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const suspensionVelocity = useRef(0)
   const bodyPitch = useRef(0)
   const bodyRoll = useRef(0)
+  const wheelSteering = useRef(0)
   const cameraView = useRef({ ...defaultView })
   const reportClock = useRef(0)
   const lastReport = useRef(idleDrive)
@@ -138,9 +139,14 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       if(!tire)return []
       const pivot=new Group()
       new Box3().setFromObject(tire,true).getCenter(pivot.position)
-      model.add(pivot)
+      const steeringPivot = new Group()
+      steeringPivot.position.copy(pivot.position)
+      model.add(steeringPivot)
+      steeringPivot.add(pivot)
+      pivot.position.set(0, 0, 0)
+      steeringPivot.updateMatrixWorld(true)
       pivot.attach(tire)
-      return [pivot]
+      return [{ spin: pivot, steer: steeringPivot, front: corner.startsWith('F') }]
     })
     const doors = [-1,1].map(side => {
       const panel = model.getObjectByName(side<0?'door_l':'door_r')
@@ -172,7 +178,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     cameraView.current = { ...defaultView }
     cameraInitialized.current = false
     cameraSafeDistance.current = Infinity
-    for (const wheel of wheels) wheel.rotation.x = 0
+    wheelSteering.current = 0
+    for (const wheel of wheels) { wheel.spin.rotation.x = 0; wheel.steer.rotation.y = 0 }
     const initial: DriveReport = { ...idleDrive, position: displayPoint(spawn.x, spawn.z), yaw: displayHeading(spawn.yaw) }
     lastReport.current = initial
     onReport(initial)
@@ -266,7 +273,12 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     bodyRoll.current += (rollTarget - bodyRoll.current) * blend
     model.position.set(x, suspensionHeight.current + 0.002, z)
     model.rotation.set(bodyPitch.current, yaw, bodyRoll.current, 'YXZ')
-    for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.34
+    const steerTarget = walking.current || transition.current ? 0 : Math.max(-1, Math.min(1, steering)) * 0.52 / (1 + 0.85 * (Math.abs(car.speed) / 9.5) ** 2)
+    wheelSteering.current += (steerTarget - wheelSteering.current) * (1 - Math.exp(-dt * 12))
+    for (const wheel of wheels) {
+      wheel.steer.rotation.y = wheel.front ? wheelSteering.current : 0
+      wheel.spin.rotation.x = (wheel.spin.rotation.x + car.speed * dt / 0.34) % (2 * Math.PI)
+    }
 
     const view = cameraView.current
     view.orbit += input.orbit
