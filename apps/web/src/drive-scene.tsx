@@ -219,7 +219,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const view = cameraView.current
     view.orbit += input.orbit
     view.orbit = Math.atan2(Math.sin(view.orbit), Math.cos(view.orbit))
-    view.pitch = Math.min(1.46, Math.max(0.015, view.pitch + input.pitch))
+    view.pitch = Math.min(Math.PI / 2 - 0.01, Math.max(-Math.PI / 2 + 0.01, view.pitch + input.pitch))
     view.distance = Math.min(95, Math.max(3.6, view.distance * Math.exp(input.zoom)))
     input.orbit = 0
     input.pitch = 0
@@ -250,7 +250,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const cameraYaw = heading - view.orbit
     const planarDistance = Math.cos(view.pitch) * view.distance
     const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * 7 * Math.cos(view.pitch) ** 4
-    camera.position.set(px - Math.sin(cameraYaw) * planarDistance, (onFoot ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance,
+    camera.position.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance),
       pz - Math.cos(cameraYaw) * planarDistance)
     camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : 1.25, pz + Math.cos(heading) * lead))
     reportClock.current += delta
