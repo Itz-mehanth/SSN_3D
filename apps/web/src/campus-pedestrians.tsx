@@ -11,8 +11,11 @@ export function CampusPedestrians({spawn,fits,height,vehicle}:{
     home:{x:0,z:0}, timer:0, heading:i*2.4, seed:i+1
   })),[])
   useLayoutEffect(()=>{
-    const occupied:Point[]=[]
+    // Preserve live agents across render-driven callback changes.
+    const occupied:Point[]=agents.filter(a=>a.pose.current.y>=-20&&fits(a.pose.current.x,a.pose.current.z)).map(a=>({x:a.pose.current.x,z:a.pose.current.z}))
     agents.forEach((a,i)=>{
+      const p=a.pose.current
+      if(p.y>=-20&&fits(p.x,p.z)){p.y=height(p.x,p.z);return}
       a.pose.current.y=-100
       for(let j=0;j<48;j++){
         const angle=(i*7+j)*2.399963, radius=9+(j%5)*4
