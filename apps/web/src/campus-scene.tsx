@@ -319,6 +319,9 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       ) : (
         <ExteriorFallback key={id} fallback={null}>
           <Suspense fallback={null}><CampusExterior placement={model} /></Suspense>
+          {night && id === 'clock-tower' && <group position={[model.center[0],0.6,model.center[1]]}>
+            {[[9,0],[-9,0],[0,9],[0,-9]].map(([x,z],i)=><pointLight key={i} position={[x,8,z]} color="#f5f3ff" intensity={220} distance={38} decay={2}/>)}
+          </group>}
         </ExteriorFallback>
       ))}
       {geometry.routes.map(({ width, mesh }) => (
