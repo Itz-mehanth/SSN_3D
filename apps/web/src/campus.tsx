@@ -12,6 +12,14 @@ const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', Space: 'brake',
 }
 
+function CampusArt({kind='campus'}:{kind?:string}) {
+ return <svg viewBox="0 0 120 100" aria-hidden="true" style={{width:'100%',height:'100%',display:'block'}}>
+ <ellipse cx="60" cy="87" rx="48" ry="8" fill="#302044" opacity=".1"/>
+ <path d="M8 65 60 40 112 65 60 91Z" fill="#a8dcb5"/><path d="M8 65v6l52 26v-6Z" fill="#80bd96"/><path d="m60 91 52-26v6L60 97Z" fill="#69a983"/>
+ {kind==='drive'?<g><path d="m24 59 13-17 35-3 23 17 4 13-57 13-19-12Z" fill="#ff9b80"/><path d="m39 44 30-2 16 13-33 7Z" fill="#c9e8fa"/><ellipse cx="39" cy="74" rx="8" ry="10" fill="#333344"/><ellipse cx="87" cy="65" rx="7" ry="9" fill="#333344"/></g>:/fountain/i.test(kind)?<g><ellipse cx="60" cy="66" rx="35" ry="16" fill="#fff"/><ellipse cx="60" cy="65" rx="29" ry="12" fill="#83d5f5"/><path d="M60 64Q30 19 42 58M60 64Q90 19 78 58M60 64V25" fill="none" stroke="#e9fbff" strokeWidth="4"/></g>:kind==='landscape'?<g>{[28,60,89].map(x=><g key={x}><rect x={x-3} y="43" width="6" height="29" rx="3" fill="#a77b59"/><circle cx={x} cy="36" r="19" fill="#8bd2a0"/><circle cx={x-5} cy="30" r="9" fill="#b7e7ae"/></g>)}</g>:<g><path d="M25 37 65 17 96 33 56 53Z" fill="#fff7e5"/><path d="M25 37v32l31 16V53Z" fill="#e9bb8d"/><path d="M56 53 96 33v32L56 85Z" fill="#fff0ce"/><path d="m62 56 7-3v13l-7 3Zm12-6 7-3v13l-7 3Zm12-6 7-3v13l-7 3Z" fill="#91badb"/></g>}
+ <rect x="15" y="47" width="5" height="22" rx="2" fill="#a77b59"/><circle cx="17" cy="40" r="14" fill="#78c59a"/><circle cx="13" cy="35" r="7" fill="#b7e7ae"/><path d="M99 13v12m-6-6h12" stroke="#fff" strokeWidth="3" strokeLinecap="round"/>
+ </svg>
+}
 function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
   const [minimum,setMinimum]=useState(false)
   const [leaving,setLeaving]=useState(false)
@@ -21,7 +29,7 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
   if(done)return null
   return <div className={'ssn-splash'+(leaving?' ssn-splash-exit':'')} role="status" aria-label="Loading SSN World">
     <style>{`
-      .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#173c32,#071713 65%,#050e0c);color:#effff2;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
+      .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff8df,#f0e8ff 65%,#e1f3fa);color:#29233a;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
       .ssn-splash-exit{animation:ssn-unveil .95s cubic-bezier(.76,0,.24,1) both;pointer-events:none}
       .ssn-liquid{position:absolute;width:min(100vw,680px);aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 35px #60ffc844);opacity:.88}
       .ssn-liquid .blob{transform-box:fill-box;transform-origin:center;animation:ssn-flow 4s ease-in-out infinite alternate}
@@ -29,9 +37,9 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
       .ssn-liquid .blob:nth-child(3){animation-delay:-2.6s;animation-duration:4.5s}
       .ssn-splash-copy{position:relative;text-align:center;z-index:2;animation:ssn-copy 1.25s .3s both;display:grid;justify-items:center}
       .ssn-splash-mark{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 5px 18px #0006);margin-bottom:20px}
-      .ssn-splash-title{font-size:clamp(38px,9vw,78px);font-weight:750;letter-spacing:-.075em;line-height:1;margin:0;color:#f1fff5;text-shadow:0 3px 30px #05271e}
-      .ssn-splash-tag{font-size:10px;letter-spacing:.38em;text-transform:uppercase;margin:15px 0;color:#b4d7c3}
-      .ssn-splash-bottom{position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(230px,65vw);text-align:center;color:#9bbbad;font-size:10px;letter-spacing:.18em;text-transform:uppercase}
+      .ssn-splash-title{font-size:clamp(38px,9vw,78px);font-weight:750;letter-spacing:-.075em;line-height:1;margin:0;color:#29233a;text-shadow:none}
+      .ssn-splash-tag{font-size:10px;letter-spacing:.38em;text-transform:uppercase;margin:15px 0;color:#645779}
+      .ssn-splash-bottom{position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(230px,65vw);text-align:center;color:#645779;font-size:10px;letter-spacing:.18em;text-transform:uppercase}
       .ssn-splash-track{height:2px;background:#ffffff20;overflow:hidden;margin-bottom:14px;border-radius:3px}
       .ssn-splash-track i{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,#b6ffcf);animation:ssn-progress 1.4s ease-in-out infinite}
       @keyframes ssn-flow{0%{transform:translate(-35px,12px) rotate(-25deg) scale(.78,1.12)}50%{transform:translate(18px,-30px) rotate(40deg) scale(1.16,.83)}100%{transform:translate(35px,20px) rotate(100deg) scale(.9,1.18)}}
@@ -41,10 +49,10 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
       @media(prefers-reduced-motion:reduce){.ssn-splash *{animation:none!important}.ssn-splash-exit{animation:none;opacity:0}}
     `}</style>
     <svg className="ssn-liquid" viewBox="0 0 500 500" aria-hidden="true">
-      <defs><linearGradient id="ssn-fluid" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#d8ffe5"/><stop offset=".28" stopColor="#65e7ad"/><stop offset=".64" stopColor="#157c61"/><stop offset="1" stopColor="#093d32"/></linearGradient><filter id="ssn-goo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="13" result="blur"/><feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter></defs>
+      <defs><linearGradient id="ssn-fluid" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffe5a5"/><stop offset=".28" stopColor="#f6b5d5"/><stop offset=".64" stopColor="#b9a5ef"/><stop offset="1" stopColor="#a8d9f5"/></linearGradient><filter id="ssn-goo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="13" result="blur"/><feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter></defs>
       <g filter="url(#ssn-goo)" fill="url(#ssn-fluid)"><ellipse className="blob" cx="175" cy="230" rx="100" ry="145"/><ellipse className="blob" cx="320" cy="245" rx="105" ry="140"/><ellipse className="blob" cx="250" cy="325" rx="140" ry="72"/></g>
     </svg>
-    <div className="ssn-splash-copy"><img className="ssn-splash-mark" src={import.meta.env.BASE_URL+'brand/logo.svg'} alt=""/><h1 className="ssn-splash-title">SSN World</h1><p className="ssn-splash-tag">Campus reimagined</p></div>
+    <div className="ssn-splash-copy"><div style={{width:130,height:108,marginBottom:12}}><CampusArt/></div><h1 className="ssn-splash-title">SSN World</h1><p className="ssn-splash-tag">Campus reimagined</p></div>
     <div className="ssn-splash-bottom"><div className="ssn-splash-track"><i/></div>{error?'Unable to load campus':ready?'Entering campus':'Preparing your world'}</div>
   </div>
 }
@@ -254,41 +262,54 @@ export function CampusApp() {
               <div onClick={()=>setSettingsOpen(false)} style={{position:'absolute',inset:0,background:'#0005',zIndex:31}}/>
               <aside className="ssn-settings" aria-label="Campus settings">
                 <style>{`
-                  .ssn-settings{position:absolute;right:12px;top:12px;bottom:12px;width:min(350px,calc(100% - 24px));z-index:32;background:rgba(18,25,24,.97);backdrop-filter:blur(18px);color:#edf4f0;padding:20px;overflow:auto;box-sizing:border-box;border:1px solid #ffffff20;border-radius:22px;box-shadow:0 20px 70px #0006;font:500 14px/1.4 system-ui,sans-serif;overscroll-behavior:contain}
+                  .ssn-settings{position:absolute;right:12px;top:12px;bottom:12px;width:min(350px,calc(100% - 24px));z-index:32;background:rgba(249,249,253,.98);backdrop-filter:blur(18px);color:#252333;padding:20px;overflow:auto;box-sizing:border-box;border:1px solid #ffffff20;border-radius:22px;box-shadow:0 20px 70px #0006;font:500 14px/1.4 system-ui,sans-serif;overscroll-behavior:contain}
                   .ssn-settings *{box-sizing:border-box}
-                  .ssn-settings button,.ssn-settings input{font:inherit;color:#edf4f0;border:1px solid #ffffff18;background:#ffffff08;border-radius:10px;min-height:42px;padding:10px 12px;cursor:pointer;box-shadow:none;text-align:left}
-                  .ssn-settings button:hover{background:#ffffff15}
-                  .ssn-settings button[aria-pressed=true]{background:#c7f1b8;color:#17291c;border-color:#c7f1b8;font-weight:700}
-                  .ssn-settings button:focus-visible,.ssn-settings input:focus-visible{outline:2px solid #c7f1b8;outline-offset:2px}
-                  .ssn-settings h2{font-size:23px;letter-spacing:-.8px;margin:0;color:#edf4f0}
-                  .ssn-settings .ssn-kicker{font-size:10px;letter-spacing:2px;color:#a4b9ad;text-transform:uppercase;margin:0 0 4px}
+                  .ssn-hero{display:flex;align-items:center;background:#e1d6fa;border-radius:20px;padding:14px;margin-bottom:14px;overflow:hidden}
+                  .ssn-hero strong{font-size:20px;line-height:1.12;letter-spacing:-.8px;display:block}
+                  .ssn-hero small{display:block;font-size:11px;color:#645779;margin-top:8px}
+                  .ssn-hero-art{width:110px;flex-shrink:0;animation:ssn-float 3s ease-in-out infinite}
+                  @keyframes ssn-float{50%{transform:translateY(-5px)}}
+                  .ssn-settings .ssn-mode{display:grid;justify-items:center;gap:3px;padding:8px;background:#fff;border-radius:16px}
+                  .ssn-mode-art{width:76px;height:62px}
+                  .ssn-place-art{width:48px;height:40px;flex-shrink:0}
+                  .ssn-settings .ssn-place{gap:10px;justify-content:flex-start}
+                  .ssn-settings .ssn-place span:last-child{margin-left:auto}
+                  @media(prefers-reduced-motion:reduce){.ssn-hero-art{animation:none}}
+
+                  .ssn-settings button,.ssn-settings input{font:inherit;color:#252333;border:1px solid #e7e4ef;background:#ffffff;border-radius:10px;min-height:42px;padding:10px 12px;cursor:pointer;box-shadow:none;text-align:left}
+                  .ssn-settings button:hover{background:#eee9fa}
+                  .ssn-settings button[aria-pressed=true]{background:#d9cdf9;color:#35264e;border-color:#d9cdf9;font-weight:700}
+                  .ssn-settings button:focus-visible,.ssn-settings input:focus-visible{outline:2px solid #d9cdf9;outline-offset:2px}
+                  .ssn-settings h2{font-size:23px;letter-spacing:-.8px;margin:0;color:#252333}
+                  .ssn-settings .ssn-kicker{font-size:10px;letter-spacing:2px;color:#726b83;text-transform:uppercase;margin:0 0 4px}
                   .ssn-settings .ssn-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
                   .ssn-settings .ssn-close{width:40px;min-height:40px;padding:0;text-align:center;font-size:22px}
                   .ssn-settings .ssn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
                   .ssn-settings .ssn-grid button{text-align:center}
                   .ssn-settings .ssn-section{margin-top:20px}
-                  .ssn-settings .ssn-label{display:block;color:#a4b9ad;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:9px}
+                  .ssn-settings .ssn-label{display:block;color:#726b83;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:9px}
                   .ssn-settings .ssn-row{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:7px}
                   .ssn-settings .ssn-value{color:#b9d7bf;font-size:12px}
                   .ssn-settings .ssn-search{width:100%;cursor:text;margin:12px 0}
-                  .ssn-settings .ssn-search::placeholder{color:#9caea4}
-                  .ssn-settings .ssn-place{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;border-bottom:1px solid #ffffff12;border-radius:0;padding:12px 4px}
-                  .ssn-settings .ssn-place span:last-child{color:#9bb5a4}
-                  .ssn-settings .ssn-credit{display:block;color:#a4b9ad;font-size:11px;margin-top:24px}
+                  .ssn-settings .ssn-search::placeholder{color:#81798e}
+                  .ssn-settings .ssn-place{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;border-bottom:1px solid #e9e5f0;border-radius:0;padding:12px 4px}
+                  .ssn-settings .ssn-place span:last-child{color:#8d78b4}
+                  .ssn-settings .ssn-credit{display:block;color:#726b83;font-size:11px;margin-top:24px}
                   @media(max-width:480px){.ssn-settings{padding:16px;top:8px;right:8px;bottom:8px;width:min(330px,calc(100% - 16px))}}
                 `}</style>
                 <div className="ssn-head"><div><p className="ssn-kicker">SSN World</p><h2>Settings</h2></div><button className="ssn-close" onClick={()=>setSettingsOpen(false)} aria-label="Close settings">×</button></div>
+                <div className="ssn-hero"><div><strong>Your campus.<br/>Your adventure.</strong><small>Explore beyond the classroom.</small></div><div className="ssn-hero-art"><CampusArt/></div></div>
                 <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button></div>
                 {settingsTab==='general'?<>
                   <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
-                  {(['aerial','plan','landscape','drive'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>{if(mode==='drive'&&!driving)setDrive(idleDrive);setView(mode);setSettingsOpen(false)}}>{mode==='drive'?'Explore':mode[0].toUpperCase()+mode.slice(1)}</button>)}
+                  {(['aerial','plan','landscape','drive'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{if(mode==='drive'&&!driving)setDrive(idleDrive);setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode==='drive'?'Explore':mode[0].toUpperCase()+mode.slice(1)}</button>)}
                   </div></div>
                   {driving && <><div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time[0].toUpperCase()+time.slice(1)}</button>)}</div>
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>
                   <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
-                </>:<div className="ssn-section"><span className="ssn-label">Find a location</span><input className="ssn-search" aria-label="Search campus destinations" placeholder="Search campus…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)}/>{places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button key={place.id} className="ssn-place" onClick={()=>{if(driving)goTo(place);else{setSelected(place.id);setReset(v=>v+1)}setSettingsOpen(false)}}><span>{place.name}</span><span>↗</span></button>)}{!places.some(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase()))&&<p>No matching destinations.</p>}</div>}
+                </>:<div className="ssn-section"><span className="ssn-label">Find a location</span><input className="ssn-search" aria-label="Search campus destinations" placeholder="Search campus…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)}/>{places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button key={place.id} className="ssn-place" onClick={()=>{if(driving)goTo(place);else{setSelected(place.id);setReset(v=>v+1)}setSettingsOpen(false)}}><div className="ssn-place-art"><CampusArt kind={place.name}/></div><span>{place.name}</span><span>↗</span></button>)}{!places.some(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase()))&&<p>No matching destinations.</p>}</div>}
                 {data && <a className="ssn-credit" href={data.source.licenseUrl}>{data.source.attribution}</a>}
               </aside>
             </>}
