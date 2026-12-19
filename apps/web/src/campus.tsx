@@ -24,32 +24,17 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
   const [minimum,setMinimum]=useState(false)
   const [leaving,setLeaving]=useState(false)
   const [done,setDone]=useState(false)
-  useEffect(()=>{const t=window.setTimeout(()=>setMinimum(true),2200);return()=>window.clearTimeout(t)},[])
+  useEffect(()=>{const t=window.setTimeout(()=>setMinimum(true),2000);return()=>window.clearTimeout(t)},[])
   useEffect(()=>{if(!minimum||(!ready&&!error))return;setLeaving(true);const t=window.setTimeout(()=>setDone(true),650);return()=>window.clearTimeout(t)},[minimum,ready,error])
   if(done)return null
   return <div className={'ssn-ink-splash'+(leaving?' ssn-ink-exit':'')} role="status" aria-label="Loading SSN">
     <style>{`
       .ssn-ink-splash{position:fixed;inset:0;z-index:20000;background:#fff;display:grid;place-items:center;overflow:hidden}
-      .ssn-ink-splash svg{width:min(64vw,320px);overflow:visible}
-      .ssn-ink-splash .ink-letter{stroke-dasharray:1;stroke-dashoffset:1;animation:ink-write 1.05s cubic-bezier(.45,0,.25,1) forwards}
-      .ssn-ink-splash .ink-letter:nth-child(2){animation-delay:.18s}
-      .ssn-ink-splash .ink-letter:nth-child(3){animation-delay:.34s}
-      .ssn-ink-splash .ink-drop{transform-box:fill-box;transform-origin:center;will-change:transform,opacity;animation:ink-gather 1.25s cubic-bezier(.25,.7,.25,1) both}
-      .ssn-ink-exit{animation:ink-exit .65s ease both;pointer-events:none;will-change:opacity}
-      @keyframes ink-write{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}}
-      @keyframes ink-gather{0%{transform:translate(var(--dx),var(--dy)) scale(1.5);opacity:0}15%{opacity:1}65%{opacity:1;transform:translate(0,0) scale(1)}100%{transform:translate(0,0) scale(0);opacity:0}}
-      @keyframes ink-exit{to{opacity:0}}
-      @media(prefers-reduced-motion:reduce){.ssn-ink-splash .ink-letter{animation:none;stroke-dashoffset:0;stroke-width:15}.ssn-ink-splash .ink-drop{display:none}.ssn-ink-exit{animation:none;opacity:0}}
+      .ssn-ink-splash img{width:min(80vw,400px);height:auto;display:block}
+      .ssn-ink-exit{transition:opacity .65s ease;opacity:0;pointer-events:none}
+      @media(prefers-reduced-motion:reduce){.ssn-ink-exit{transition:none}}
     `}</style>
-    <svg viewBox="0 0 300 120" aria-hidden="true">
-      
-      <g fill="none" stroke="#111" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round">
-        <path className="ink-letter" pathLength="1" d="M87 28C65 9 28 20 28 43C28 66 84 54 87 79C91 104 46 111 25 91"/>
-        <path className="ink-letter" pathLength="1" d="M174 28C152 9 115 20 115 43C115 66 171 54 174 79C178 104 133 111 112 91"/>
-        <path className="ink-letter" pathLength="1" d="M204 99V23L273 99V23"/>
-        {[[28,43,-110,-65],[87,79,40,90],[115,43,-30,-100],[174,79,10,100],[204,23,80,-90],[273,99,100,60]].map(([x,y,dx,dy],i)=><circle key={i} className="ink-drop" cx={x} cy={y} r="10" fill="#111" stroke="none" style={{'--dx':dx+'px','--dy':dy+'px'} as import('react').CSSProperties}/>)}
-      </g>
-    </svg>
+    <picture><source media="(prefers-reduced-motion: reduce)" srcSet="/brand/splash-still.webp"/><img src="/brand/splash.webp" alt="" width={400} height={200} fetchPriority="high"/></picture>
   </div>
 }
 
