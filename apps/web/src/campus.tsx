@@ -24,36 +24,32 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
   const [minimum,setMinimum]=useState(false)
   const [leaving,setLeaving]=useState(false)
   const [done,setDone]=useState(false)
-  useEffect(()=>{const t=window.setTimeout(()=>setMinimum(true),2400);return()=>window.clearTimeout(t)},[])
-  useEffect(()=>{if(!minimum||(!ready&&!error))return;setLeaving(true);const t=window.setTimeout(()=>setDone(true),950);return()=>window.clearTimeout(t)},[minimum,ready,error])
+  useEffect(()=>{const t=window.setTimeout(()=>setMinimum(true),2200);return()=>window.clearTimeout(t)},[])
+  useEffect(()=>{if(!minimum||(!ready&&!error))return;setLeaving(true);const t=window.setTimeout(()=>setDone(true),650);return()=>window.clearTimeout(t)},[minimum,ready,error])
   if(done)return null
-  return <div className={'ssn-splash'+(leaving?' ssn-splash-exit':'')} role="status" aria-label="Loading SSN World">
+  return <div className={'ssn-ink-splash'+(leaving?' ssn-ink-exit':'')} role="status" aria-label="Loading SSN">
     <style>{`
-      .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff8ef,#ffffff 70%);color:#29233a;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
-      .ssn-splash-exit{animation:ssn-unveil .95s cubic-bezier(.76,0,.24,1) both;pointer-events:none}
-      .ssn-liquid{position:absolute;width:min(100vw,680px);aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 35px #b9a5ef55);opacity:.88}
-      .ssn-liquid .blob{transform-box:fill-box;transform-origin:center;animation:ssn-flow 4s ease-in-out infinite alternate}
-      .ssn-liquid .blob:nth-child(2){animation-delay:-1.4s;animation-duration:5s}
-      .ssn-liquid .blob:nth-child(3){animation-delay:-2.6s;animation-duration:4.5s}
-      .ssn-splash-copy{position:relative;text-align:center;z-index:2;animation:ssn-copy 1.25s .3s both;display:grid;justify-items:center}
-      .ssn-splash-mark{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 5px 18px #0006);margin-bottom:20px}
-      .ssn-splash-title{font-size:clamp(38px,9vw,78px);font-weight:850;letter-spacing:-.075em;line-height:1;margin:0;color:#29233a;text-shadow:none}
-      .ssn-splash-tag{font-size:10px;letter-spacing:.38em;text-transform:uppercase;margin:15px 0;color:#645779}
-      .ssn-splash-bottom{position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(230px,65vw);text-align:center;color:#645779;font-size:10px;letter-spacing:.18em;text-transform:uppercase}
-      .ssn-splash-track{height:2px;background:#d9cdeb;overflow:hidden;margin-bottom:14px;border-radius:3px}
-      .ssn-splash-track i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#b9a5ef,#f6b5d5,#ffcb65);animation:ssn-progress 1.4s ease-in-out infinite}
-      @keyframes ssn-flow{0%{transform:translate(-35px,12px) rotate(-25deg) scale(.78,1.12)}50%{transform:translate(18px,-30px) rotate(40deg) scale(1.16,.83)}100%{transform:translate(35px,20px) rotate(100deg) scale(.9,1.18)}}
-      @keyframes ssn-copy{from{opacity:0;transform:translateY(20px) scale(.92);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}
-      @keyframes ssn-progress{from{transform:translateX(-110%)}to{transform:translateX(350%)}}
-      @keyframes ssn-unveil{0%{clip-path:circle(150% at 50% 50%);opacity:1}100%{clip-path:circle(0% at 50% 50%);opacity:0}}
-      @media(prefers-reduced-motion:reduce){.ssn-splash *{animation:none!important}.ssn-splash-exit{animation:none;opacity:0}}
+      .ssn-ink-splash{position:fixed;inset:0;z-index:20000;background:#fff;display:grid;place-items:center;overflow:hidden}
+      .ssn-ink-splash svg{width:min(64vw,320px);overflow:visible}
+      .ssn-ink-splash .ink-letter{stroke-dasharray:1;stroke-dashoffset:1;animation:ink-write 1.05s cubic-bezier(.45,0,.25,1) forwards}
+      .ssn-ink-splash .ink-letter:nth-child(2){animation-delay:.18s}
+      .ssn-ink-splash .ink-letter:nth-child(3){animation-delay:.34s}
+      .ssn-ink-splash .ink-drop{transform-box:fill-box;transform-origin:center;animation:ink-gather 1.25s cubic-bezier(.25,.7,.25,1) both}
+      .ssn-ink-exit{animation:ink-exit .65s ease both;pointer-events:none}
+      @keyframes ink-write{0%{stroke-dashoffset:1;stroke-width:25}70%{stroke-width:17}100%{stroke-dashoffset:0;stroke-width:15}}
+      @keyframes ink-gather{0%{transform:translate(var(--dx),var(--dy)) scale(1.5);opacity:0}15%{opacity:1}65%{opacity:1;transform:translate(0,0) scale(1)}100%{transform:translate(0,0) scale(0);opacity:0}}
+      @keyframes ink-exit{to{opacity:0;transform:scale(1.035)}}
+      @media(prefers-reduced-motion:reduce){.ssn-ink-splash .ink-letter{animation:none;stroke-dashoffset:0;stroke-width:15}.ssn-ink-splash .ink-drop{display:none}.ssn-ink-exit{animation:none;opacity:0}}
     `}</style>
-    <svg className="ssn-liquid" viewBox="0 0 500 500" aria-hidden="true">
-      <defs><linearGradient id="ssn-fluid" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffe5a5"/><stop offset=".28" stopColor="#f6b5d5"/><stop offset=".64" stopColor="#b9a5ef"/><stop offset="1" stopColor="#a8d9f5"/></linearGradient><filter id="ssn-goo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="13" result="blur"/><feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter></defs>
-      <g filter="url(#ssn-goo)" fill="url(#ssn-fluid)"><ellipse className="blob" cx="175" cy="230" rx="100" ry="145"/><ellipse className="blob" cx="320" cy="245" rx="105" ry="140"/><ellipse className="blob" cx="250" cy="325" rx="140" ry="72"/></g>
+    <svg viewBox="0 0 300 120" aria-hidden="true">
+      <defs><filter id="ssn-ink-merge" x="-100%" y="-150%" width="300%" height="400%"><feGaussianBlur stdDeviation="3.2"/><feColorMatrix type="matrix" values="0 0 0 0 0.04  0 0 0 0 0.04  0 0 0 0 0.04  0 0 0 25 -11"/></filter></defs>
+      <g filter="url(#ssn-ink-merge)" fill="none" stroke="#111" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round">
+        <path className="ink-letter" pathLength="1" d="M87 28C65 9 28 20 28 43C28 66 84 54 87 79C91 104 46 111 25 91"/>
+        <path className="ink-letter" pathLength="1" d="M174 28C152 9 115 20 115 43C115 66 171 54 174 79C178 104 133 111 112 91"/>
+        <path className="ink-letter" pathLength="1" d="M204 99V23L273 99V23"/>
+        {[[28,43,-110,-65],[87,79,40,90],[115,43,-30,-100],[174,79,10,100],[204,23,80,-90],[273,99,100,60]].map(([x,y,dx,dy],i)=><circle key={i} className="ink-drop" cx={x} cy={y} r="10" fill="#111" stroke="none" style={{'--dx':dx+'px','--dy':dy+'px'} as import('react').CSSProperties}/>)}
+      </g>
     </svg>
-    <div className="ssn-splash-copy"><div style={{width:190,height:158,marginBottom:12}}><CampusArt/></div><h1 className="ssn-splash-title">SSN World</h1><p className="ssn-splash-tag">Campus reimagined</p></div>
-    <div className="ssn-splash-bottom"><div className="ssn-splash-track"><i/></div>{error?'Unable to load campus':ready?'Entering campus':'Preparing your world'}</div>
   </div>
 }
 
