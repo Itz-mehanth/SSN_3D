@@ -19,8 +19,10 @@ export function buildParkLandscape({ data, landscape, scenicSpots, layout, speci
   assert.equal(promenade.lines[0].length, 3)
   const crossSection = (along, across) => lerp(lerp(north, junction, along), lerp(south, junction, along), across)
   const medians = layout.medians.map(([start, end]) => {
-    const ring = [[start, 0.5], [start + 0.02, 0.27], [end - 0.02, 0.27],
-      [end, 0.5], [end - 0.02, 0.73], [start + 0.02, 0.73]].map(([along, across]) => crossSection(along, across))
+    const ring = []
+    const cap = Math.min(.018,(end-start)/4)
+    for(let i=0;i<=12;i++){const a=Math.PI/2+Math.PI*i/12;ring.push(crossSection(start+cap+cap*Math.cos(a),.5+.18*Math.sin(a)))}
+    for(let i=0;i<=12;i++){const a=-Math.PI/2+Math.PI*i/12;ring.push(crossSection(end-cap+cap*Math.cos(a),.5+.18*Math.sin(a)))}
     return [[...ring, ring[0]]]
   })
   const plaza = tower.model.envelope
@@ -32,6 +34,9 @@ export function buildParkLandscape({ data, landscape, scenicSpots, layout, speci
   const paved = clipPolygons(merge([mappedPaths, westernWalks, eastWalk]), area.polygons[0])
   const parkPaths = roundPolygons(polygonClipping.difference(paved, roads, [[plaza]], merge([footprints])))
   const parkLawn = polygonClipping.difference(area.polygons, parkPaths, roads, [[plaza]])
+  const medianKerbs=polygonClipping.difference(merge(medians.map(p=>bufferLines([p[0]],.12))),roads,[[plaza]])
+  const kerb=landscape.surfaces.find(s=>s.kind==='kerb')
+  kerb.polygons=roundPolygons(merge([kerb.polygons,medianKerbs]))
   const paving = landscape.surfaces.find(({ kind }) => kind === 'paving')
   const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
   paving.polygons = roundPolygons(merge([paving.polygons, parkPaths]))
@@ -78,7 +83,7 @@ export function buildParkLandscape({ data, landscape, scenicSpots, layout, speci
   for (const [start, end] of layout.medians) {
     for (let along = start + 0.034; along < end - 0.023; along += 0.04) {
       const position = crossSection(along, 0.5)
-      if (!nearBlocked(position, 0.6)) add(position, 'shrub', 1.4 + 0.35 * random(), 0.65 + 0.4 * random(), 'Cycas')
+      if (!nearBlocked(position, 0.35)) add(position, 'shrub', 1.3 + 0.3 * random(), 0.85 + 0.4 * random(), 'Cycas')
     }
   }
   return {
