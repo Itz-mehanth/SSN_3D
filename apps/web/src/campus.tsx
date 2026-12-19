@@ -260,6 +260,36 @@ export function CampusApp() {
   },[driving,drive.position,discoverable,discovered])
   useEffect(()=>{if(!discoveryToast)return;const timer=window.setTimeout(()=>setDiscoveryToast(null),3500);return()=>window.clearTimeout(timer)},[discoveryToast])
   const audio = useCampusAudio(driving, drive, data)
+  const [haptics,setHaptics]=useState(true)
+  useEffect(()=>{
+    let context:AudioContext|undefined
+    const feedback=(event:PointerEvent)=>{
+      const target=event.target
+      if(!(target instanceof Element)||event.button!==0)return
+      const button=target.closest('button')
+      if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')return
+      if(haptics&&event.pointerType==='touch'&&typeof navigator.vibrate==='function')navigator.vibrate(12)
+      if(!audio.enabled||typeof AudioContext==='undefined')return
+      try{
+        context??=new AudioContext()
+        const ctx=context
+        if(ctx.state==='suspended')void ctx.resume().catch(()=>{})
+        const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain()
+        osc.type='sine'
+        osc.frequency.setValueAtTime(1150,t)
+        osc.frequency.exponentialRampToValueAtTime(650,t+.065)
+        gain.gain.setValueAtTime(.001,t)
+        gain.gain.exponentialRampToValueAtTime(.055,t+.008)
+        gain.gain.exponentialRampToValueAtTime(.001,t+.075)
+        osc.connect(gain);gain.connect(ctx.destination)
+        osc.start(t);osc.stop(t+.08)
+        osc.onended=()=>{osc.disconnect();gain.disconnect()}
+      }catch{/* Audio feedback is optional on unsupported devices. */}
+    }
+    document.addEventListener('pointerdown',feedback,true)
+    return ()=>{document.removeEventListener('pointerdown',feedback,true);if(context)void context.close().catch(()=>{})}
+  },[audio.enabled,haptics])
+
   function goTo(place?: Place) {
     const input = driveControls.current
     input.keys.clear()
@@ -526,7 +556,7 @@ export function CampusApp() {
                   <div className="ssn-section"><span className="ssn-label">Graphics quality</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>{(['auto','low','balanced','ultra'] as const).map(level=><button key={level} aria-pressed={quality===level} onClick={()=>{setAutoTier('low');setQuality(level)}}>{level[0].toUpperCase()+level.slice(1)}</button>)}</div><p style={{fontSize:12,color:'#726b83',margin:'8px 0 0'}}>{quality==='auto'?('Automatically adjusts during Explore. Current: '+effectiveQuality):quality==='low'?'Reduced resolution and no dynamic shadows.':quality==='ultra'?'Sharper rendering and high-resolution shadows.':'Balanced resolution and shadows for everyday devices.'}</p></div>
                   <div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time==='day'?'Morning':time[0].toUpperCase()+time.slice(1)}</button>)}</div></div>
                   {driving && <><div className="ssn-section">
-                  <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>
+                  <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>setHaptics(v=>!v)} aria-pressed={haptics}>Vibration <span>{haptics?'On':'Off'}</span></button>
                   <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{const input=driveControls.current;input.keys.clear();input.touches.clear();input.stick=undefined;input.sprint=false;setSettingsOpen(false);setPhotoMode(true)}}>Photography mode <span>↗</span></button><button className="ssn-row" onClick={()=>{recoverGraphics();setSettingsOpen(false)}}>Restart graphics <span>Low mode</span></button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
