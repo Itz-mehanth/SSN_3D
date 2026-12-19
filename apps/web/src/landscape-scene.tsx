@@ -11,7 +11,7 @@ import { LandscapeGrass, scatterSample } from './landscape-grass'
 import type { Place, Point } from './campus-scene'
 
 type PlantKind = 'palm' | 'broadleaf' | 'shrub'
-type SurfaceKind = 'asphalt' | 'paving' | 'kerb' | 'lawn'
+type SurfaceKind = 'grooved' | 'asphalt' | 'paving' | 'kerb' | 'lawn'
 type Polygon = Point[][]
 interface Plant {
   id: string
@@ -40,15 +40,16 @@ export interface LandscapeData {
 }
 
 const tone: Record<SurfaceKind | 'soil', string> = {
+  grooved: '#91877b',
   asphalt: '#777773',
   paving: '#c5c5bf',
   kerb: '#d4d1c7',
   lawn: '#64883e',
   soil: '#89916a',
 }
-const surfaceLevel: Record<SurfaceKind, number> = { asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
+const surfaceLevel: Record<SurfaceKind, number> = { grooved: 0.475, asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
 const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
-const surfaceTileM: Record<SurfaceKind, number> = { asphalt: 4.2, paving: 2.4, kerb: 3.6, lawn: 41 }
+const surfaceTileM: Record<SurfaceKind, number> = { grooved: 1.2, asphalt: 4.2, paving: 2.4, kerb: 3.6, lawn: 41 }
 export const asphaltTileM = surfaceTileM.asphalt
 export const groundTileM = surfaceTileM.lawn
 export const asphaltRelief = 0.004
@@ -95,7 +96,13 @@ export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
       const grain = scatterSample(x, z)
       let relief = 0.5
       let rough = 0.87
-      if (kind === 'asphalt') {
+      if (kind === 'grooved') {
+        const tx=Math.floor(x/64),tz=Math.floor(z/64),u=x%64,v=z%64
+        const seam=u<2||v<2||u>61||v>61
+        const groove=( (tx+tz)%2===0?u:v )%6<2
+        pixel.copy(background).multiplyScalar(seam?.56:groove?.77:.96+grain*.09)
+        relief=seam?.2:groove?.38:.72
+      } else if (kind === 'asphalt') {
         const patch = tileNoise(x * 6 / size, z * 6 / size, 6)
         const aggregate = tileNoise(x * 131 / size, z * 131 / size, 131)
         const dust = tileNoise(x * 28 / size, z * 28 / size, 28)
