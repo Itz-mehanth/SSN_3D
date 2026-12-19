@@ -42,8 +42,8 @@ const tone: Record<SurfaceKind | 'soil', string> = {
   asphalt: '#777773',
   paving: '#c5c5bf',
   kerb: '#d4d1c7',
-  lawn: '#83a454',
-  soil: '#9d9878',
+  lawn: '#64883e',
+  soil: '#89916a',
 }
 const surfaceLevel: Record<SurfaceKind, number> = { asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
 const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
@@ -80,7 +80,7 @@ function surfaceTexture(texels: Uint8Array, size: number, color: boolean) {
 }
 
 export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
-  const size = kind === 'asphalt' || park ? 384 : 128
+  const size = kind === 'asphalt' || park ? 384 : kind === 'lawn' || kind === 'soil' ? 256 : 128
   const texels = new Uint8Array(size * size * 4)
   const heights = new Uint8Array(texels.length)
   const roughness = new Uint8Array(texels.length)
@@ -116,7 +116,10 @@ export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
       } else if (kind === 'lawn' || kind === 'soil') {
         const patch = tileNoise(x * 7 / size, z * 7 / size, 7)
         const blades = tileNoise(x * 19 / size, z * 19 / size, 19)
-        pixel.copy(background).multiplyScalar(0.77 + patch * 0.24 + blades * 0.13 + grain * 0.08)
+        const fine = tileNoise(x * 83 / size, z * 83 / size, 83)
+        pixel.copy(background).multiplyScalar(0.79 + patch * 0.20 + blades * 0.12 + fine * 0.12 + grain * 0.06)
+        relief = 0.35 + fine * 0.35 + grain * 0.15
+        rough = 0.88 + patch * 0.1
       } else if (kind === 'kerb') {
         const wear = tileNoise(x * 14 / size, z * 14 / size, 14)
         const seam = x % 43 < 2 || z % 43 < 2
@@ -700,7 +703,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
     <>
       {surfaces.map(({ kind, geometry, textures }) => (
         <mesh key={kind} geometry={geometry} position-y={surfaceLevel[kind]} receiveShadow>
-          <meshStandardMaterial {...textures} bumpScale={kind === 'asphalt' ? asphaltRelief : kind === 'lawn' ? 0 : 0.015}
+          <meshStandardMaterial {...textures} bumpScale={kind === 'asphalt' ? asphaltRelief : kind === 'lawn' ? 0.012 : 0.015}
             roughness={1} />
         </mesh>
       ))}
