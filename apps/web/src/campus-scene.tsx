@@ -47,6 +47,35 @@ function SunsetSky() {
         }`}/>
   </mesh>
 }
+function FountainWater({model,animated,night,sunset}:{model:BuildingModel;animated:boolean;night:boolean;sunset:boolean}) {
+  const uniforms=useMemo(()=>({time:{value:0},skyTint:{value:new Vector3(.48,.68,.83)},waterTint:{value:new Vector3(.035,.32,.35)}}),[])
+  useLayoutEffect(()=>{
+    uniforms.skyTint.value.set(...(night?[.08,.15,.27]:sunset?[.83,.65,.43]:[.48,.68,.83]) as [number,number,number])
+    uniforms.waterTint.value.set(...(night?[.012,.06,.09]:[.035,.32,.35]) as [number,number,number])
+  },[uniforms,night,sunset])
+  useFrame(({clock})=>{if(animated)uniforms.time.value=clock.elapsedTime})
+  return <group position={[model.center[0],.17,model.center[1]]} rotation-y={model.yaw} scale={model.scale}>
+    <mesh position={[-model.pivot[0],.528-model.pivot[1],-model.pivot[2]]} rotation-x={-Math.PI/2}>
+      <circleGeometry args={[3.42,96]}/>
+      <shaderMaterial uniforms={uniforms}
+        vertexShader={`varying vec2 p; varying vec3 world; void main(){p=position.xy;world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`}
+        fragmentShader={`uniform float time;uniform vec3 skyTint;uniform vec3 waterTint;varying vec2 p;varying vec3 world;
+          void main(){
+            float r=length(p);
+            float wave=sin(r*16.-time*3.2)+.4*sin(p.x*11.+p.y*7.+time*1.4)+.25*cos(p.y*19.-time*2.);
+            vec3 n=normalize(vec3(.09*cos(p.x*11.+p.y*7.+time*1.4),1.,.09*sin(r*16.-time*3.2)));
+            vec3 v=normalize(cameraPosition-world);
+            float fresnel=.08+.65*pow(1.-max(dot(n,v),0.),3.);
+            vec3 c=mix(waterTint,skyTint,fresnel);
+            c+=vec3(.16,.23,.22)*smoothstep(1.05,1.6,wave)*.32;
+            c=mix(c,waterTint*.65,smoothstep(3.2,3.42,r)*.5);
+            gl_FragColor=vec4(c,1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`}/>
+    </mesh>
+  </group>
+}
 export type Point = [number, number]
 type Polygon = Point[][]
 export type MapView = 'aerial' | 'plan' | 'landscape' | 'drive'
@@ -343,6 +372,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       ) : (
         <ExteriorFallback key={id} fallback={null}>
           <Suspense fallback={null}><CampusExterior placement={model} /></Suspense>
+          {id === 'water-fountain' && <FountainWater model={model} animated={driving} night={night} sunset={sunset}/>}
           {night && id === 'clock-tower' && <group position={[model.center[0],0.6,model.center[1]]}>
             {[[9,0],[-9,0],[0,9],[0,-9]].map(([x,z],i)=><pointLight key={i} position={[x,8,z]} color="#f5f3ff" intensity={220} distance={38} decay={2}/>)}
           </group>}
