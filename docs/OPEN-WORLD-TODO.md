@@ -34,6 +34,8 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Verify wheel contact, tilt direction, ground clearance, seat alignment and camera response.
 - [x] Commit separate wheel steering/spin pivots, speed-sensitive front steering and reset (12974c2).
 - [ ] Verify GLB wheel axes, pivot centers, rolling radius, reverse spin and steering direction in browser.
+- [x] Commit load-responsive engine synthesis and slip/brake tire audio (d1b636b, b10cde8).
+- [ ] Verify audio mix, mute lifecycle, mobile playback and drift response; remote spatial vehicle audio pending.
 - [ ] Complete shared passenger seats and disconnect cleanup.
 - [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
 
