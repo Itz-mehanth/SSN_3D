@@ -32,7 +32,8 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Validate handbrake release, simultaneous brake/throttle, drift handling and mobile pedal layout.
 - [x] Commit damped suspension, acceleration pitch and cornering roll (2a779ed).
 - [ ] Verify wheel contact, tilt direction, ground clearance, seat alignment and camera response.
-- [ ] Review wheel steering animation.
+- [x] Commit separate wheel steering/spin pivots, speed-sensitive front steering and reset (12974c2).
+- [ ] Verify GLB wheel axes, pivot centers, rolling radius, reverse spin and steering direction in browser.
 - [ ] Complete shared passenger seats and disconnect cleanup.
 - [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
 
