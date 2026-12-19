@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
-import { Box3, CanvasTexture, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
+import { Box3, CanvasTexture, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, type Sprite } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { PlayerCharacter, type PlayerPose } from '../player-character'
 import type { MultiplayerManager } from './network'
-import { lerpAngle } from './types'
+import { lerpAngle, type AvatarId, type KenneySkinId } from './types'
 
 const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 const TELEPORT_DISTANCE_M = 15
@@ -15,22 +15,80 @@ function makeLabelTexture(name: string, accent: string) {
   canvas.height = 64
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = 'rgba(24, 43, 36, 0.86)'
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
   ctx.beginPath()
   ctx.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 22)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(235, 242, 224, 0.5)'
+  ctx.strokeStyle = 'rgba(118, 97, 164, 0.35)'
   ctx.lineWidth = 2
   ctx.stroke()
   ctx.fillStyle = accent
   ctx.beginPath()
   ctx.arc(34, 32, 7, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#f5f6ee'
+  ctx.fillStyle = '#252333'
   ctx.font = '600 22px system-ui, -apple-system, sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(name.slice(0, 16), 50, 33, 182)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
+}
+
+function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = text.split(/\s+/)
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test
+    } else {
+      if (current) lines.push(current)
+      current = word.length > 22 ? word.slice(0, 22) : word
+      if (lines.length >= 2) break
+    }
+  }
+  if (current && lines.length < 3) lines.push(current)
+  return lines.length ? lines : [text.slice(0, 22)]
+}
+
+function makeBubbleTexture(text: string): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.font = '600 22px system-ui, "Noto Sans Tamil", "Nirmala UI", sans-serif'
+  const lines = wrapTextLines(ctx, text, 328)
+  const boxH = Math.min(108, 34 + lines.length * 26)
+  const boxY = 104 - boxH
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.beginPath()
+  ctx.roundRect(14, boxY, canvas.width - 28, boxH, 20)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(118, 97, 164, 0.45)'
+  ctx.lineWidth = 2.5
+  ctx.stroke()
+
+  // Speech tail
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.beginPath()
+  ctx.moveTo(180, 104)
+  ctx.lineTo(192, 120)
+  ctx.lineTo(204, 104)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.fillStyle = '#252333'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  lines.forEach((line, i) => {
+    ctx.fillText(line, canvas.width / 2, boxY + 26 + i * 26, 336)
+  })
+
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   return texture
@@ -92,25 +150,37 @@ function RemoteVehicle({
 function RemotePlayerItem({
   id,
   name,
+  avatar,
+  skinId,
   shirtColor,
   carColor,
   manager,
+  onSelectPlayer,
 }: {
   id: string
   name: string
+  avatar: AvatarId
+  skinId: KenneySkinId
   shirtColor: string
   carColor: string
   manager: MultiplayerManager
+  onSelectPlayer?: (id: string) => void
 }) {
   const poseRef = useRef<PlayerPose>({ x: 0, y: -100, z: 0, yaw: 0, speed: 0 })
   const carGroupRef = useRef<Group | null>(null)
   const wheelsRef = useRef<Group[]>([])
-  const labelRef = useRef<import('three').Sprite>(null)
+  const labelRef = useRef<Sprite>(null)
+  const bubbleRef = useRef<Sprite>(null)
+  const bubbleTextRef = useRef('')
+  const bubbleTexRef = useRef<CanvasTexture | null>(null)
   const labelTexture = useMemo(() => makeLabelTexture(name, shirtColor), [name, shirtColor])
 
-  useEffect(() => () => labelTexture.dispose(), [labelTexture])
+  useEffect(() => () => {
+    labelTexture.dispose()
+    bubbleTexRef.current?.dispose()
+  }, [labelTexture])
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const remote = manager.players.get(id)
     if (!remote) return
     const dt = Math.min(delta, 0.1)
@@ -140,6 +210,7 @@ function RemotePlayerItem({
       speed: current.speed,
       airborne: target.airborne,
       seated: target.seated,
+      emote: remote.activeEmote,
     }
 
     const v = target.vehicle
@@ -168,51 +239,84 @@ function RemotePlayerItem({
       }
     }
 
+    const lx = target.mode === 'drive' && v?.active ? current.carX : current.x
+    const ly = target.mode === 'drive' && v?.active ? current.carY + 2.25 : current.y + 2.25
+    const lz = target.mode === 'drive' && v?.active ? current.carZ : current.z
+    const camDist = Math.hypot(camera.position.x - lx, camera.position.z - lz)
+
     if (labelRef.current) {
-      const lx = target.mode === 'drive' && v?.active ? current.carX : current.x
-      const ly = target.mode === 'drive' && v?.active ? current.carY + 2.2 : current.y + 2.25
-      const lz = target.mode === 'drive' && v?.active ? current.carZ : current.z
       labelRef.current.position.set(lx, ly, lz)
-      labelRef.current.visible = ly > -20
+      labelRef.current.visible = ly > -20 && camDist < 55
+    }
+
+    if (bubbleRef.current) {
+      const bubble = manager.speechBubbles.get(id)
+      const now = Date.now()
+      const show = Boolean(bubble && bubble.expiresAt > now && camDist <= 38)
+      bubbleRef.current.visible = show && ly > -20
+      if (show && bubble) {
+        if (bubbleTextRef.current !== bubble.text) {
+          bubbleTextRef.current = bubble.text
+          bubbleTexRef.current?.dispose()
+          const tex = makeBubbleTexture(bubble.text)
+          bubbleTexRef.current = tex
+          bubbleRef.current.material.map = tex
+          bubbleRef.current.material.needsUpdate = true
+        }
+        const remaining = (bubble.expiresAt - now) / 1000
+        bubbleRef.current.material.opacity = Math.min(1, remaining / 1.2)
+        bubbleRef.current.position.set(lx, ly + 0.72, lz)
+      }
     }
   })
 
   return (
-    <>
-      <PlayerCharacter pose={poseRef} shirtColor={shirtColor} />
+    <group onClick={onSelectPlayer ? (e) => { e.stopPropagation(); onSelectPlayer(id) } : undefined}>
+      <PlayerCharacter pose={poseRef} avatar={avatar} skinId={skinId} shirtColor={shirtColor} />
       <Suspense fallback={null}>
         <RemoteVehicle carGroupRef={carGroupRef} wheelsRef={wheelsRef} color={carColor} />
       </Suspense>
       <sprite ref={labelRef} scale={[2.3, 0.58, 1]} raycast={() => null}>
         <spriteMaterial map={labelTexture} transparent depthTest={false} />
       </sprite>
-    </>
+      <sprite ref={bubbleRef} scale={[3.2, 1.06, 1]} visible={false} raycast={() => null}>
+        <spriteMaterial transparent depthTest={false} />
+      </sprite>
+    </group>
   )
 }
 
 export function RemotePlayers({
   manager,
   players,
+  onSelectPlayer,
 }: {
   manager: MultiplayerManager
-  players: { id: string; name: string; shirtColor: string }[]
+  players: {
+    id: string
+    name: string
+    avatar: AvatarId
+    skin: KenneySkinId
+    shirtColor: string
+    carColor: string
+  }[]
+  onSelectPlayer?: (id: string) => void
 }) {
   return (
     <>
-      {players.map((p) => {
-        const full = manager.players.get(p.id)
-        const carColor = full?.target.appearance.carColor ?? '#2f6b88'
-        return (
-          <RemotePlayerItem
-            key={p.id}
-            id={p.id}
-            name={p.name}
-            shirtColor={p.shirtColor}
-            carColor={carColor}
-            manager={manager}
-          />
-        )
-      })}
+      {players.map((p) => (
+        <RemotePlayerItem
+          key={p.id}
+          id={p.id}
+          name={p.name}
+          avatar={p.avatar}
+          skinId={p.skin}
+          shirtColor={p.shirtColor}
+          carColor={p.carColor}
+          manager={manager}
+          onSelectPlayer={onSelectPlayer}
+        />
+      ))}
     </>
   )
 }

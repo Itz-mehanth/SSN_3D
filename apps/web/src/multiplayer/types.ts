@@ -1,20 +1,67 @@
 export type MovementState = 'idle' | 'walk' | 'run' | 'jump' | 'drive'
 export type ConnectionStatus = 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'fallback'
 
+export type AvatarId =
+  | 'casual-hoodie'
+  | 'kenney-medium'
+  | 'kenney-feminine'
+  | 'kenney-large'
+  | 'kenney-small'
+
+export type KenneySkinId =
+  | 'adventurer'
+  | 'skater-masculine'
+  | 'skater-feminine'
+  | 'cyborg-feminine'
+  | 'criminal-masculine'
+
+export type EmoteId = 'wave' | 'greeting' | 'celebrate' | 'dance' | 'sit' | 'clap' | 'laugh'
+
+export const AVATAR_OPTIONS: { id: AvatarId; label: string }[] = [
+  { id: 'kenney-medium', label: 'Classic' },
+  { id: 'kenney-feminine', label: 'Slim' },
+  { id: 'kenney-large', label: 'Athletic' },
+  { id: 'kenney-small', label: 'Compact' },
+  { id: 'casual-hoodie', label: 'Hoodie' },
+]
+
+export const KENNEY_SKIN_OPTIONS: { id: KenneySkinId; label: string }[] = [
+  { id: 'skater-masculine', label: 'Skater Blue' },
+  { id: 'skater-feminine', label: 'Skater Coral' },
+  { id: 'adventurer', label: 'Adventurer' },
+  { id: 'cyborg-feminine', label: 'Cyborg' },
+  { id: 'criminal-masculine', label: 'Streetwear' },
+]
+
+export const EMOTE_OPTIONS: { id: EmoteId; label: string; icon: string; durationMs: number }[] = [
+  { id: 'wave', label: 'Wave', icon: '👋', durationMs: 2600 },
+  { id: 'greeting', label: 'Greet', icon: '🙏', durationMs: 2400 },
+  { id: 'celebrate', label: 'Celebrate', icon: '🎉', durationMs: 2800 },
+  { id: 'dance', label: 'Dance', icon: '💃', durationMs: 4200 },
+  { id: 'sit', label: 'Sit', icon: '🪑', durationMs: 8000 },
+  { id: 'clap', label: 'Clap', icon: '👏', durationMs: 2600 },
+  { id: 'laugh', label: 'Laugh', icon: '😄', durationMs: 2500 },
+]
+
 export interface VehicleState {
   active: boolean
+  vehicleId?: string
   x: number
   y: number
   z: number
   yaw: number
   speed: number
   color: string
+  passengerId?: string | null
 }
 
 export interface PlayerAppearance {
   name: string
+  avatar: AvatarId
+  skin: KenneySkinId
   shirtColor: string
   carColor: string
+  bio: string
 }
 
 export interface PlayerMovePayload {
@@ -31,13 +78,59 @@ export interface PlayerMovePayload {
   airborne: boolean
   seated: boolean
   vehicle?: VehicleState
+  ridingVehicleId?: string | null
+  ridingSeat?: number | null
   appearance: PlayerAppearance
+}
+
+export interface ChatMessage {
+  id: string
+  senderId: string
+  senderName: string
+  text: string
+  x: number
+  z: number
+  ts: number
+  expiresAt: number
+}
+
+export interface ChatPayload {
+  id: string
+  senderId: string
+  senderName: string
+  text: string
+  x: number
+  z: number
+  ts: number
+}
+
+export interface EmotePayload {
+  playerId: string
+  emote: EmoteId
+  seq: number
+  startTime: number
+  durationMs: number
+}
+
+export interface HornPayload {
+  vehicleId: string
+  senderId: string
+  ts: number
+}
+
+export interface ActiveEmote {
+  emote: EmoteId
+  seq: number
+  startedAt: number
+  durationMs: number
 }
 
 export interface RemotePlayerState {
   id: string
   lastSeq: number
   lastSeenAt: number
+  lastEmoteSeq: number
+  activeEmote: ActiveEmote | null
   target: PlayerMovePayload
   current: {
     x: number
@@ -57,7 +150,21 @@ export interface MultiplayerSnapshot {
   status: ConnectionStatus
   localId: string
   onlineCount: number
-  players: { id: string; name: string; mode: 'walk' | 'drive'; shirtColor: string }[]
+  players: {
+    id: string
+    name: string
+    mode: 'walk' | 'drive'
+    avatar: AvatarId
+    skin: KenneySkinId
+    shirtColor: string
+    carColor: string
+    bio: string
+    x: number
+    z: number
+    vehicleActive: boolean
+    vehicleId: string
+    passengerId: string | null
+  }[]
   messagesSent: number
   messagesReceived: number
 }
@@ -66,19 +173,52 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 const SHIRT_PALETTE = ['#42677d', '#3e6e58', '#8d5b4c', '#5b567a', '#356a75', '#7e693c']
 const CAR_PALETTE = ['#c93b32', '#2f6b88', '#3c7a57', '#c78a2c', '#5d4d7a', '#485966']
 const VALID_STATES = new Set<MovementState>(['idle', 'walk', 'run', 'jump', 'drive'])
+const VALID_AVATARS = new Set<AvatarId>(['casual-hoodie', 'kenney-medium', 'kenney-feminine', 'kenney-large', 'kenney-small'])
+const VALID_SKINS = new Set<KenneySkinId>(['adventurer', 'skater-masculine', 'skater-feminine', 'cyborg-feminine', 'criminal-masculine'])
+const VALID_EMOTES = new Set<EmoteId>(['wave', 'greeting', 'celebrate', 'dance', 'sit', 'clap', 'laugh'])
+const RESERVED_NAME_RE = /^(admin|system|moderator|ssn_official|support|staff)/i
+const NAME_FORMAT_RE = /^[A-Za-z0-9 _.-]{2,20}$/
 
 function isFiniteInRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
+export function validateDisplayName(raw: string): { ok: true; value: string } | { ok: false; error: string } {
+  const cleaned = raw.trim()
+  if (cleaned.length < 2 || cleaned.length > 20) {
+    return { ok: false, error: 'Display name must be 2–20 characters.' }
+  }
+  if (!NAME_FORMAT_RE.test(cleaned)) {
+    return { ok: false, error: 'Use letters, numbers, spaces, _, -, or .' }
+  }
+  if (RESERVED_NAME_RE.test(cleaned)) {
+    return { ok: false, error: 'That display name is reserved.' }
+  }
+  return { ok: true, value: cleaned }
+}
+
 export function sanitizeName(raw: unknown, fallback = 'Explorer'): string {
   if (typeof raw !== 'string') return fallback
-  const cleaned = raw.replace(/[^\w\s-]/g, '').trim().slice(0, 20)
-  return cleaned.length >= 2 ? cleaned : fallback
+  const cleaned = raw.replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 20)
+  if (cleaned.length < 2 || RESERVED_NAME_RE.test(cleaned)) return fallback
+  return cleaned
+}
+
+export function sanitizeBio(raw: unknown): string {
+  if (typeof raw !== 'string') return ''
+  return raw.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140)
 }
 
 export function sanitizeColor(raw: unknown, fallback: string): string {
   return typeof raw === 'string' && HEX_COLOR.test(raw) ? raw : fallback
+}
+
+export function sanitizeAvatar(raw: unknown, fallback: AvatarId = 'kenney-medium'): AvatarId {
+  return typeof raw === 'string' && VALID_AVATARS.has(raw as AvatarId) ? (raw as AvatarId) : fallback
+}
+
+export function sanitizeSkin(raw: unknown, fallback: KenneySkinId = 'skater-masculine'): KenneySkinId {
+  return typeof raw === 'string' && VALID_SKINS.has(raw as KenneySkinId) ? (raw as KenneySkinId) : fallback
 }
 
 export function lerpAngle(from: number, to: number, alpha: number): number {
@@ -87,19 +227,22 @@ export function lerpAngle(from: number, to: number, alpha: number): number {
 }
 
 export function createDefaultAppearance(seed?: string): PlayerAppearance {
-  const storageKey = 'ssn-world-appearance-v1'
+  const storageKey = 'ssn-world-appearance-v2'
   try {
-    const saved = localStorage.getItem(storageKey)
+    const saved = localStorage.getItem(storageKey) ?? localStorage.getItem('ssn-world-appearance-v1')
     if (saved) {
       const parsed = JSON.parse(saved) as Partial<PlayerAppearance>
       return {
         name: sanitizeName(parsed.name, 'SSN Explorer'),
+        avatar: sanitizeAvatar(parsed.avatar, 'kenney-medium'),
+        skin: sanitizeSkin(parsed.skin, 'skater-masculine'),
         shirtColor: sanitizeColor(parsed.shirtColor, SHIRT_PALETTE[0]),
         carColor: sanitizeColor(parsed.carColor, CAR_PALETTE[0]),
+        bio: sanitizeBio(parsed.bio),
       }
     }
   } catch {
-    // Ignore storage errors in restricted contexts.
+    // Ignore storage errors.
   }
   let hash = 0
   const s = seed ?? `${Math.random()}`
@@ -107,8 +250,11 @@ export function createDefaultAppearance(seed?: string): PlayerAppearance {
   const tag = String((hash % 8999) + 1000)
   const appearance: PlayerAppearance = {
     name: `Explorer-${tag}`,
+    avatar: 'kenney-medium',
+    skin: KENNEY_SKIN_OPTIONS[hash % KENNEY_SKIN_OPTIONS.length].id,
     shirtColor: SHIRT_PALETTE[hash % SHIRT_PALETTE.length],
     carColor: CAR_PALETTE[(hash >>> 3) % CAR_PALETTE.length],
+    bio: '',
   }
   try {
     localStorage.setItem(storageKey, JSON.stringify(appearance))
@@ -121,11 +267,14 @@ export function createDefaultAppearance(seed?: string): PlayerAppearance {
 export function saveAppearance(appearance: PlayerAppearance): PlayerAppearance {
   const clean: PlayerAppearance = {
     name: sanitizeName(appearance.name, 'Explorer'),
+    avatar: sanitizeAvatar(appearance.avatar),
+    skin: sanitizeSkin(appearance.skin),
     shirtColor: sanitizeColor(appearance.shirtColor, SHIRT_PALETTE[0]),
     carColor: sanitizeColor(appearance.carColor, CAR_PALETTE[0]),
+    bio: sanitizeBio(appearance.bio),
   }
   try {
-    localStorage.setItem('ssn-world-appearance-v1', JSON.stringify(clean))
+    localStorage.setItem('ssn-world-appearance-v2', JSON.stringify(clean))
   } catch {
     // Ignore storage errors.
   }
@@ -149,8 +298,11 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
   const appRaw = obj.appearance as Record<string, unknown> | undefined
   const appearance: PlayerAppearance = {
     name: sanitizeName(appRaw?.name, 'Explorer'),
+    avatar: sanitizeAvatar(appRaw?.avatar),
+    skin: sanitizeSkin(appRaw?.skin),
     shirtColor: sanitizeColor(appRaw?.shirtColor, SHIRT_PALETTE[0]),
     carColor: sanitizeColor(appRaw?.carColor, CAR_PALETTE[0]),
+    bio: sanitizeBio(appRaw?.bio),
   }
 
   let vehicle: VehicleState | undefined
@@ -166,12 +318,14 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
     ) {
       vehicle = {
         active: v.active,
+        vehicleId: typeof v.vehicleId === 'string' && v.vehicleId.length <= 64 ? v.vehicleId : undefined,
         x: v.x,
         y: v.y,
         z: v.z,
         yaw: v.yaw,
         speed: v.speed,
         color: sanitizeColor(v.color, appearance.carColor),
+        passengerId: typeof v.passengerId === 'string' && v.passengerId.length <= 64 ? v.passengerId : null,
       }
     }
   }
@@ -190,6 +344,56 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
     airborne: Boolean(obj.airborne),
     seated: Boolean(obj.seated),
     vehicle,
+    ridingVehicleId: typeof obj.ridingVehicleId === 'string' ? obj.ridingVehicleId.slice(0, 64) : null,
+    ridingSeat: typeof obj.ridingSeat === 'number' && (obj.ridingSeat === 0 || obj.ridingSeat === 1) ? obj.ridingSeat : null,
     appearance,
   }
+}
+
+export function validateChatPayload(raw: unknown): ChatPayload | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.id !== 'string' || obj.id.length < 4 || obj.id.length > 64) return null
+  if (typeof obj.senderId !== 'string' || obj.senderId.length < 4 || obj.senderId.length > 64) return null
+  if (typeof obj.text !== 'string') return null
+  const text = obj.text.replace(/[\r\n\t]+/g, ' ').trim()
+  if (text.length === 0 || text.length > 160) return null
+  if (!isFiniteInRange(obj.x, -1500, 1500)) return null
+  if (!isFiniteInRange(obj.z, -1500, 1500)) return null
+  if (!isFiniteInRange(obj.ts, 0, 1e15)) return null
+  return {
+    id: obj.id,
+    senderId: obj.senderId,
+    senderName: sanitizeName(obj.senderName, 'Explorer'),
+    text,
+    x: obj.x,
+    z: obj.z,
+    ts: obj.ts,
+  }
+}
+
+export function validateEmotePayload(raw: unknown): EmotePayload | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.playerId !== 'string' || obj.playerId.length < 4 || obj.playerId.length > 64) return null
+  if (typeof obj.emote !== 'string' || !VALID_EMOTES.has(obj.emote as EmoteId)) return null
+  if (!isFiniteInRange(obj.seq, 0, 1e12)) return null
+  if (!isFiniteInRange(obj.startTime, 0, 1e15)) return null
+  if (!isFiniteInRange(obj.durationMs, 500, 15_000)) return null
+  return {
+    playerId: obj.playerId,
+    emote: obj.emote as EmoteId,
+    seq: obj.seq,
+    startTime: obj.startTime,
+    durationMs: obj.durationMs,
+  }
+}
+
+export function validateHornPayload(raw: unknown): HornPayload | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.vehicleId !== 'string' || obj.vehicleId.length < 4 || obj.vehicleId.length > 64) return null
+  if (typeof obj.senderId !== 'string' || obj.senderId.length < 4 || obj.senderId.length > 64) return null
+  if (!isFiniteInRange(obj.ts, 0, 1e15)) return null
+  return { vehicleId: obj.vehicleId, senderId: obj.senderId, ts: obj.ts }
 }

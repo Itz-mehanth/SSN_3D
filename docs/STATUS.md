@@ -2,6 +2,14 @@
 
 The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
 
+## Phase 2 Social Multiplayer v0.2
+
+- **Identity & Wardrobe (`apps/web/src/multiplayer/profiles.ts`, `wardrobe-modal.tsx`, `player-character.tsx`)**: Extended `public.player_profiles` migration (`supabase/migrations/20261219_social_phase2.sql`) with `avatar`, `skin`, `car_color`, `bio`, `created_at`, and display-name validation. Added onboarding/wardrobe modal with live rotatable 3D preview across Kenney models (`kenney-medium`, `kenney-feminine`, `kenney-large`, `kenney-small`), Kenney skins (`skater-masculine`, `skater-feminine`, `adventurer`, `cyborg-feminine`, `criminal-masculine`), and `casual-hoodie`.
+- **Proximity Chat & Speech Bubbles (`apps/web/src/multiplayer/network.ts`, `remote-players.tsx`, `social-hud.tsx`)**: Ephemeral Broadcast chat (default 30 m radius, configurable 10–80 m), Unicode/Tamil support, 160-char limit, rate limiting (1/s, 5/10s), duplicate suppression, floating camera-facing speech bubbles with wrap/fade, Enter/Escape keyboard handling, and session history. Note: client-side proximity filtering is a presentation feature, not a privacy boundary.
+- **Nearby Players, Friends & Safety (`apps/web/src/multiplayer/social-service.ts`, `social-hud.tsx`)**: Distance-sorted nearby list, 3D click-to-select player menu, persistent `friend_requests` / `friendships` with `respond_friend_request` RPC, local mute, persistent `player_blocks`, and write-only `player_reports`.
+- **Synchronized Emotes & Shared Vehicle Hooks**: Radial emote wheel (`B` shortcut + mobile button) with 7 synced emotes (`wave`, `greeting`, `celebrate`, `dance`, `sit`, `clap`, `laugh`), procedural + clip blending, horn broadcast, and atomic `vehicle_seats` RPCs (`claim_vehicle_seat`, `release_vehicle_seat`) in the migration.
+- **Performance**: Distance culling (`85 m`), animation mixer throttling beyond `30 m`, non-raycasted labels/bubbles, and zero continuous movement or chat writes to PostgreSQL.
+
 ## Phase 1 Multiplayer (Supabase Realtime Broadcast & Presence)
 
 - **Client & Auth (`apps/web/src/multiplayer/supabase-client.ts`)**: Pinned `@supabase/supabase-js`, configured with anonymous authentication (`signInAnonymously()`), persistent sessions, and graceful single-player fallback (`Solo mode`) when `VITE_SUPABASE_ANON_KEY` is not provided.

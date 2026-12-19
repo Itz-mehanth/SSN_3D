@@ -384,3 +384,62 @@ h1 span { display: block; }
 .mp-swatch[aria-pressed="true"]{border-color:#35264e;transform:scale(1.1)}
 .mp-roster{display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;border-top:1px solid #edeaf4;padding-top:8px}
 .mp-roster-item{display:flex;align-items:center;gap:7px;font-size:12px}
+
+/* Phase 2 Social HUD, Wardrobe, Chat, Emote Wheel */
+.ssn-social-bar{position:absolute;top:14px;right:66px;z-index:30;display:flex;align-items:center;gap:6px}
+.ssn-social-icon{position:relative;width:40px;height:40px;border-radius:13px;border:1px solid #fff;background:#ffffffed;color:#35264e;box-shadow:0 4px 16px #30204422;display:grid;place-items:center;font-size:17px;cursor:pointer;padding:0;transition:transform .14s,background .14s}
+.ssn-social-icon:hover,.ssn-social-icon[aria-pressed="true"]{background:#eae2fb;transform:translateY(-1px)}
+.ssn-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:999px;background:#d94c64;color:#fff;font:700 10px/17px system-ui;text-align:center;padding:0 4px}
+.ssn-social-panel{position:absolute;top:64px;right:12px;width:min(310px,calc(100% - 24px));max-height:min(420px,calc(100dvh - 140px));overflow-y:auto;padding:14px;border-radius:18px;border:1px solid #ebe6f4;background:#fffffff5;backdrop-filter:blur(14px);color:#252333;box-shadow:0 14px 36px #3020442a;z-index:38;display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 system-ui}
+.ssn-panel-head{display:flex;justify-content:space-between;align-items:center}
+.ssn-close-btn{border:0;background:transparent;color:#6c637e;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer}
+.ssn-radius-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#726b83}
+.ssn-radius-row input{flex:1;accent-color:#8b74c7}
+.ssn-chat-log{display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;padding:6px;border-radius:12px;background:#f7f5fb}
+.ssn-chat-msg{display:flex;flex-direction:column;gap:1px;padding:6px 9px;border-radius:10px;background:#fff;border:1px solid #ece8f3}
+.ssn-chat-msg strong{font-size:11px;color:#5a4983}
+.ssn-chat-msg span{font-size:13px;word-break:break-word}
+.ssn-chat-input-row{display:flex;gap:6px}
+.ssn-chat-input-row input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid #e2dced;background:#fff;color:#252333;font:500 13px system-ui}
+.ssn-empty{font-size:12px;color:#726b83;margin:4px 0}
+.ssn-list{display:flex;flex-direction:column;gap:6px}
+.ssn-list-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;border:1px solid #ece8f3;background:#faf9fd;text-align:left;color:#252333}
+.ssn-list-btn{cursor:pointer;width:100%}
+.ssn-list-btn:hover{background:#efeaf9}
+.ssn-list-meta{flex:1;min-width:0;display:flex;flex-direction:column}
+.ssn-list-meta small{font-size:11px;color:#726b83}
+.ssn-inline-actions{display:flex;gap:6px}
+.ssn-subsec{display:flex;flex-direction:column;gap:6px}
+.ssn-subsec select,.ssn-subsec input{padding:7px 9px;border-radius:10px;border:1px solid #e2dced;background:#fff;color:#252333;font:500 12px system-ui}
+.ssn-emote-wheel{position:absolute;right:12px;top:64px;z-index:39;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;border-radius:18px;border:1px solid #ebe6f4;background:#fffffff2;backdrop-filter:blur(12px);box-shadow:0 12px 32px #30204426}
+.ssn-emote-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;border:1px solid #ece8f3;background:#f8f6fc;color:#252333;cursor:pointer;min-width:58px}
+.ssn-emote-btn:hover{background:#e6def8}
+.ssn-emote-btn span{font-size:20px}
+.ssn-emote-btn small{font-size:10px;font-weight:600}
+.ssn-social-toast{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:45;padding:8px 14px;border-radius:999px;background:#252333e6;color:#fff;font:600 12px system-ui;pointer-events:none;box-shadow:0 6px 20px #0003}
+.ssn-modal-backdrop{position:fixed;inset:0;z-index:90;background:#1e192a66;backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
+.ssn-wardrobe-card{width:min(720px,100%);max-height:92dvh;overflow-y:auto;border-radius:24px;background:#fff;color:#252333;padding:20px;box-shadow:0 24px 64px #1d142c44;display:flex;flex-direction:column;gap:14px}
+.ssn-wardrobe-head{display:flex;justify-content:space-between;align-items:flex-start}
+.ssn-wardrobe-head h2{margin:2px 0 0;font-size:22px;letter-spacing:-.5px}
+.ssn-wardrobe-body{display:grid;grid-template-columns:240px 1fr;gap:18px}
+.ssn-wardrobe-preview{position:relative;height:280px;border-radius:18px;background:linear-gradient(180deg,#f0ebfa 0%,#e5f2ea 100%);overflow:hidden}
+.ssn-preview-hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font:600 11px system-ui;color:#5f5675;background:#ffffffcc;padding:3px 9px;border-radius:999px;pointer-events:none}
+.ssn-wardrobe-form{display:flex;flex-direction:column;gap:12px}
+.ssn-form-field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#5f5675}
+.ssn-form-field input{padding:9px 11px;border-radius:12px;border:1px solid #e2dced;background:#faf9fd;color:#252333;font:500 13px system-ui}
+.ssn-chip-row{display:flex;flex-wrap:wrap;gap:6px}
+.ssn-chip{padding:6px 10px;border-radius:10px;border:1px solid #e2dced;background:#f7f5fb;color:#252333;font:600 12px system-ui;cursor:pointer}
+.ssn-chip[aria-pressed="true"]{background:#d9cdf9;border-color:#a892e6;color:#2e2048}
+.ssn-field-error{color:#b82d44;font-size:11px;font-weight:600}
+.ssn-anon-note{font-size:11px;color:#726b83;margin:0;line-height:1.4}
+.ssn-wardrobe-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.ssn-btn-primary{padding:9px 15px;border-radius:12px;border:0;background:#7661a4;color:#fff;font:600 13px system-ui;cursor:pointer}
+.ssn-btn-secondary{padding:9px 14px;border-radius:12px;border:1px solid #dfd8ee;background:#f7f5fb;color:#35264e;font:600 13px system-ui;cursor:pointer}
+@media(max-width:640px){
+  .ssn-wardrobe-body{grid-template-columns:1fr}
+  .ssn-wardrobe-preview{height:210px}
+  .ssn-social-bar{top:12px;right:62px;gap:4px}
+  .ssn-social-icon{width:36px;height:36px;font-size:15px}
+  .ssn-social-panel{top:58px;right:8px;width:calc(100% - 16px)}
+}
+@media(prefers-reduced-motion:reduce){.ssn-social-icon{transition:none}}

@@ -1,0 +1,423 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { MultiplayerManager, SocialSnapshot } from './network'
+import { EMOTE_OPTIONS, type MultiplayerSnapshot } from './types'
+import type { ReportCategory } from './social-service'
+
+type PanelTab = 'chat' | 'nearby' | 'friends' | null
+
+export function SocialHud({
+  manager,
+  mpSnapshot,
+  social,
+  selectedPlayerId,
+  onSelectPlayer,
+  onOpenWardrobe,
+  onChatFocusChange,
+  driving,
+}: {
+  manager: MultiplayerManager
+  mpSnapshot: MultiplayerSnapshot
+  social: SocialSnapshot
+  selectedPlayerId: string | null
+  onSelectPlayer: (id: string | null) => void
+  onOpenWardrobe: () => void
+  onChatFocusChange: (focused: boolean) => void
+  driving: boolean
+}) {
+  const [panel, setPanel] = useState<PanelTab>(null)
+  const [emoteOpen, setEmoteOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [chatError, setChatError] = useState<string | null>(null)
+  const [reportCategory, setReportCategory] = useState<ReportCategory>('harassment')
+  const [reportDetails, setReportDetails] = useState('')
+  const [reportingId, setReportingId] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const pendingIncoming = useMemo(
+    () => social.friendRequests.filter((r) => r.recipient_id === manager.getLocalId()),
+    [social.friendRequests, manager],
+  )
+  const pendingOutgoing = useMemo(
+    () => social.friendRequests.filter((r) => r.sender_id === manager.getLocalId()),
+    [social.friendRequests, manager],
+  )
+  const onlineIds = useMemo(() => new Set(mpSnapshot.players.map((p) => p.id)), [mpSnapshot.players])
+  const friendIds = useMemo(() => new Set(social.friends.map((f) => f.friend_id)), [social.friends])
+
+  const nearbyPlayers = useMemo(() => {
+    const loc = manager.localPosition
+    return [...mpSnapshot.players]
+      .map((p) => ({ ...p, distance: Math.hypot(p.x - loc.x, p.z - loc.z) }))
+      .sort((a, b) => a.distance - b.distance)
+  }, [mpSnapshot.players, manager])
+
+  const selectedPlayer = useMemo(
+    () => nearbyPlayers.find((p) => p.id === selectedPlayerId) ?? null,
+    [nearbyPlayers, selectedPlayerId],
+  )
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 2600)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+      if (e.key === 'Enter' && !typing && driving) {
+        e.preventDefault()
+        setPanel('chat')
+        window.setTimeout(() => inputRef.current?.focus(), 40)
+      } else if (e.key === 'Escape') {
+        setPanel(null)
+        setEmoteOpen(false)
+        onSelectPlayer(null)
+        setReportingId(null)
+        inputRef.current?.blur()
+      } else if ((e.key === 'b' || e.key === 'B') && !typing && driving) {
+        setEmoteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [driving, onSelectPlayer])
+
+  const sendChat = () => {
+    const res = manager.sendChatMessage(draft)
+    if (!res.ok) {
+      setChatError(res.error ?? 'Could not send message.')
+      return
+    }
+    setChatError(null)
+    setDraft('')
+  }
+
+  return (
+    <>
+      {toast && <div className="ssn-social-toast" role="status">{toast}</div>}
+
+      <div className="ssn-social-bar" aria-label="Social controls">
+        <button
+          type="button"
+          className="mp-pill"
+          data-status={mpSnapshot.status}
+          aria-pressed={panel === 'nearby'}
+          onClick={() => setPanel((p) => (p === 'nearby' ? null : 'nearby'))}
+        >
+          <span className="mp-dot" aria-hidden="true" />
+          <span data-testid="mp-status-text">
+            {mpSnapshot.status === 'connected'
+              ? `${mpSnapshot.onlineCount} online`
+              : mpSnapshot.status === 'connecting' || mpSnapshot.status === 'reconnecting'
+                ? 'Connecting…'
+                : 'Solo mode'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="ssn-social-icon"
+          aria-label="Proximity chat"
+          aria-pressed={panel === 'chat'}
+          onClick={() => setPanel((p) => (p === 'chat' ? null : 'chat'))}
+        >
+          💬
+        </button>
+
+        <button
+          type="button"
+          className="ssn-social-icon"
+          aria-label="Friends"
+          aria-pressed={panel === 'friends'}
+          onClick={() => {
+            setPanel((p) => (p === 'friends' ? null : 'friends'))
+            void manager.refreshSocialGraph()
+          }}
+        >
+          👥
+          {pendingIncoming.length > 0 && <span className="ssn-badge">{pendingIncoming.length}</span>}
+        </button>
+
+        {driving && (
+          <button
+            type="button"
+            className="ssn-social-icon"
+            aria-label="Emotes"
+            aria-pressed={emoteOpen}
+            onClick={() => setEmoteOpen((v) => !v)}
+          >
+            ✨
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="ssn-social-icon"
+          aria-label="Wardrobe and profile"
+          onClick={onOpenWardrobe}
+        >
+          🎨
+        </button>
+      </div>
+
+      {emoteOpen && driving && (
+        <div className="ssn-emote-wheel" role="menu" aria-label="Emote selector">
+          {EMOTE_OPTIONS.map((em) => (
+            <button
+              key={em.id}
+              type="button"
+              role="menuitem"
+              className="ssn-emote-btn"
+              onClick={() => {
+                manager.triggerEmote(em.id)
+                setEmoteOpen(false)
+                setToast(`${em.icon} ${em.label}`)
+              }}
+            >
+              <span>{em.icon}</span>
+              <small>{em.label}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {panel === 'chat' && (
+        <section className="ssn-social-panel" role="dialog" aria-label="Proximity chat">
+          <div className="ssn-panel-head">
+            <strong>Proximity chat ({social.chatRadiusM} m)</strong>
+            <button type="button" className="ssn-close-btn" aria-label="Close chat" onClick={() => setPanel(null)}>×</button>
+          </div>
+          <label className="ssn-radius-row">
+            <span>Radius</span>
+            <input
+              type="range"
+              min={10}
+              max={80}
+              step={5}
+              value={social.chatRadiusM}
+              onChange={(e) => manager.setChatRadius(Number(e.target.value))}
+            />
+          </label>
+          <div className="ssn-chat-log" aria-live="polite">
+            {social.chatMessages.length === 0 ? (
+              <p className="ssn-empty">No nearby messages yet. Say hello in English or தமிழ்!</p>
+            ) : (
+              social.chatMessages.map((m) => (
+                <div key={m.id} className="ssn-chat-msg">
+                  <strong>{m.senderName}</strong>
+                  <span>{m.text}</span>
+                </div>
+              ))
+            )}
+          </div>
+          {chatError && <small className="ssn-field-error" role="alert">{chatError}</small>}
+          <div className="ssn-chat-input-row">
+            <input
+              ref={inputRef}
+              value={draft}
+              maxLength={160}
+              placeholder="Message nearby players…"
+              onFocus={() => onChatFocusChange(true)}
+              onBlur={() => onChatFocusChange(false)}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                setChatError(null)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  sendChat()
+                }
+              }}
+            />
+            <button type="button" className="ssn-btn-primary" onClick={sendChat}>Send</button>
+          </div>
+        </section>
+      )}
+
+      {panel === 'nearby' && (
+        <section className="ssn-social-panel" role="dialog" aria-label="Nearby players">
+          <div className="ssn-panel-head">
+            <strong>Nearby explorers ({nearbyPlayers.length})</strong>
+            <button type="button" className="ssn-close-btn" aria-label="Close nearby list" onClick={() => setPanel(null)}>×</button>
+          </div>
+          <div className="ssn-list">
+            <div className="ssn-list-item">
+              <span className="mp-dot" style={{ background: manager.getAppearance().shirtColor }} />
+              <div className="ssn-list-meta">
+                <strong>{manager.getAppearance().name} (You)</strong>
+                <small>{manager.getAppearance().bio || 'Exploring SSN'}</small>
+              </div>
+            </div>
+            {nearbyPlayers.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="ssn-list-item ssn-list-btn"
+                onClick={() => onSelectPlayer(p.id)}
+              >
+                <span className="mp-dot" style={{ background: p.shirtColor }} />
+                <div className="ssn-list-meta">
+                  <strong>{p.name}</strong>
+                  <small>
+                    {Math.round(p.distance)} m · {p.mode === 'drive' ? 'Driving' : 'Walking'}
+                    {friendIds.has(p.id) ? ' · Friend' : ''}
+                  </small>
+                </div>
+                <span aria-hidden="true">›</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {panel === 'friends' && (
+        <section className="ssn-social-panel" role="dialog" aria-label="Friends">
+          <div className="ssn-panel-head">
+            <strong>Friends ({social.friends.length})</strong>
+            <button type="button" className="ssn-close-btn" aria-label="Close friends" onClick={() => setPanel(null)}>×</button>
+          </div>
+          {pendingIncoming.length > 0 && (
+            <div className="ssn-subsec">
+              <span className="ssn-kicker">INCOMING REQUESTS</span>
+              {pendingIncoming.map((r) => (
+                <div key={r.id} className="ssn-list-item">
+                  <div className="ssn-list-meta"><strong>{r.other_name}</strong></div>
+                  <div className="ssn-inline-actions">
+                    <button type="button" className="ssn-chip" onClick={() => void manager.respondToFriendRequest(r.id, 'accepted')}>Accept</button>
+                    <button type="button" className="ssn-chip" onClick={() => void manager.respondToFriendRequest(r.id, 'rejected')}>Reject</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {pendingOutgoing.length > 0 && (
+            <div className="ssn-subsec">
+              <span className="ssn-kicker">OUTGOING</span>
+              {pendingOutgoing.map((r) => (
+                <div key={r.id} className="ssn-list-item">
+                  <div className="ssn-list-meta"><strong>{r.other_name}</strong></div>
+                  <button type="button" className="ssn-chip" onClick={() => void manager.respondToFriendRequest(r.id, 'cancelled')}>Cancel</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="ssn-list">
+            {social.friends.length === 0 ? (
+              <p className="ssn-empty">No friends added yet. Tap a nearby player to connect.</p>
+            ) : (
+              social.friends.map((f) => (
+                <div key={f.id} className="ssn-list-item">
+                  <span className="mp-dot" style={{ background: onlineIds.has(f.friend_id) ? '#2d8a5b' : '#a6a1b5' }} />
+                  <div className="ssn-list-meta">
+                    <strong>{f.friend_name}</strong>
+                    <small>{onlineIds.has(f.friend_id) ? 'Online' : 'Offline'}</small>
+                  </div>
+                  <button type="button" className="ssn-chip" onClick={() => void manager.unfriend(f.id)}>Remove</button>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      )}
+
+      {selectedPlayer && (
+        <section className="ssn-social-panel ssn-interaction-menu" role="dialog" aria-label={`Player ${selectedPlayer.name}`}>
+          <div className="ssn-panel-head">
+            <strong>{selectedPlayer.name}</strong>
+            <button type="button" className="ssn-close-btn" aria-label="Close player menu" onClick={() => { onSelectPlayer(null); setReportingId(null) }}>×</button>
+          </div>
+          <p className="ssn-empty">{selectedPlayer.bio || `${selectedPlayer.mode === 'drive' ? 'Driving' : 'Walking'} · ${Math.round(selectedPlayer.distance)} m away`}</p>
+          {reportingId === selectedPlayer.id ? (
+            <div className="ssn-subsec">
+              <select value={reportCategory} onChange={(e) => setReportCategory(e.target.value as ReportCategory)}>
+                <option value="harassment">Harassment</option>
+                <option value="offensive_username">Offensive username</option>
+                <option value="spam">Spam</option>
+                <option value="inappropriate_messages">Inappropriate messages</option>
+                <option value="cheating">Cheating</option>
+                <option value="other">Other</option>
+              </select>
+              <input
+                value={reportDetails}
+                maxLength={300}
+                placeholder="Brief details (optional)"
+                onChange={(e) => setReportDetails(e.target.value)}
+              />
+              <div className="ssn-inline-actions">
+                <button type="button" className="ssn-btn-secondary" onClick={() => setReportingId(null)}>Cancel</button>
+                <button
+                  type="button"
+                  className="ssn-btn-primary"
+                  onClick={async () => {
+                    const res = await manager.reportUser(selectedPlayer.id, reportCategory, reportDetails)
+                    setReportingId(null)
+                    setReportDetails('')
+                    setToast(res.ok ? 'Report submitted.' : res.error ?? 'Failed to report.')
+                  }}
+                >
+                  Submit
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="ssn-chip-row">
+              {!friendIds.has(selectedPlayer.id) && (
+                <button
+                  type="button"
+                  className="ssn-chip"
+                  onClick={async () => {
+                    const res = await manager.addFriend(selectedPlayer.id)
+                    setToast(res.ok ? 'Friend request sent!' : res.error ?? 'Unable to send request.')
+                  }}
+                >
+                  Add friend
+                </button>
+              )}
+              <button
+                type="button"
+                className="ssn-chip"
+                onClick={() => {
+                  manager.triggerEmote('wave')
+                  setToast(`Waved at ${selectedPlayer.name}`)
+                }}
+              >
+                👋 Wave
+              </button>
+              <button
+                type="button"
+                className="ssn-chip"
+                onClick={() => {
+                  manager.toggleMute(selectedPlayer.id)
+                  setToast(social.mutedIds.includes(selectedPlayer.id) ? 'Unmuted' : 'Muted')
+                }}
+              >
+                {social.mutedIds.includes(selectedPlayer.id) ? 'Unmute' : 'Mute'}
+              </button>
+              <button
+                type="button"
+                className="ssn-chip"
+                onClick={() => {
+                  void manager.blockUser(selectedPlayer.id)
+                  onSelectPlayer(null)
+                  setToast('Player blocked.')
+                }}
+              >
+                Block
+              </button>
+              <button
+                type="button"
+                className="ssn-chip"
+                onClick={() => setReportingId(selectedPlayer.id)}
+              >
+                Report
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  )
+}
