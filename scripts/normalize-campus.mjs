@@ -342,6 +342,22 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     }
   }
 }
+// Forecourt traced approximately from the user-marked December 19 landscape view.
+{
+  const ring = [[80.19548,12.75243],[80.19570,12.75234],[80.19612,12.75220],[80.19612,12.75198],[80.19594,12.75192],[80.19554,12.75202],[80.19548,12.75243]].map(p=>rounded(toLocal(p)))
+  const protectedAreas = [...buildings.map(b=>b.polygons), ...scenicSpots.map(s=>s.outline)]
+  const road = landscape.surfaces.find(s=>s.kind==='asphalt')
+  const paving = landscape.surfaces.find(s=>s.kind==='paving')
+  const grass = landscape.surfaces.find(s=>s.kind==='lawn')
+  const forecourt = polygonClipping.difference(polygonClipping.intersection([[ring]], [boundaryRing]), ...protectedAreas, ...(road?.polygons?.length?[road.polygons]:[]))
+  if(forecourt.length && paving && grass){
+    paving.polygons=polygonClipping.union(paving.polygons,forecourt)
+    grass.polygons=polygonClipping.difference(grass.polygons,forecourt)
+    const inside=p=>forecourt.some(([outer,...holes])=>pointInRing(p.position,outer)&&!holes.some(h=>pointInRing(p.position,h)))
+    landscape.vegetation=landscape.vegetation.filter(p=>!inside(p))
+    if(Array.isArray(landscape.campusVegetation))landscape.campusVegetation=landscape.campusVegetation.filter(p=>!inside(p))
+  }
+}
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
   .map((polygon) => polygon.map((ring) => ring.map(rounded)))
