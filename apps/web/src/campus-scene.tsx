@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame, useThree, useLoader } from '@react-three/fiber'
 import {
-  PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  Box3, Mesh, Matrix4, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
@@ -208,7 +209,7 @@ function ParkedCollegeBuses({data}:{data:CampusData}) {
     }
     const result:Point[]=[]
     for(let row=0;row<5&&result.length<8;row++)for(let col=0;col<11&&result.length<8;col++){
-      const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-28-row*14
+      const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-42-row*14
       const samples=[-1.5,0,1.5].flatMap(a=>[-5.7,-2.8,0,2.8,5.7].map(b=>[x+a,z+b]))
       const clear = samples.every(([a,b]) => {
         if (!inside(a,b,data.boundary.ring) || nearRoute(a,b)) return false
@@ -220,23 +221,22 @@ function ParkedCollegeBuses({data}:{data:CampusData}) {
     }
     return result
   },[data])
-  return <>{positions.map(([x,z],i)=><group key={i} position={[x,0.22,z]}>
-    <mesh position={[0,1.65,0]} castShadow receiveShadow><boxGeometry args={[2.48,2.5,10.5]}/><meshStandardMaterial color="#e5b62c" roughness={0.38}/></mesh>
-    <mesh position={[0,2.95,0]}><boxGeometry args={[2.42,0.16,10.35]}/><meshStandardMaterial color="#e9c34c"/></mesh>
-    {[-1,1].map(side=><group key={side}>
-      {Array.from({length:9},(_,j)=><mesh key={j} position={[side*1.245,2.22,-4.45+j*1.08]}><boxGeometry args={[0.035,0.85,0.94]}/><meshStandardMaterial color="#253a40" roughness={0.19} metalness={0.3}/></mesh>)}
-      <mesh position={[side*1.25,1.4,0]}><boxGeometry args={[0.025,0.13,10.3]}/><meshStandardMaterial color="#353632"/></mesh>
-      {[-3.25,3.25].map(w=><group key={w} position={[side*1.2,0.52,w]} rotation={[0,0,Math.PI/2]}>
-        <mesh><cylinderGeometry args={[0.52,0.52,0.34,24]}/><meshStandardMaterial color="#202020" roughness={0.95}/></mesh>
-        <mesh position={[0,-side*0.18,0]}><cylinderGeometry args={[0.28,0.28,0.045,16]}/><meshStandardMaterial color="#9b9b94" metalness={0.65}/></mesh>
-      </group>)}
-      <mesh position={[side*1.43,2.12,-4.8]}><boxGeometry args={[0.2,0.34,0.15]}/><meshStandardMaterial color="#242424"/></mesh>
-      <mesh position={[side*0.85,0.95,-5.26]}><boxGeometry args={[0.42,0.22,0.05]}/><meshStandardMaterial color="#eee5ce"/></mesh>
-      <mesh position={[side*0.85,0.95,5.26]}><boxGeometry args={[0.25,0.24,0.05]}/><meshStandardMaterial color="#a5211c"/></mesh>
-    </group>)}
-    <mesh position={[0,2.24,-5.26]}><boxGeometry args={[2.15,0.96,0.035]}/><meshStandardMaterial color="#293c42" roughness={0.16}/></mesh>
-    <mesh position={[0,2.25,5.26]}><boxGeometry args={[2.05,0.75,0.035]}/><meshStandardMaterial color="#293c42" roughness={0.2}/></mesh>
-  </group>)}</>
+  return <Suspense fallback={null}><CollegeBusModels positions={positions}/></Suspense>
+}
+function CollegeBusModels({positions}:{positions:Point[]}){
+  const asset=useLoader(GLTFLoader,import.meta.env.BASE_URL+'vehicles/school-bus.glb')
+  const model=useMemo(()=>{
+    const root=asset.scene.clone(true)
+    root.updateMatrixWorld(true)
+    const bounds=new Box3().setFromObject(root),size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
+    const turn=size.x>size.z
+    const scale=10.5/Math.max(size.x,size.z)
+    const transform=new Matrix4().makeRotationY(turn?Math.PI/2:0).multiply(new Matrix4().makeScale(scale,scale,scale)).multiply(new Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z))
+    const parts:{geometry:Mesh['geometry'];material:Mesh['material'];matrix:Matrix4}[]=[]
+    root.traverse(node=>{if(node instanceof Mesh)parts.push({geometry:node.geometry,material:node.material,matrix:transform.clone().multiply(node.matrixWorld)})})
+    return parts
+  },[asset])
+  return <>{model.map((part,i)=><instancedMesh key={i} args={[part.geometry,part.material,positions.length]} castShadow receiveShadow ref={mesh=>{if(!mesh)return;positions.forEach(([x,z],j)=>mesh.setMatrixAt(j,new Matrix4().makeTranslation(x,.22,z).multiply(part.matrix)));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}}/>)}</>
 }
 
 /** Fixed-size local light pool; fixtures are estimated from the aerial reference. */
