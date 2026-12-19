@@ -18,14 +18,15 @@
     "world:verify": "node scripts/normalize-campus.mjs --check",
     "assets:build": "node scripts/build-assets.mjs",
     "assets:validate": "node scripts/build-assets.mjs --validate",
-    "predev": "npm run data:normalize && npm run assets:build",
+    "predev": "npm run data:normalize && npm run assets:build && npm run brand:build",
     "dev": "npm run dev --workspace @ssn-world/web --",
     "test": "node --test tests/integration/*.test.mjs",
     "test:e2e": "npm run build:demo && playwright test",
     "qa:capture": "npm run build:demo && playwright test --grep capture",
     "build": "node scripts/public-build.mjs",
-    "prebuild:demo": "npm run data:normalize && npm run assets:build",
-    "build:demo": "npm run build:demo --workspace @ssn-world/web"
+    "prebuild:demo": "npm run data:normalize && npm run assets:build && npm run brand:build",
+    "build:demo": "npm run build:demo --workspace @ssn-world/web",
+    "brand:build": "node scripts/build-brand.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",
@@ -33,6 +34,7 @@
     "gltf-validator": "2.0.0-dev.3.10",
     "polygon-clipping": "0.15.7",
     "proj4": "2.20.9",
-    "sculta-3d": "0.4.7"
+    "sculta-3d": "0.4.7",
+    "sharp": "0.35.6"
   }
 }
