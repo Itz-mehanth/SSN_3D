@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MultiplayerManager, SocialSnapshot } from './network'
 import { EMOTE_OPTIONS, type MultiplayerSnapshot } from './types'
 import type { ReportCategory } from './social-service'
@@ -33,6 +33,30 @@ export function SocialHud({
   const [reportingId, setReportingId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const chatLog = useRef<HTMLDivElement>(null)
+  const followLatest = useRef(true)
+  const [atLatest, setAtLatest] = useState(true)
+  const [keyboardViewport, setKeyboardViewport] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
+  useLayoutEffect(() => {
+    if (panel !== 'chat') { followLatest.current = true; setAtLatest(true); return }
+    const log = chatLog.current
+    if (log && followLatest.current) log.scrollTop = log.scrollHeight
+  }, [panel, social.chatMessages, keyboardViewport])
+  useEffect(() => {
+    if (panel !== 'chat') return
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const update = () => {
+      const active = document.activeElement === inputRef.current
+      setKeyboardViewport(active && window.innerHeight - viewport.height > 80 ? { top: viewport.offsetTop, left: viewport.offsetLeft, width: viewport.width, height: viewport.height } : null)
+    }
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    window.addEventListener('focusin', update)
+    window.addEventListener('focusout', update)
+    update()
+    return () => { viewport.removeEventListener('resize', update); viewport.removeEventListener('scroll', update); window.removeEventListener('focusin', update); window.removeEventListener('focusout', update); setKeyboardViewport(null) }
+  }, [panel])
 
   const pendingIncoming = useMemo(
     () => social.friendRequests.filter((r) => r.recipient_id === manager.getLocalId()),
@@ -91,6 +115,9 @@ export function SocialHud({
       return
     }
     setChatError(null)
+    followLatest.current = true
+    setAtLatest(true)
+    if (chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight
     setDraft('')
   }
 
@@ -184,7 +211,7 @@ export function SocialHud({
       )}
 
       {panel === 'chat' && (
-        <section className="ssn-social-panel" role="dialog" aria-label="Proximity chat">
+        <section className="ssn-social-panel ssn-chat-panel" style={keyboardViewport ? { position: 'fixed', top: keyboardViewport.top + 4, left: keyboardViewport.left + 4, right: 'auto', width: keyboardViewport.width - 8, maxHeight: keyboardViewport.height - 8, height: keyboardViewport.height - 8, boxSizing: 'border-box', zIndex: 100 } : undefined} role="dialog" aria-label="Proximity chat">
           <div className="ssn-panel-head">
             <strong>Proximity chat ({social.chatRadiusM} m)</strong>
             <button type="button" className="ssn-close-btn" aria-label="Close chat" onClick={() => setPanel(null)}>×</button>
@@ -200,7 +227,7 @@ export function SocialHud({
               onChange={(e) => manager.setChatRadius(Number(e.target.value))}
             />
           </label>
-          <div className="ssn-chat-log" aria-live="polite">
+          <div ref={chatLog} className="ssn-chat-log" style={{ minHeight: 0, flex: '1 1 auto', overscrollBehavior: 'contain' }} aria-live="polite" onScroll={(e) => { const el = e.currentTarget; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 32; followLatest.current = near; setAtLatest(near) }}>
             {social.chatMessages.length === 0 ? (
               <p className="ssn-empty">No nearby messages yet. Say hello in English or தமிழ்!</p>
             ) : (
@@ -212,10 +239,13 @@ export function SocialHud({
               ))
             )}
           </div>
+          {!atLatest && <button type="button" className="ssn-chip" onClick={() => { followLatest.current = true; setAtLatest(true); if (chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight }}>↓ Latest messages</button>}
           {chatError && <small className="ssn-field-error" role="alert">{chatError}</small>}
           <div className="ssn-chat-input-row">
             <input
               ref={inputRef}
+              style={{ fontSize: 16 }}
+              enterKeyHint="send"
               value={draft}
               maxLength={160}
               placeholder="Message nearby players…"
