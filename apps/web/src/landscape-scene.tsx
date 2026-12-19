@@ -2,7 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useLoader } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
-  Box3, Group, LOD, BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
+  Box3, Group, LOD, Mesh, Matrix4, BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
   Float32BufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
   Object3D, Path, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3,
 } from 'three'
@@ -21,6 +21,7 @@ interface Plant {
   crownM: number
   yaw: number
   baseY?: number
+  species?: string
 }
 export interface LandscapeData {
   id: string
@@ -404,11 +405,45 @@ function FanPalms({plants}:{plants:Plant[]}){
   return <>{models.map((model,i)=><primitive key={plants[i].id} object={model}/>)}</>
 }
 
+function Cycads({plants}:{plants:Plant[]}){
+  const {scene}=useLoader(GLTFLoader,import.meta.env.BASE_URL+'vegetation/cycad.glb')
+  const batches=useMemo(()=>{
+    scene.updateMatrixWorld(true)
+    const bounds=new Box3().setFromObject(scene,true)
+    const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
+    const parts:InstancedMesh[]=[]
+    if(size.y<=0||size.x<=0||size.z<=0)return parts
+    scene.traverse(node=>{
+      if(!(node instanceof Mesh))return
+      const batch=new InstancedMesh(node.geometry,node.material,plants.length)
+      const transform=new Object3D()
+      const matrix=new Matrix4()
+      plants.forEach((p,i)=>{
+        transform.position.set(p.position[0],p.baseY??.19,p.position[1])
+        transform.rotation.y=p.yaw*Math.PI/180
+        transform.scale.set(p.crownM/Math.max(size.x,size.z),p.heightM/size.y,p.crownM/Math.max(size.x,size.z))
+        transform.updateMatrix()
+        matrix.copy(transform.matrix).multiply(new Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z)).multiply(node.matrixWorld)
+        batch.setMatrixAt(i,matrix)
+      })
+      batch.instanceMatrix.needsUpdate=true
+      batch.computeBoundingSphere()
+      batch.castShadow=true
+      batch.receiveShadow=true
+      parts.push(batch)
+    })
+    return parts
+  },[scene,plants])
+  useEffect(()=>()=>batches.forEach(b=>b.dispose()),[batches])
+  return <>{batches.map((b,i)=><primitive key={i} object={b}/>)}</>
+}
+
 export function Planting({ plants, compact = false, dense = false }: { plants: Plant[]; compact?: boolean; dense?: boolean }) {
   const groups = useMemo(() => plantKinds.map((kind) => ({
-    kind, plants: plants.filter((plant) => plant.kind === kind),
+    kind, plants: plants.filter((plant) => plant.kind === kind && plant.species !== 'Cycas'),
   })), [plants])
-  return groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense> : <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />))
+  const cycads=useMemo(()=>plants.filter(p=>p.species==='Cycas'),[plants])
+  return <>{groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense> : <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />))}{cycads.length>0&&<Suspense fallback={<PlantKindGroups kind="shrub" plants={cycads} compact={compact} dense={dense}/>}><Cycads plants={cycads}/></Suspense>}</>
 }
 
 
