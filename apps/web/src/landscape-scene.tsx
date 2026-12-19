@@ -618,54 +618,32 @@ function ParkPathEdging({ data }: { data: LandscapeData }) {
   </mesh> : null
 }
 
-/** Photo-guided masonry arcade and continuous flowering vine canopy. */
-function CdcPergola({data}:{data:LandscapeData}){
+/** Open CDC approach with low flowering borders, confirmed by user. */
+function CdcFlowerBorders({data}:{data:LandscapeData}){
   const geometry=useMemo(()=>{
     const p=data.cdcPergola
     if(!p)return []
     const dx=p.end[0]-p.start[0],dz=p.end[1]-p.start[1],length=Math.hypot(dx,dz)
     if(length<1)return []
-    const yaw=-Math.atan2(dz,dx), ux=dx/length,uz=dz/length
-    const parts:BufferGeometry[][]=Array.from({length:8},()=>[])
-    const place=(g:BufferGeometry,t:number,y:number,o:number,k:number)=>{
-      parts[k].push(g.rotateY(yaw).translate(p.start[0]+ux*t-uz*o,y,p.start[1]+uz*t+ux*o))
-    }
-    const box=(t:number,y:number,o:number,l:number,h:number,w:number,k:number)=>place(new BoxGeometry(l,h,w),t,y,o,k)
-    const bays=Math.max(1,Math.ceil(length/3.1)),side=p.widthM/2+.24
-    for(let i=0;i<=bays;i++){
-      const t=.25+(length-.5)*i/bays
-      for(const o of [-side,side]){
-        box(t,.58,o,.48,.25,.48,0)
-        for(let j=0;j<12;j++)box(t,.76+j*.225,o,.36,.211,.36,0)
-        box(t,3.48,o,.48,.18,.48,0)
-      }
-      box(t,3.65,0,.19,.22,side*2+.5,1)
-    }
-    for(const o of [-side,side])box(length/2,3.65,o,length,.22,.18,1)
-    for(let t=.2;t<length;t+=.55)box(t,3.82,0,.075,.09,side*2+.5,1)
-    for(let i=0;i<Math.ceil(length/.26);i++){
-      const t=Math.min(length-.12,.12+i*.26)
-      for(let j=0;j<9;j++){
-        const r=scatterSample(i,j,71),o=(j-4)*.39+(r-.5)*.22
-        const y=3.91+scatterSample(i,j,72)*.48
-        place(new SphereGeometry(.32+r*.23,6,4).scale(1,.55,1),t,y,o,2+(j%2))
-        for(let k=0;k<3;k++){
-          const a=scatterSample(i,j*3+k,73),b=scatterSample(i,j*3+k,74)
-          place(new SphereGeometry(.10+a*.095,5,3).scale(1,.65,1),t+(a-.5)*.42,y+.16+b*.2,o+(b-.5)*.45,4+(k%3))
+    const ux=dx/length,uz=dz/length
+    const parts:BufferGeometry[][]=[[],[],[],[]]
+    const place=(g:BufferGeometry,t:number,y:number,o:number,k:number)=>parts[k].push(g.translate(p.start[0]+ux*t-uz*o,y,p.start[1]+uz*t+ux*o))
+    for(let i=0;i<Math.floor(length/.36);i++){
+      const t=.35+i*.36
+      if(t>length-.4)break
+      for(const side of [-1,1]){
+        const o=side*(p.widthM/2+.48),r=scatterSample(i,side+1,71)
+        place(new SphereGeometry(.35+r*.12,7,5).scale(1,.75,1),t,.55,o,i%2)
+        for(let j=0;j<5;j++){
+          const a=scatterSample(i,j,72),b=scatterSample(i,j,73)
+          place(new SphereGeometry(.055+a*.035,5,4),t+(a-.5)*.48,.77+b*.15,o+(b-.5)*.42,2+(i%5===0?1:0))
         }
-      }
-      for(const o of [-side,side]){
-        const r=scatterSample(i,2,76)
-        place(new SphereGeometry(.22+r*.15,6,4).scale(.85,1.6,.85),t,3.58-r*.36,o,2)
-        place(new SphereGeometry(.16,5,4),t,3.45-r*.35,o,5)
-        place(new SphereGeometry(.38,6,4).scale(1,.7,1),t,.72,o+.37*Math.sign(o),3)
-        place(new SphereGeometry(.085,5,3),t,.95,o+.37*Math.sign(o),7)
       }
     }
     return parts.map(p=>p.length?mergeParts(p):null)
   },[data])
   useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
-  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#b9a88a','#695a48','#31522a','#487139','#b42b83','#db459e','#ed75ba','#c82c38'][i]} roughness={.9}/></mesh>)}</>
+  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#365c29','#527b35','#d63443','#efc448'][i]} roughness={.9}/></mesh>)}</>
 }
 
 export function PilotLandscape({ data, street, night = false }: { data: LandscapeData; street: boolean; night?: boolean }) {
@@ -691,7 +669,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
       ))}
       <mesh geometry={parkSurface.geometry} position-y={.463} receiveShadow><meshStandardMaterial {...parkSurface.textures} bumpScale={.012} roughness={1}/></mesh>
       <Planting plants={data.vegetation} />
-      <CdcPergola data={data} />
+      <CdcFlowerBorders data={data} />
       <CampusFurniture data={data} night={night} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />
