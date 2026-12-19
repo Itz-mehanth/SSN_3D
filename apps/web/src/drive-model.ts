@@ -121,24 +121,25 @@ const moveToward = (value: number, target: number, amount: number) =>
   value + Math.max(-amount, Math.min(amount, target - value))
 
 export function stepDrive(state: DriveState, delta: number, throttle: number, steering: number, brake: boolean,
-  fits: (pose: DrivePose) => boolean) {
+  fits: (pose: DrivePose) => boolean, handbrake = false) {
   const dt = Math.min(0.05, Math.max(0, delta))
   const pedal = Math.max(-1, Math.min(1, throttle))
-  const target = brake ? 0 : pedal >= 0 ? 9.5 * pedal : 3.5 * pedal
+  const target = brake || handbrake ? 0 : pedal >= 0 ? 9.5 * pedal : 3.5 * pedal
   const reversing = state.speed * target < 0
   const accelerating = Math.abs(target) > Math.abs(state.speed)
-  const rate = brake ? 17 : reversing ? 12 : !accelerating ? 3.4 : pedal > 0 ? 10.4 - 4 * Math.min(1, Math.abs(state.speed) / 9.5) : 5.2
+  const rate = brake ? 17 : handbrake ? 5 : reversing ? 12 : !accelerating ? 3.4 : pedal > 0 ? 10.4 - 4 * Math.min(1, Math.abs(state.speed) / 9.5) : 5.2
   state.speed = moveToward(state.speed, target, rate * dt)
   const travel = state.speed * dt
   if (Math.abs(travel) < 0.00001) { state.slipAngle = 0; return }
   const steer = Math.max(-1, Math.min(1, steering))
   const speed = Math.abs(state.speed)
   const steeringRate = Math.min(speed * 0.43, 1.7) / (1 + 0.85 * (speed / 9.5) ** 2)
-  const yaw = state.yaw + steer * Math.sign(travel) * dt * steeringRate
+  const yaw = state.yaw + steer * Math.sign(travel) * dt * steeringRate * (handbrake && speed > 3 ? 1.3 : 1)
   // Arcade tire model: turning creates a bounded lag in travel direction.
   // Grip recovers exponentially when steering is released or speed falls.
-  const grip = brake ? 3.5 : 9
-  const slipLimit = brake ? 0.42 : 0.16
+  const drifting = handbrake && speed > 3
+  const grip = drifting ? 2.2 : brake ? 3.5 : 9
+  const slipLimit = drifting ? 0.61 : brake ? 0.42 : 0.16
   const previousSlip = state.slipAngle ?? 0
   const slip = speed < 0.5 ? 0 : Math.max(-slipLimit, Math.min(slipLimit,
     (previousSlip - (yaw - state.yaw)) * Math.exp(-grip * dt)))
