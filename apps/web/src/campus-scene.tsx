@@ -1,10 +1,9 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { useFrame, useThree, useLoader } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import {
-  Box3, Mesh, Matrix4, MeshStandardMaterial, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
@@ -188,65 +187,6 @@ function MapControls({ data, view, focus, reset, onZoom }: {
 }
 
 
-function ParkedCollegeBuses({data}:{data:CampusData}) {
-  const positions=useMemo(()=>{
-    const anchor=data.landmarks.find(p=>p.id==='node/5147015166'||/mechanical/i.test(p.name))
-    if(!anchor)return []
-    const inside=(x:number,z:number,ring:Point[])=>{
-      let yes=false
-      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-        const [a,b]=ring[i],[c,d]=ring[j]
-        if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes
-      }
-      return yes
-    }
-    const nearRoute=(x:number,z:number)=>{
-      return data.routes.some(r=>r.lines.some(line=>line.slice(1).some(([bx,bz],i)=>{
-        const [ax,az]=line[i],dx=bx-ax,dz=bz-az
-        const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)))
-        return Math.hypot(x-ax-t*dx,z-az-t*dz)<r.widthM/2+3
-      })))
-    }
-    const result:Point[]=[]
-    for(let row=0;row<5&&result.length<8;row++)for(let col=0;col<11&&result.length<8;col++){
-      const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-56-row*14
-      const samples=[-3,-1.5,0,1.5,3].flatMap(a=>[-8,-5.7,-2.8,0,2.8,5.7,8].map(b=>[x+a,z+b]))
-      const clear = samples.every(([a,b]) => {
-        if (!inside(a,b,data.boundary.ring) || nearRoute(a,b)) return false
-        if (data.buildings.some(building => building.polygons.some(p => inside(a,b,p[0])) || (building.model && inside(a,b,building.model.envelope)))) return false
-        if (data.areas.some(area => area.category === 'water' && area.polygons.some(p => inside(a,b,p[0])))) return false
-        return true
-      })
-      if (clear) result.push([x,z])
-    }
-    return result
-  },[data])
-  return <Suspense fallback={null}><CollegeBusModels positions={positions}/></Suspense>
-}
-function CollegeBusModels({positions}:{positions:Point[]}){
-  const asset=useLoader(GLTFLoader,import.meta.env.BASE_URL+'vehicles/school-bus.glb')
-  const model=useMemo(()=>{
-    const root=asset.scene.clone(true)
-    root.updateMatrixWorld(true)
-    const bounds=new Box3().setFromObject(root),size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
-    const turn=size.x>size.z
-    const scale=10.5/Math.max(size.x,size.z)
-    const transform=new Matrix4().makeRotationY(turn?Math.PI/2:0).multiply(new Matrix4().makeScale(scale,scale,scale)).multiply(new Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z))
-    const parts:{geometry:Mesh['geometry'];material:Mesh['material'];matrix:Matrix4}[]=[]
-    const yellow=new MeshStandardMaterial({color:'#efbd20',roughness:.48})
-    const rubber=new MeshStandardMaterial({color:'#222222',roughness:.9})
-    const glass=new MeshStandardMaterial({color:'#293f49',roughness:.25,metalness:.15})
-    root.traverse(node=>{
-      if(!(node instanceof Mesh))return
-      const wheel=/wheel/i.test(node.name+' '+node.parent?.name)
-      const windowPart=/SchoolBus_1$/.test(node.name)
-      parts.push({geometry:node.geometry,material:wheel?rubber:windowPart?glass:yellow,matrix:transform.clone().multiply(node.matrixWorld)})
-    })
-    return parts
-  },[asset])
-  return <>{model.map((part,i)=><instancedMesh key={i} args={[part.geometry,part.material,positions.length]} castShadow receiveShadow ref={mesh=>{if(!mesh)return;positions.forEach(([x,z],j)=>mesh.setMatrixAt(j,new Matrix4().makeTranslation(x,.22,z).multiply(part.matrix)));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}}/>)}</>
-}
-
 /** Fixed-size local light pool; fixtures are estimated from the aerial reference. */
 function CampusNightLights({data}:{data:CampusData}){
   const lights=useRef<(PointLight|null)[]>([])
@@ -426,7 +366,6 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       </mesh>
       {night && <CampusNightLights data={data} />}
       {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
-      {view !== 'plan' && <ParkedCollegeBuses data={data} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
       {view === 'aerial' && <mesh geometry={geometry.parkPaths} position-y={0.46}>
