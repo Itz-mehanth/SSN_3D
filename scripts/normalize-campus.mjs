@@ -358,6 +358,39 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     if(Array.isArray(landscape.campusVegetation))landscape.campusVegetation=landscape.campusVegetation.filter(p=>!inside(p))
   }
 }
+// Upper-floor CDC photo: open lawn to the right of the entrance axis,
+// with three prominent feather-leaf palms. Positions are reference estimates.
+{
+  const cdc=buildings.find(b=>b.id==='way/1435780748')?.model
+  const fountain=scenicSpots.find(p=>p.id==='water-fountain')
+  const grass=landscape.surfaces.find(s=>s.kind==='lawn')
+  if(cdc&&fountain&&grass){
+    const [fx,fz]=fountain.position
+    const dx=cdc.center[0]-fx,dz=cdc.center[1]-fz
+    const axis=Math.abs(dx)>Math.abs(dz)?0:1
+    const direction=Math.sign(axis===0?dx:dz)
+    const right=direction*(axis===0?1:-1)
+    const edge=direction>0?Math.min(...cdc.envelope.map(p=>p[axis])):Math.max(...cdc.envelope.map(p=>p[axis]))
+    const length=(edge-fountain.position[axis])*direction-13.6
+    const point=(t,o)=>rounded(axis===0?[fx+direction*(13.6+t),fz+right*o]:[fx+right*o,fz+direction*(13.6+t)])
+    const inGrass=p=>grass.polygons.some(([outer,...holes])=>pointInRing(p,outer)&&!holes.some(h=>pointInRing(p,h)))
+    if(length>8){
+      const ring=[point(1,3),point(length-1,3),point(length-1,18),point(1,18),point(1,3)]
+      const inside=p=>pointInRing(p.position,ring)&&inGrass(p.position)
+      landscape.vegetation=landscape.vegetation.filter(p=>!inside(p))
+      landscape.campusVegetation=landscape.campusVegetation.filter(p=>!inside(p))
+      for(const [i,t,o,h,w] of [[0,.22,8,7.5,5.4],[1,.52,12,8.5,6],[2,.8,7,9,6.2]]){
+        const position=point(length*t,o)
+        if(inGrass(position))landscape.vegetation.push({id:'cdc-photo-palm-'+i,kind:'palm',species:'Phoenix dactylifera',area:'cdc-photo-lawn',position,heightM:h,crownM:w,yaw:i*73})
+      }
+      for(let t=1;t<length-1;t+=.8){
+        const position=point(t,2)
+        if(inGrass(position)&&!landscape.vegetation.some(p=>Math.hypot(p.position[0]-position[0],p.position[1]-position[1])<.65))
+          landscape.vegetation.push({id:'cdc-photo-hedge-'+t.toFixed(1),kind:'shrub',area:'cdc-photo-lawn',position,heightM:.65,crownM:1,yaw:0})
+      }
+    }
+  }
+}
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
   .map((polygon) => polygon.map((ring) => ring.map(rounded)))
