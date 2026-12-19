@@ -31,17 +31,17 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
     <style>{`
       .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff8df,#f0e8ff 65%,#e1f3fa);color:#29233a;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
       .ssn-splash-exit{animation:ssn-unveil .95s cubic-bezier(.76,0,.24,1) both;pointer-events:none}
-      .ssn-liquid{position:absolute;width:min(100vw,680px);aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 35px #60ffc844);opacity:.88}
+      .ssn-liquid{position:absolute;width:min(100vw,680px);aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 35px #b9a5ef55);opacity:.88}
       .ssn-liquid .blob{transform-box:fill-box;transform-origin:center;animation:ssn-flow 4s ease-in-out infinite alternate}
       .ssn-liquid .blob:nth-child(2){animation-delay:-1.4s;animation-duration:5s}
       .ssn-liquid .blob:nth-child(3){animation-delay:-2.6s;animation-duration:4.5s}
       .ssn-splash-copy{position:relative;text-align:center;z-index:2;animation:ssn-copy 1.25s .3s both;display:grid;justify-items:center}
       .ssn-splash-mark{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 5px 18px #0006);margin-bottom:20px}
-      .ssn-splash-title{font-size:clamp(38px,9vw,78px);font-weight:750;letter-spacing:-.075em;line-height:1;margin:0;color:#29233a;text-shadow:none}
+      .ssn-splash-title{font-size:clamp(38px,9vw,78px);font-weight:850;letter-spacing:-.075em;line-height:1;margin:0;color:#29233a;text-shadow:none}
       .ssn-splash-tag{font-size:10px;letter-spacing:.38em;text-transform:uppercase;margin:15px 0;color:#645779}
       .ssn-splash-bottom{position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(230px,65vw);text-align:center;color:#645779;font-size:10px;letter-spacing:.18em;text-transform:uppercase}
-      .ssn-splash-track{height:2px;background:#ffffff20;overflow:hidden;margin-bottom:14px;border-radius:3px}
-      .ssn-splash-track i{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,#b6ffcf);animation:ssn-progress 1.4s ease-in-out infinite}
+      .ssn-splash-track{height:2px;background:#d9cdeb;overflow:hidden;margin-bottom:14px;border-radius:3px}
+      .ssn-splash-track i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#b9a5ef,#f6b5d5,#ffcb65);animation:ssn-progress 1.4s ease-in-out infinite}
       @keyframes ssn-flow{0%{transform:translate(-35px,12px) rotate(-25deg) scale(.78,1.12)}50%{transform:translate(18px,-30px) rotate(40deg) scale(1.16,.83)}100%{transform:translate(35px,20px) rotate(100deg) scale(.9,1.18)}}
       @keyframes ssn-copy{from{opacity:0;transform:translateY(20px) scale(.92);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}
       @keyframes ssn-progress{from{transform:translateX(-110%)}to{transform:translateX(350%)}}
@@ -52,7 +52,7 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
       <defs><linearGradient id="ssn-fluid" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffe5a5"/><stop offset=".28" stopColor="#f6b5d5"/><stop offset=".64" stopColor="#b9a5ef"/><stop offset="1" stopColor="#a8d9f5"/></linearGradient><filter id="ssn-goo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="13" result="blur"/><feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter></defs>
       <g filter="url(#ssn-goo)" fill="url(#ssn-fluid)"><ellipse className="blob" cx="175" cy="230" rx="100" ry="145"/><ellipse className="blob" cx="320" cy="245" rx="105" ry="140"/><ellipse className="blob" cx="250" cy="325" rx="140" ry="72"/></g>
     </svg>
-    <div className="ssn-splash-copy"><div style={{width:130,height:108,marginBottom:12}}><CampusArt/></div><h1 className="ssn-splash-title">SSN World</h1><p className="ssn-splash-tag">Campus reimagined</p></div>
+    <div className="ssn-splash-copy"><div style={{width:190,height:158,marginBottom:12}}><CampusArt/></div><h1 className="ssn-splash-title">SSN World</h1><p className="ssn-splash-tag">Campus reimagined</p></div>
     <div className="ssn-splash-bottom"><div className="ssn-splash-track"><i/></div>{error?'Unable to load campus':ready?'Entering campus':'Preparing your world'}</div>
   </div>
 }
@@ -241,7 +241,26 @@ export function CampusApp() {
   }
 
   return (
-    <div style={{position:'fixed',inset:0,background:'#17231d'}}>
+    <div className="ssn-pastel-world" style={{position:'fixed',inset:0,background:'#f3f0fa'}}>
+      <style>{`
+        .ssn-pastel-world .game-pedal,.ssn-pastel-world .game-action-disc{background:rgba(255,255,255,.88);color:#35264e;border:1px solid #fff;box-shadow:0 4px 16px #30204426;backdrop-filter:blur(8px);transition:transform .15s,background .15s}
+        .ssn-pastel-world .game-pedal:active{transform:scale(.91);background:#d9cdf9}
+        .ssn-pastel-world .game-pedal[aria-label="Accelerate"]{background:#c8edcf}
+        .ssn-pastel-world .game-pedal[aria-label="Brake"]{background:#ffd4d8}
+        .ssn-pastel-world .game-pedal[aria-label="Jump"]{background:#d9cdf9}
+        .ssn-pastel-world .game-vehicle-action{color:#29233a;text-shadow:none}
+        .ssn-pastel-world .game-vehicle-action>span:last-child{background:#fff9;border-radius:10px;padding:3px 8px}
+        .ssn-pastel-world .ssn-settings{animation:ssn-panel-in .32s cubic-bezier(.2,.8,.2,1) both}
+        .ssn-pastel-world .ssn-settings button{transition:background .18s,transform .18s}
+        .ssn-pastel-world .ssn-settings button:active{transform:scale(.97)}
+        .ssn-pastel-world .ssn-settings .ssn-mode[aria-pressed=true]{background:#d9cdf9;border-color:#b9a5ef}
+        .ssn-pastel-world .ssn-settings .ssn-mode:nth-child(2):not([aria-pressed=true]){background:#e4f3ff}
+        .ssn-pastel-world .ssn-settings .ssn-mode:nth-child(3):not([aria-pressed=true]){background:#e0f3e5}
+        .ssn-pastel-world .ssn-settings .ssn-mode:nth-child(4):not([aria-pressed=true]){background:#fff0ce}
+        .ssn-pastel-world .ssn-settings .ssn-mode:nth-child(1):not([aria-pressed=true]){background:#f0e9ff}
+        @keyframes ssn-panel-in{from{opacity:0;transform:translateX(35px) scale(.98)}to{opacity:1;transform:none}}
+        @media(prefers-reduced-motion:reduce){.ssn-pastel-world .ssn-settings{animation:none}}
+      `}</style>
       <CampusSplash ready={Boolean(data && (driving ? drive.position : zoom > 0))} error={error}/>
       <main style={{width:'100%',height:'100%'}} data-view={view}>
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
@@ -257,7 +276,7 @@ export function CampusApp() {
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
-            <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#17231de8',color:'#fff',border:'1px solid #ffffff40',fontSize:25}}>⚙</button>
+            <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#ffffffed',color:'#35264e',border:'1px solid #fff',boxShadow:'0 4px 18px #30204426',fontSize:25}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#d9cdf9"/><circle cx="15" cy="17" r="3" fill="#c8edcf"/></svg></button>
             {settingsOpen && <>
               <div onClick={()=>setSettingsOpen(false)} style={{position:'absolute',inset:0,background:'#0005',zIndex:31}}/>
               <aside className="ssn-settings" aria-label="Campus settings">
@@ -324,7 +343,7 @@ export function CampusApp() {
             {data && driving && <div className="drive-touch-controls" aria-label="On-screen movement controls">
               {drive.mode==='walk'?<MovementStick controls={driveControls}/>:<><div className="game-steering">{pedal('Turn left','left',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 7 10 16l12 9M13 7 3 16l10 9"/></svg>)}{pedal('Turn right','right',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m10 7 12 9-12 9M19 7l10 9-10 9"/></svg>)}</div>
               <div className="game-pedals">{pedal('Brake','brake',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M14 2h5v13h8q3 0 3 4v24q0 3-3 3H5q-3 0-3-3V19q0-4 3-4h9z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Accelerate','forward',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M13 2h6v10h5q3 0 3 3v30H5V15q0-3 3-3h5z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Reverse','reverse',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 12h13a7 7 0 0 1 0 14h-6M13 5l-7 7 7 7"/></svg>)}</div></>}
-              {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="17" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m16 10-2 10 8 3-3 6M14 20l-7 5-4-3M16 10l-7-5M16 10l8-6"/></svg>)}<button type="button" className="game-pedal" aria-label={sprintEnabled?'Disable sprint':'Enable sprint'} aria-pressed={sprintEnabled} style={sprintEnabled?{background:'#e7b947',color:'#17231d',borderColor:'#ffe6a0',boxShadow:'0 0 0 3px #e7b94755'}:undefined} onClick={()=>{const enabled=!sprintLock.current;sprintLock.current=enabled;driveControls.current.sprint=enabled;setSprintEnabled(enabled)}}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="19" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m17 10-6 8 8 4 3 7M11 18l-4 8H2M17 10l6 6 6-2M16 11l-7 1-4 5"/></svg></button></div>}
+              {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="17" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m16 10-2 10 8 3-3 6M14 20l-7 5-4-3M16 10l-7-5M16 10l8-6"/></svg>)}<button type="button" className="game-pedal" aria-label={sprintEnabled?'Disable sprint':'Enable sprint'} aria-pressed={sprintEnabled} style={sprintEnabled?{background:'#ffcb65',color:'#35264e',borderColor:'#fff0ce',boxShadow:'0 0 0 3px #ffcb6555'}:undefined} onClick={()=>{const enabled=!sprintLock.current;sprintLock.current=enabled;driveControls.current.sprint=enabled;setSprintEnabled(enabled)}}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="19" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m17 10-6 8 8 4 3 7M11 18l-4 8H2M17 10l6 6 6-2M16 11l-7 1-4 5"/></svg></button></div>}
             </div>}
             {data && driving && showMinimap && !settingsOpen && <div className="drive-map-overlay"><DriveMap {...{ data, drive, places }} /></div>}
           </div>
