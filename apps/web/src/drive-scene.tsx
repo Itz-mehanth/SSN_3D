@@ -67,7 +67,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
     ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
       ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+6.48*Math.cos(a),model.center[1]+6.48*Math.sin(a)] as Point})]]
-      : (model.collisions ?? [model.envelope]).map(ring => [ring])),
+      : id === 'water-fountain'
+        ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+3.5*Math.cos(a),model.center[1]+3.5*Math.sin(a)] as Point})]]
+        : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation].filter(p => p.kind !== 'shrub').map(p => p.position)), [data])
   const walker = useRef<WalkState>({ x:0,z:0,yaw:0,speed:0 })
