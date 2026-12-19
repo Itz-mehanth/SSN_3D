@@ -122,7 +122,7 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
   fits: (pose: DrivePose) => boolean) {
   const dt = Math.min(0.05, delta)
   const target = brake ? 0 : throttle > 0 ? 9.5 : throttle < 0 ? -3.5 : 0
-  const rate = brake ? 17 : !throttle ? 3.4 : Math.sign(state.speed) !== Math.sign(target) ? 9 : 5.2
+  const rate = brake ? 17 : !throttle ? 3.4 : Math.sign(state.speed) !== Math.sign(target) ? 12 : throttle > 0 ? 10.4 : 5.2
   state.speed = moveToward(state.speed, target, rate * dt)
   const travel = state.speed * dt
   if (Math.abs(travel) < 0.00001) return
