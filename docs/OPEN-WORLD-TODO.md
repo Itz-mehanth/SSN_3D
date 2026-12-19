@@ -28,7 +28,9 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Validate steering radius, analog input, braking, reversing and collision regression.
 - [x] Commit bounded tire slip and exponential grip recovery, with reduced grip during braking (1138f94).
 - [ ] Verify slip reset on vehicle transitions, reverse steering, collisions and braking; tune grip in gameplay.
-- [ ] Implement dedicated handbrake and suspension refinements.
+- [x] Commit separate handbrake physics, KeyX binding and mobile DRIFT pedal (6b5cf30, b20f4cb, 581132c).
+- [ ] Validate handbrake release, simultaneous brake/throttle, drift handling and mobile pedal layout.
+- [ ] Implement suspension refinements.
 - [ ] Complete shared passenger seats and disconnect cleanup.
 - [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
 
