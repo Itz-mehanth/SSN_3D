@@ -26,6 +26,7 @@ export interface PlayerPose {
   speed: number
   airborne?: boolean
   punchPhase?: import('./combat-model').CombatPhase
+  reactionTilt?: number
   seated?: boolean
   emote?: ActiveEmote | null
 }
@@ -125,7 +126,7 @@ function PrimitiveCharacter({ pose, shirtColor = shirt }: { pose: RefObject<Play
     if (!p || !root.current) return
     const dt = Math.min(delta, 0.05)
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.y = p.yaw
+    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
     const moving = Math.min(1, Math.abs(p.speed) / 1.8)
     blend.current += (moving - blend.current) * (1 - Math.exp(-dt * 12))
     phase.current += dt * Math.min(15, Math.abs(p.speed) * 3.5)
@@ -267,7 +268,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     const p = pose.current
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.y = p.yaw
+    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
     const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
@@ -400,7 +401,7 @@ function KenneyCharacter({
     const p = pose.current
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.y = p.yaw
+    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
     const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
