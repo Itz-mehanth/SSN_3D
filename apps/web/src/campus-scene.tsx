@@ -25,15 +25,18 @@ function GoldenHourLight({shadowSize}:{shadowSize:number}) {
     shadow-camera-top={42} shadow-camera-bottom={-42} shadow-camera-near={1} shadow-camera-far={180}
     shadow-normalBias={0.045} shadow-bias={-0.0001}/>
 }
-function SunsetSky() {
+function SunsetSky({low=false}:{low?:boolean}) {
   const sky = useRef<import('three').Mesh>(null)
-  useFrame(({camera})=>sky.current?.position.copy(camera.position))
-  const uniforms=useMemo(()=>({sunDirection:{value:new Vector3(-75,48,-44).normalize()}}),[])
+  useFrame(({camera,clock})=>{sky.current?.position.copy(camera.position);uniforms.time.value=clock.elapsedTime})
+  const uniforms=useMemo(()=>({sunDirection:{value:new Vector3(-75,48,-44).normalize()},time:{value:0},cloudDetail:{value:low?0:1}}),[low])
   return <mesh ref={sky} frustumCulled={false} renderOrder={-1000}>
     <sphereGeometry args={[450,48,24]}/>
     <shaderMaterial side={1} depthWrite={false} uniforms={uniforms}
       vertexShader={`varying vec3 vDirection; void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`}
-      fragmentShader={`varying vec3 vDirection; uniform vec3 sunDirection;
+      fragmentShader={`varying vec3 vDirection; uniform vec3 sunDirection; uniform float time; uniform float cloudDetail;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+        float fbm(vec2 p){float v=.55*noise(p);p=p*2.03+17.;v+=.27*noise(p);p=p*2.07+11.;v+=.12*noise(p);if(cloudDetail>.5)v+=.06*noise(p*2.11);return v;}
         void main(){
           vec3 d=normalize(vDirection); float h=max(d.y,0.0);
           float a=max(dot(d,sunDirection),0.0);
@@ -42,6 +45,14 @@ function SunsetSky() {
           sky+=vec3(0.42,0.19,0.045)*pow(a,12.0)*exp(-h*2.0);
           sky+=vec3(1.0,0.62,0.22)*pow(a,180.0)*0.55;
           sky=mix(sky,vec3(1.0,0.87,0.56),smoothstep(0.99986,0.99996,a));
+          vec2 uv=d.xz/max(.12,d.y)*1.8+vec2(time*.004,time*.0015);
+          float density=fbm(uv);
+          float mask=smoothstep(.48,.68,density)*smoothstep(.07,.23,h)*(1.-smoothstep(.78,1.,h));
+          float edge=fbm(uv+sunDirection.xz*.13);
+          float lit=smoothstep(-.07,.08,density-edge);
+          vec3 cloud=mix(vec3(.48,.52,.62),vec3(.98,.82,.64),lit);
+          cloud=mix(cloud,vec3(1.,.68,.38),pow(a,5.)*.48);
+          sky=mix(sky,cloud,mask*.83);
           gl_FragColor=vec4(sky,1.0);
           #include <colorspace_fragment>
         }`}/>
@@ -388,7 +399,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
       <color attach="background" args={[!driving ? '#ffffff' : night ? '#101c38' : sunset ? '#d99a7d' : '#dcecff']} />
-      {driving && sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#e4d1b5',0.00135]}/></>}
+      {driving && sunset && <><SunsetSky low={quality==='low'}/><fogExp2 attach="fog" args={['#e4d1b5',0.00135]}/></>}
       <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#c9dcff','#8c926d',1.15] : driving ? ['#d9e9ff', '#82916a', 1.3]
         : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
       {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset && driving ? <GoldenHourLight key={shadowSize} shadowSize={shadowSize}/> : sunset ? <directionalLight position={[-120,48,-70]} color="#ffe1b2" intensity={2.65} castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight key={shadowSize} shadowSize={shadowSize}/> : landscape ? (
