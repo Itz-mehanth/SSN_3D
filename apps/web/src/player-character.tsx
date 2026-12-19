@@ -1,6 +1,8 @@
-import { useRef, type RefObject } from 'react'
-import { useFrame } from '@react-three/fiber'
-import { Group } from 'three'
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useFrame, useLoader } from '@react-three/fiber'
+import { Group, AnimationMixer, Box3, Vector3, Mesh } from 'three'
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
 export interface PlayerPose {
   x: number
@@ -24,7 +26,7 @@ function Capsule({ radius, length, color, y = 0 }: { radius: number; length: num
   </mesh>
 }
 
-export function PlayerCharacter({ pose }: { pose: RefObject<PlayerPose> }) {
+function PrimitiveCharacter({ pose }: { pose: RefObject<PlayerPose> }) {
   const root = useRef<Group>(null)
   const torso = useRef<Group>(null)
   const leftArm = useRef<Group>(null)
@@ -77,4 +79,53 @@ export function PlayerCharacter({ pose }: { pose: RefObject<PlayerPose> }) {
       </group>
     </group>)}
   </group>
+}
+
+function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
+  const source=useLoader(FBXLoader, `${import.meta.env.BASE_URL}characters/Casual_Hoodie.fbx`)
+  const root=useRef<Group>(null)
+  const {model,mixer,clips}=useMemo(()=>{
+    const model=clone(source)
+    model.updateMatrixWorld(true)
+    const box=new Box3().setFromObject(model), size=box.getSize(new Vector3()), center=box.getCenter(new Vector3())
+    const scale=1.75/Math.max(.001,size.y)
+    model.scale.multiplyScalar(scale)
+    model.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale)
+    model.traverse(o=>{if(o instanceof Mesh){o.castShadow=true;o.receiveShadow=true}})
+    const mixer=new AnimationMixer(model)
+    const clips=source.animations.map(clip=>{
+      const copy=clip.clone()
+      // Gameplay owns translation; keep locomotion in place.
+      copy.tracks=copy.tracks.filter(t=>!(/(?:hips|pelvis|root).*\.position$/i.test(t.name)))
+      return copy
+    })
+    return {model,mixer,clips}
+  },[source])
+  const current=useRef<ReturnType<AnimationMixer['clipAction']>|null>(null)
+  useEffect(()=>()=>{mixer.stopAllAction();mixer.uncacheRoot(model)},[mixer,model])
+  useFrame((_,dt)=>{
+    const p=pose.current;if(!root.current)return
+    root.current.position.set(p.x,p.y,p.z);root.current.rotation.y=p.yaw
+    const match=(re:RegExp)=>clips.find(c=>re.test(c.name))
+    const idle=match(/idle/i)??clips[0]
+    const clip=p.seated?match(/sit|drive/i)??idle:p.airborne?match(/jump/i)??idle:p.speed>2.5?match(/(?:^|[|_ ])run$/i)??match(/run/i)??idle:p.speed>.15?match(/walk/i)??idle:idle
+    if(clip){
+      const next=mixer.clipAction(clip)
+      if(current.current!==next){current.current?.fadeOut(.18);next.reset().fadeIn(.18).play();current.current=next}
+    }
+    mixer.update(Math.min(dt,.1))
+  })
+  return <group ref={root}><primitive object={model}/></group>
+}
+
+export function PlayerCharacter({pose}:{pose:RefObject<PlayerPose>}) {
+  const [available,setAvailable]=useState(false)
+  useEffect(()=>{
+    let live=true
+    fetch(`${import.meta.env.BASE_URL}characters/Casual_Hoodie.fbx`,{method:'HEAD'}).then(r=>{
+      if(live&&r.ok&&!r.headers.get('content-type')?.includes('text/html'))setAvailable(true)
+    }).catch(()=>{})
+    return()=>{live=false}
+  },[])
+  return available?<Suspense fallback={<PrimitiveCharacter pose={pose}/>}><RiggedCharacter pose={pose}/></Suspense>:<PrimitiveCharacter pose={pose}/>
 }
