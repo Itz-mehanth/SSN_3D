@@ -129,6 +129,8 @@ export function SocialHud({
         <button
           type="button"
           className="mp-pill"
+          style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}}
+          aria-label={mpSnapshot.status === "connected" ? `${mpSnapshot.onlineCount} online` : mpSnapshot.status}
           data-status={mpSnapshot.status}
           aria-pressed={panel === 'nearby'}
           onClick={() => setPanel((p) => (p === 'nearby' ? null : 'nearby'))}
@@ -136,10 +138,10 @@ export function SocialHud({
           <span className="mp-dot" aria-hidden="true" />
           <span data-testid="mp-status-text">
             {mpSnapshot.status === 'connected'
-              ? `${mpSnapshot.onlineCount} online`
+              ? mpSnapshot.onlineCount
               : mpSnapshot.status === 'connecting' || mpSnapshot.status === 'reconnecting'
-                ? 'Connecting…'
-                : 'Solo mode'}
+                ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 12a8 8 0 1 1-8-8"/><path d="M12 4h8v8"/></svg>
+                : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg>}
           </span>
         </button>
 
