@@ -136,3 +136,30 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
   }
   Object.assign(state, pose, { distance: state.distance + Math.abs(travel), blocked: false })
 }
+
+/** Pedestrian clearance uses a single circular footprint rather than the car's three probes. */
+export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
+  const margin = 0.32
+  return (x: number, z: number) => insideRing(x, z, boundary)
+    && !nearEdge(x, z, boundary, margin)
+    && !trunks.some(([tx, tz]) => (x - tx) ** 2 + (z - tz) ** 2 < 0.55 ** 2)
+    && !footprints.some(([outline, ...holes]) => nearEdge(x, z, outline, margin)
+      || (insideRing(x, z, outline) && !holes.some(hole => insideRing(x, z, hole) && !nearEdge(x, z, hole, margin))))
+}
+export interface WalkState { x: number; z: number; yaw: number; speed: number }
+export function stepWalk(state: WalkState, delta: number, forward: number, lateral: number,
+  cameraYaw: number, sprint: boolean, fits: (x: number, z: number) => boolean) {
+  const length = Math.hypot(forward, lateral)
+  state.speed = 0
+  if (!length) return
+  const dx = (Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * lateral) / Math.max(1, length)
+  const dz = (Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * lateral) / Math.max(1, length)
+  const dt = Math.min(0.05, Math.max(0, delta))
+  const speed = sprint ? 5.2 : 1.8
+  const x = state.x + dx * speed * dt
+  const z = state.z + dz * speed * dt
+  state.yaw = Math.atan2(dx, dz)
+  if (fits(x, z)) { state.x = x; state.z = z; state.speed = speed; return }
+  if (fits(x, state.z)) { state.x = x; state.speed = Math.abs(dx) * speed }
+  else if (fits(state.x, z)) { state.z = z; state.speed = Math.abs(dz) * speed }
+}
