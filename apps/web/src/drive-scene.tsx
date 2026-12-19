@@ -459,8 +459,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         camera.updateProjectionMatrix()
       }
     }
-    const ground=walkHeight(camera.position.x,camera.position.z)
-    camera.position.y=Math.max(camera.position.y,Number.isFinite(ground)?ground+.65:1.1,.85)
+    const cameraGround=walkHeight(camera.position.x,camera.position.z)
+    camera.position.y=Math.max(camera.position.y,Number.isFinite(cameraGround)?cameraGround+.65:1.1,.85)
     camera.lookAt(smoothTarget)
     reportClock.current += delta
     if (reportClock.current >= 0.12) {
