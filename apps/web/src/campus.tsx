@@ -149,6 +149,7 @@ export function CampusApp() {
   const sprintLock = useRef(false)
   const [destination, setDestination] = useState<Place>()
   const [navigationTarget,setNavigationTarget]=useState<Place>()
+  const [inspectedBuilding,setInspectedBuilding]=useState<Place>()
 
   useEffect(() => {
     const abort = new AbortController()
@@ -175,6 +176,25 @@ export function CampusApp() {
   ].map((place): [string, Place] => [place.id, place])).values()).sort((a,b) => a.name.localeCompare(b.name)) : [], [data])
   const focus = places.find(({ id }) => id === selected)
   const driving = view === 'drive'
+  const nearbyBuilding=useMemo(()=>{
+    if(!driving||drive.mode!=='walk'||!drive.position||!data)return undefined
+    const [x,z]=drive.position
+    let best:{place:Place;distance:number}|undefined
+    for(const place of places){
+      const building=data.buildings.find(b=>b.id===place.id)
+      if(!building)continue
+      const rings=building.model?[building.model.envelope]:building.polygons.map(p=>p[0])
+      let distance=Infinity
+      for(const ring of rings)for(let i=0;i<ring.length;i++){
+        const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1]
+        const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)))
+        distance=Math.min(distance,Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz))
+      }
+      if(distance<=8&&(!best||distance<best.distance))best={place,distance}
+    }
+    return best
+  },[driving,drive.mode,drive.position,data,places])
+  useEffect(()=>{if(!driving||photoMode||settingsOpen||nearbyBuilding?.place.id!==inspectedBuilding?.id)setInspectedBuilding(undefined)},[driving,photoMode,settingsOpen,nearbyBuilding?.place.id,inspectedBuilding?.id])
   const navigationDistance=drive.position&&navigationTarget?Math.hypot(navigationTarget.position[0]-drive.position[0],navigationTarget.position[1]-drive.position[1]):null
   const navigationAngle=drive.position&&navigationTarget?Math.atan2(navigationTarget.position[0]-drive.position[0],navigationTarget.position[1]-drive.position[1])-drive.yaw:0
   const [discovered,setDiscovered]=useState<string[]>(()=>{try{const v=JSON.parse(localStorage.getItem('ssn-discovered-v1')??'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}})
@@ -343,6 +363,9 @@ export function CampusApp() {
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
             {photoMode && <div style={{position:'absolute',bottom:'max(20px, env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',zIndex:60,display:'flex',gap:8,alignItems:'center',background:'#fff',borderRadius:20,padding:10,boxShadow:'0 8px 30px #30204430'}}><button onClick={()=>setPhotoMode(false)} style={{padding:10,border:0,background:'#eee9f7',borderRadius:12}}>Exit</button><button onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}} style={{padding:'10px 16px',border:0,background:'#7661a4',color:'#fff',borderRadius:12,whiteSpace:'nowrap'}}>Capture PNG</button>{photoError&&<span role="alert">{photoError}</span>}</div>}
+            {driving && !photoMode && !settingsOpen && nearbyBuilding && <div style={{position:'absolute',left:'50%',bottom:'max(112px, calc(env(safe-area-inset-bottom) + 100px))',transform:'translateX(-50%)',zIndex:36,maxWidth:'65%',width:280,background:'#fff',color:'#252333',borderRadius:18,padding:12,boxShadow:'0 8px 30px #30204430'}}>
+              {inspectedBuilding?<><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{inspectedBuilding.name}</strong><button aria-label="Close building information" onClick={()=>setInspectedBuilding(undefined)} style={{border:0,background:'transparent',fontSize:20}}>×</button></div><p style={{fontSize:12,color:'#726b83',margin:'8px 0'}}>Campus building · Exterior exploration</p><p style={{fontSize:12,margin:'8px 0'}}>Interior access is not available yet. Entrance locations and interiors require reference-based modelling.</p><button onClick={()=>{setNavigationTarget(inspectedBuilding);setInspectedBuilding(undefined)}} style={{border:0,borderRadius:10,padding:8,background:'#eee9f7',color:'#35264e'}}>Track location</button></>:<button onClick={()=>{const input=driveControls.current;input.keys.clear();input.touches.clear();input.stick=undefined;input.sprint=false;setInspectedBuilding(nearbyBuilding.place)}} style={{width:'100%',border:0,background:'transparent',textAlign:'left',color:'#252333'}}><span style={{display:'block',fontSize:10,color:'#7661a4',letterSpacing:1}}>NEARBY BUILDING · {Math.round(nearbyBuilding.distance)} m</span><strong>{nearbyBuilding.place.name}</strong><span style={{display:'block',fontSize:12,color:'#726b83'}}>Tap to inspect</span></button>}
+            </div>}
             <div style={{display:photoMode?'none':'contents'}} className="ssn-photo-ui">
             {driving && !settingsOpen && navigationTarget && navigationDistance!==null && <div style={{position:'absolute',top:discoveryToast?156:16,left:'50%',transform:'translateX(-50%)',zIndex:32,display:'flex',alignItems:'center',gap:10,background:'#fff',color:'#252333',padding:'8px 10px',borderRadius:18,boxShadow:'0 5px 20px #30204430',maxWidth:'55%',font:'600 12px system-ui'}}><svg viewBox="0 0 32 32" width="34" height="34" style={{flexShrink:0,background:'#e4dcf8',borderRadius:12,transform:'rotate('+navigationAngle+'rad)'}}><path d="M16 5 25 25 16 20 7 25Z" fill="#7661a4"/></svg><div style={{minWidth:0}}><div style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{navigationTarget.name}</div><span style={{color:'#726b83',fontSize:11}}>{navigationDistance<=22?'Destination nearby':Math.round(navigationDistance)+' m · direct distance'}</span></div><button aria-label="Stop navigation" onClick={()=>setNavigationTarget(undefined)} style={{border:0,background:'transparent',color:'#726b83',fontSize:20,padding:4}}>×</button></div>}
             {driving && !settingsOpen && discoveryToast && <div role="status" style={{position:'absolute',top:74,left:'50%',transform:'translateX(-50%)',zIndex:35,background:'#fff',color:'#252333',borderRadius:18,padding:'12px 18px',boxShadow:'0 8px 30px #30204430',textAlign:'center',pointerEvents:'none',maxWidth:'75%',font:'600 14px system-ui'}}><span style={{display:'block',fontSize:11,color:'#7661a4',letterSpacing:1}}>LOCATION DISCOVERED</span>{discoveryToast}<span style={{display:'block',fontSize:11,color:'#726b83',marginTop:4}}>{discoveryCount} / {discoverable.length} locations</span></div>}
