@@ -144,6 +144,9 @@ export function CampusApp() {
   const [autoTier,setAutoTier]=useState<GraphicsTier>('low')
   const [renderEpoch,setRenderEpoch]=useState(0)
   const [contextLost,setContextLost]=useState(false)
+  const activeGraphicsCanvas=useRef<HTMLCanvasElement|null>(null)
+  const graphicsLossTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
+  useEffect(()=>()=>{activeGraphicsCanvas.current=null;if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)},[])
   const recoverGraphics=()=>{setQuality('low');setAutoTier('low');setContextLost(false);setRenderEpoch(v=>v+1)}
   const effectiveQuality=quality==='auto'?autoTier:quality
   useEffect(()=>{try{localStorage.setItem('ssn-graphics',quality)}catch{}},[quality])
@@ -374,7 +377,26 @@ export function CampusApp() {
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
             {data ? (
-              <Canvas key={(driving ? 'street' : 'map')+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl})=>{gl.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();setContextLost(true)},{once:true})}} orthographic={!driving} shadows={effectiveQuality==='low'?false:'percentage'}
+              <Canvas key={(driving ? 'street' : 'map')+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
+                  const canvas=gl.domElement
+                  activeGraphicsCanvas.current=canvas
+                  if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)
+                  setContextLost(false)
+                  canvas.addEventListener('webglcontextlost',event=>{
+                    if(activeGraphicsCanvas.current!==canvas||!canvas.isConnected)return
+                    event.preventDefault()
+                    if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)
+                    graphicsLossTimer.current=setTimeout(()=>{
+                      if(activeGraphicsCanvas.current===canvas&&canvas.isConnected&&gl.getContext().isContextLost())setContextLost(true)
+                    },1200)
+                  })
+                  canvas.addEventListener('webglcontextrestored',()=>{
+                    if(activeGraphicsCanvas.current!==canvas||!canvas.isConnected)return
+                    if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)
+                    setContextLost(false)
+                    invalidate()
+                  })
+                }} orthographic={!driving} shadows={effectiveQuality==='low'?false:'percentage'}
                 frameloop={driving ? 'always' : 'demand'} dpr={effectiveQuality==='low'?[0.65,0.9]:effectiveQuality==='ultra'?[1,2]:[1,1.35]}
                 camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
