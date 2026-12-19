@@ -311,6 +311,37 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
 landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })
+// Align the CDC frontage with the fountain's existing cardinal approach.
+{
+  const cdc=buildings.find(b=>b.id==='way/1435780748')?.model
+  const fountain=scenicSpots.find(p=>p.id==='water-fountain')
+  if(cdc&&fountain){
+    const [fx,fz]=fountain.position
+    const dx=cdc.center[0]-fx,dz=cdc.center[1]-fz
+    const axis=Math.abs(dx)>Math.abs(dz)?0:1
+    const side=1-axis
+    const shift=fountain.position[side]-cdc.center[side]
+    cdc.center[side]+=shift
+    cdc.envelope=cdc.envelope.map(p=>p.map((v,i)=>v+(i===side?shift:0)))
+    const direction=Math.sign(cdc.center[axis]-fountain.position[axis])
+    const edge=direction>0?Math.min(...cdc.envelope.map(p=>p[axis])):Math.max(...cdc.envelope.map(p=>p[axis]))
+    const start=fountain.position[axis]+direction*13
+    const end=edge
+    const point=(t,o)=>axis===0?[t,fz+o]:[fx+o,t]
+    const rect=(a,b,l,r)=>{const ring=[point(a,l),point(b,l),point(b,r),point(a,r)];return [[...ring,ring[0]]]}
+    if((end-start)*direction>1){
+      const path=rect(start,end,-1.2,1.2)
+      const paving=landscape.surfaces.find(s=>s.kind==='paving')
+      paving.polygons=polygonClipping.union(paving.polygons,path)
+      const grass=landscape.surfaces.find(s=>s.kind==='lawn')
+      const left=direction*(axis===0?-1:1)
+      grass.polygons=polygonClipping.difference(polygonClipping.union(grass.polygons,rect(start,end,Math.min(-1.2,left*13),Math.max(1.2,left*13))),paving.polygons,...buildings.map(b=>b.polygons))
+      for(let t=2;t<Math.abs(end-start)-1;t+=1.5)for(const o of [-1.75,1.75]){
+        landscape.vegetation.push({id:'cdc-approach-'+t+'-'+o,kind:'shrub',area:'cdc-approach',position:point(start+direction*t,o),heightM:.65,crownM:.8,yaw:0})
+      }
+    }
+  }
+}
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
   .map((polygon) => polygon.map((ring) => ring.map(rounded)))
