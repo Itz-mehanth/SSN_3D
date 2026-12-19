@@ -428,6 +428,32 @@ for (const route of routes.filter(r=>mainIds.has(r.id))) for (const line of rout
   }
 }
 for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key].length?polygonClipping.union(...dividedRoad[key]):[]
+// Aerial-photo-inspired mature canopy infill near existing roadside planting.
+// Conservative estimates: preserve mapped areas, the CDC pilot and all corridors.
+{
+  const existing=[...landscape.campusVegetation,...landscape.vegetation,...landscape.park.vegetation]
+  const seeds=landscape.campusVegetation.filter(p=>p.kind==='broadleaf')
+  const obstacles=[...buildings.flatMap(b=>[...b.polygons,...(b.model?.envelope?[[b.model.envelope]]:[])]),...areas.flatMap(a=>a.polygons??[]),...scenicSpots.flatMap(p=>p.outline),...landscape.surfaces.filter(s=>s.kind!=='lawn').flatMap(s=>s.polygons),...dividedRoad.sidewalk,...dividedRoad.median]
+  const segments=routes.flatMap(r=>r.lines.flatMap(l=>l.slice(1).map((b,i)=>[l[i],b,r.widthM/2+2])))
+  const distance=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],d=dx*dx+dz*dz,t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/d)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz)}
+  const inside=(p,poly)=>pointInRing(p,poly[0])&&!poly.slice(1).some(h=>pointInRing(p,h))
+  let state=19316
+  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+  const added=[]
+  for(const seed of seeds){
+    if(added.length>=650)break
+    for(let j=0;j<3;j++){
+      const angle=random()*Math.PI*2,offset=7+random()*13,crownM=7+random()*4
+      const p=rounded([seed.position[0]+Math.cos(angle)*offset,seed.position[1]+Math.sin(angle)*offset])
+      if(!inside(p,boundary)||pointInRing(p,landscape.contextRing))continue
+      if(obstacles.some(poly=>inside(p,poly)||poly.some(r=>r.slice(1).some((b,i)=>distance(p,r[i],b)<crownM*.45))))continue
+      if(segments.some(([a,b,w])=>distance(p,a,b)<w+crownM*.45))continue
+      if([...existing,...added].some(t=>Math.hypot(t.position[0]-p[0],t.position[1]-p[1])<Math.max(4,(t.crownM+crownM)*.32)))continue
+      added.push({id:'aerial-canopy-'+added.length,kind:'broadleaf',position:p,heightM:8+random()*6,crownM,yaw:random()*360,confidence:'aerial-pattern-estimate'})
+    }
+  }
+  landscape.campusVegetation.push(...added)
+}
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
