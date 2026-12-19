@@ -335,3 +335,9 @@ h1 span { display: block; }
 /* HUD itself passes through camera input, but its interaction button must receive taps. */
 .game-stage .drive-hud .game-interact { pointer-events: auto; touch-action: manipulation; cursor: pointer; }
 .game-stage .drive-hud .game-interact:active:not(:disabled) { background: #b9d0b6; transform: scale(.97); }
+
+.game-stage .game-stick{position:absolute;left:18px;bottom:0;width:116px;height:116px;border-radius:50%;background:#172b2599;border:2px solid #e0eee65c;touch-action:none;pointer-events:auto;display:grid;place-items:center}
+.game-stick-thumb{width:48px;height:48px;border-radius:50%;background:#dce8dfb0;border:1px solid #fff8;pointer-events:none}
+.game-stage .game-walk-actions{position:absolute;right:18px;bottom:0;display:flex;gap:12px;align-items:center;pointer-events:auto}
+.game-stage .game-walk-actions button{touch-action:none}
+@media(max-height:500px){.game-stage .game-stick{width:100px;height:100px}.game-stick-thumb{width:40px;height:40px}}

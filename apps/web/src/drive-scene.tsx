@@ -15,6 +15,7 @@ export interface DriveControls {
   zoom: number
   interact?: number
   sprint?: boolean
+  stick?: {forward:number; lateral:number}
 }
 export interface DriveReport {
   mode?: 'walk' | 'drive'
@@ -160,8 +161,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const axis = (plus: DriveAction, minus: DriveAction) => Number(actions.has(plus)) - Number(actions.has(minus))
     const dt = Math.min(delta, 0.2)
     const steps = Math.max(1, Math.ceil(dt / 0.04))
-    const throttle = axis('forward', 'reverse')
-    const steering = axis('left', 'right')
+    const throttle = input.stick?.forward ?? axis('forward', 'reverse')
+    const steering = input.stick?.lateral ?? axis('left', 'right')
     const interaction = input.interact ?? 0
     if (interaction !== lastInteract.current) {
       lastInteract.current = interaction
