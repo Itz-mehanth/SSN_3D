@@ -4,6 +4,7 @@ import { Box3, Group, Vector3, type Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js'
+import type { CampusData, Point } from './campus-scene'
 const base=`${import.meta.env.BASE_URL}vehicles/`
 const models=[
  ['cars/NormalCar1.obj',4.5],['cars/NormalCar2.obj',4.5],['cars/SUV.obj',4.8],
@@ -54,18 +55,40 @@ class VehicleBoundary extends Component<{children:ReactNode;length:number;path:s
  componentDidCatch(error:unknown){console.error('Vehicle asset failed:',this.props.path,error)}
  render(){return this.state.failed?<VehiclePlaceholder length={this.props.length}/>:this.props.children}
 }
-export function ParkedVehicles({spawn,fits,height}:{spawn:{x:number;z:number};fits:(x:number,z:number)=>boolean;height:(x:number,z:number)=>number}){
+function inside(x:number,z:number,ring:Point[]){
+ let hit=false
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [a,b]=ring[i],[u,v]=ring[j]
+  if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)hit=!hit
+ }return hit
+}
+export function ParkedVehicles({spawn,fits,height,data}:{spawn:{x:number;z:number};fits:(x:number,z:number)=>boolean;height:(x:number,z:number)=>number;data:CampusData}){
  const spots=useMemo(()=>{
  const result:{path:string;length:number;x:number;y:number;z:number;yaw:number}[]=[]
- for(const [path,length] of models){
-  for(let i=0;i<480;i++){
-   const angle=i*2.399963,radius=14+Math.floor(i/24)*5,x=spawn.x+Math.sin(angle)*radius,z=spawn.z+Math.cos(angle)*radius
-   const yaw=angle+Math.PI/2
-   if(result.some(p=>Math.hypot(p.x-x,p.z-z)<(p.length+length)/2+2))continue
-   if(![-1,0,1].every(a=>[-1,0,1].every(b=>fits(x+a*1.3*Math.cos(yaw)+b*length/2*Math.sin(yaw),z-a*1.3*Math.sin(yaw)+b*length/2*Math.cos(yaw)))))continue
-   result.push({path,length,x,y:height(x,z),z,yaw});break
+ const paved=data.landscape.surfaces.filter(s=>s.kind==='paving').flatMap(s=>s.polygons)
+ const fountain=data.scenicSpots.find(s=>s.id==='water-fountain')?.position
+ const anchors:Point[]=[fountain??[spawn.x,spawn.z],[spawn.x,spawn.z]]
+ const candidates:{x:number;z:number;yaw:number;zone:number;score:number}[]=[]
+ for(let zone=0;zone<anchors.length;zone++){
+  const [ax,az]=anchors[zone]
+  for(let row=-12;row<=12;row++)for(let col=-18;col<=18;col++){
+   const x=ax+col*3.6,z=az+row*12
+   candidates.push({x,z,yaw:0,zone,score:Math.hypot(x-ax,z-az)})
   }
- }return result
- },[spawn.x,spawn.z,fits,height])
+ }
+ candidates.sort((a,b)=>a.score-b.score)
+ for(const [index,[path,length]] of models.entries()){
+  const zone=index<7?0:1
+  const width=index===7||index===8?.9:2.6
+  for(const p of candidates.filter(p=>p.zone===zone)){
+   if(Math.hypot(p.x-spawn.x,p.z-spawn.z)<8)continue
+   if(result.some(q=>Math.abs(q.x-p.x)<3.4&&Math.abs(q.z-p.z)<(q.length+length)/2+1.5))continue
+   const samples=[-1,0,1].flatMap(a=>[-1,0,1].map(b=>[p.x+a*(width/2+.35),p.z+b*(length/2+.5)] as Point))
+   if(!samples.every(([x,z])=>fits(x,z)&&paved.some(([outer,...holes])=>inside(x,z,outer)&&!holes.some(h=>inside(x,z,h)))))continue
+   result.push({path,length,x:p.x,z:p.z,y:height(p.x,p.z),yaw:p.yaw});break
+  }
+ }
+ return result
+ },[spawn.x,spawn.z,fits,height,data])
  return <>{spots.map(p=><group key={p.path} position={[p.x,p.y,p.z]} rotation={[0,p.yaw,0]}><VehicleBoundary path={p.path} length={p.length}><Suspense fallback={<VehiclePlaceholder length={p.length}/>}>{p.path.endsWith('.obj')?<Obj path={p.path} length={p.length}/>:<Glb path={p.path} length={p.length}/>}</Suspense></VehicleBoundary></group>)}</>
 }
