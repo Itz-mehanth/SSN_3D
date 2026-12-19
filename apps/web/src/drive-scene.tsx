@@ -35,7 +35,7 @@ const displayPoint = (x: number, z: number): Point => [Math.round(x * 100) / 100
 const displayHeading = (angle: number) => Math.round(angle * 1000) / 1000
 export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, yaw: 0, blocked: false,
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
-const carUrl = `${import.meta.env.BASE_URL}world/vehicles/campus-car.glb`
+const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 
 export function CampusDrive({ data, destination, controls, reset, onReport, onZoom }: {
   data: CampusData
@@ -96,7 +96,10 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const lastReport = useRef(idleDrive)
   const target = useMemo(() => new Vector3(), [])
   const { model, wheels, doors } = useMemo(() => {
-    const model = scene.clone()
+    const model = new Group()
+    const body = scene.clone()
+    body.scale.setScalar(0.72)
+    model.add(body)
     model.updateMatrixWorld(true)
     model.traverse((object) => {
       if (object instanceof Mesh) {
@@ -104,15 +107,13 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         object.receiveShadow = true
       }
     })
-    const wheels = ['fl', 'fr', 'rl', 'rr'].flatMap((corner) => {
-      const tire = model.getObjectByName(`wheel_${corner}`)
-      const hub = model.getObjectByName(`hub_${corner}`)
-      if (!tire || !hub) return []
-      const pivot = new Group()
-      new Box3().setFromObject(tire, true).getCenter(pivot.position)
+    const wheels = ['FL','FR','RL','RR'].flatMap(corner=>{
+      const tire=model.getObjectByName(`Wheel_${corner}`)
+      if(!tire)return []
+      const pivot=new Group()
+      new Box3().setFromObject(tire,true).getCenter(pivot.position)
       model.add(pivot)
       pivot.attach(tire)
-      pivot.attach(hub)
       return [pivot]
     })
     const doors = [-1,1].map(side => {
@@ -214,7 +215,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     suspensionHeight.current += (rideHeight(x, z) - suspensionHeight.current) * (1 - Math.exp(-dt * 15))
     model.position.set(x, suspensionHeight.current + 0.002, z)
     model.rotation.y = yaw
-    for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.28
+    for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.2448
 
     const view = cameraView.current
     view.orbit += input.orbit
