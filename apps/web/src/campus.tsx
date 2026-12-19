@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { CampusScene, mapColors, type CampusData, type MapView, type Place } from './campus-scene'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
+import { MovementStick } from './movement-stick'
 import { DriveMap } from './drive-map'
 
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
@@ -117,6 +118,7 @@ export function CampusApp() {
       input.pitch = 0
       input.zoom = 0
       input.sprint = false
+      input.stick = undefined
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
@@ -274,8 +276,9 @@ export function CampusApp() {
               <button type="button" aria-label="Zoom out" onClick={() => { driveControls.current.zoom += 0.24 }}>−</button>
             </div>}
             {data && driving && <div className="drive-touch-controls" aria-label="On-screen movement controls">
-              <div className="game-steering">{pedal('Turn left','left','‹')}{pedal('Turn right','right','›')}</div>
-              <div className="game-pedals">{pedal(drive.mode==='walk'?'Jump':'Brake','brake',drive.mode==='walk'?'↟':'■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div>
+              {drive.mode==='walk'?<MovementStick controls={driveControls}/>:<><div className="game-steering">{pedal('Turn left','left','‹')}{pedal('Turn right','right','›')}</div>
+              <div className="game-pedals">{pedal(drive.mode==='walk'?'Jump':'Brake','brake',drive.mode==='walk'?'↟':'■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div></>}
+              {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake','↟')}<button type="button" className="game-pedal" aria-label="Sprint" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);driveControls.current.sprint=true}} onLostPointerCapture={()=>{driveControls.current.sprint=false}} onPointerUp={()=>{driveControls.current.sprint=false}} onPointerCancel={()=>{driveControls.current.sprint=false}}>RUN</button></div>}
             </div>}
             {data && driving && <button className="game-audio" type="button" aria-label={audio.enabled ? "Mute sound" : "Enable sound"} aria-pressed={audio.enabled} onClick={audio.toggle}>{audio.enabled ? "Sound on" : "Sound off"}</button>}
             {data && driving && <button className="game-reset" type="button" aria-label="Reset vehicle" onClick={()=>goTo()}>↻</button>}
