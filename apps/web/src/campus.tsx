@@ -34,16 +34,16 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
       .ssn-ink-splash .ink-letter{stroke-dasharray:1;stroke-dashoffset:1;animation:ink-write 1.05s cubic-bezier(.45,0,.25,1) forwards}
       .ssn-ink-splash .ink-letter:nth-child(2){animation-delay:.18s}
       .ssn-ink-splash .ink-letter:nth-child(3){animation-delay:.34s}
-      .ssn-ink-splash .ink-drop{transform-box:fill-box;transform-origin:center;animation:ink-gather 1.25s cubic-bezier(.25,.7,.25,1) both}
-      .ssn-ink-exit{animation:ink-exit .65s ease both;pointer-events:none}
-      @keyframes ink-write{0%{stroke-dashoffset:1;stroke-width:25}70%{stroke-width:17}100%{stroke-dashoffset:0;stroke-width:15}}
+      .ssn-ink-splash .ink-drop{transform-box:fill-box;transform-origin:center;will-change:transform,opacity;animation:ink-gather 1.25s cubic-bezier(.25,.7,.25,1) both}
+      .ssn-ink-exit{animation:ink-exit .65s ease both;pointer-events:none;will-change:opacity}
+      @keyframes ink-write{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}}
       @keyframes ink-gather{0%{transform:translate(var(--dx),var(--dy)) scale(1.5);opacity:0}15%{opacity:1}65%{opacity:1;transform:translate(0,0) scale(1)}100%{transform:translate(0,0) scale(0);opacity:0}}
-      @keyframes ink-exit{to{opacity:0;transform:scale(1.035)}}
+      @keyframes ink-exit{to{opacity:0}}
       @media(prefers-reduced-motion:reduce){.ssn-ink-splash .ink-letter{animation:none;stroke-dashoffset:0;stroke-width:15}.ssn-ink-splash .ink-drop{display:none}.ssn-ink-exit{animation:none;opacity:0}}
     `}</style>
     <svg viewBox="0 0 300 120" aria-hidden="true">
-      <defs><filter id="ssn-ink-merge" x="-100%" y="-150%" width="300%" height="400%"><feGaussianBlur stdDeviation="3.2"/><feColorMatrix type="matrix" values="0 0 0 0 0.04  0 0 0 0 0.04  0 0 0 0 0.04  0 0 0 25 -11"/></filter></defs>
-      <g filter="url(#ssn-ink-merge)" fill="none" stroke="#111" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round">
+      
+      <g fill="none" stroke="#111" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round">
         <path className="ink-letter" pathLength="1" d="M87 28C65 9 28 20 28 43C28 66 84 54 87 79C91 104 46 111 25 91"/>
         <path className="ink-letter" pathLength="1" d="M174 28C152 9 115 20 115 43C115 66 171 54 174 79C178 104 133 111 112 91"/>
         <path className="ink-letter" pathLength="1" d="M204 99V23L273 99V23"/>
