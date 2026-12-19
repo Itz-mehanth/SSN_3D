@@ -13,6 +13,7 @@ export interface BuildingModel {
   pivot: [number, number, number]
   scale: [number, number, number]
   envelope: Point[]
+  collisions?: Point[][]
   prefix?: string
   omit: string[]
 }
