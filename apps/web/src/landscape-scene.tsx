@@ -76,12 +76,12 @@ function surfaceTexture(texels: Uint8Array, size: number, color: boolean) {
   return texture
 }
 
-export function terrainTextures(kind: SurfaceKind | 'soil') {
-  const size = kind === 'asphalt' ? 384 : 128
+export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
+  const size = kind === 'asphalt' || park ? 384 : 128
   const texels = new Uint8Array(size * size * 4)
   const heights = new Uint8Array(texels.length)
   const roughness = new Uint8Array(texels.length)
-  const background = new Color(tone[kind])
+  const background = new Color(park ? '#c7b993' : tone[kind])
   const grout = new Color('#969990')
   const kerbYellow = new Color('#e6b72b')
   const kerbBlack = new Color('#292b29')
@@ -102,8 +102,9 @@ export function terrainTextures(kind: SurfaceKind | 'soil') {
         relief = 0.32 + aggregate * 0.28 + grain * 0.18
         rough = 0.76 + dust * 0.21
       } else if (kind === 'paving') {
-        const row = Math.floor(z / 16)
-        const seam = z % 16 < 1 || (x + row % 2 * 16) % 32 < 1
+        const row = Math.floor(z / (park ? 24 : 16))
+        const zig = park ? Math.round(4*Math.sin(z*Math.PI/12)) : 0
+        const seam = park ? z%24<2 || (x+row%2*16+zig+384)%32<2 : z % 16 < 1 || (x + row % 2 * 16) % 32 < 1
         const tile = ((Math.floor((x + row % 2 * 16) / 32) * 7 + row * 3) % 5) / 5
         const mottling = tileNoise(x * 12 / size, z * 12 / size, 12)
         pixel.copy(seam ? grout : background).multiplyScalar(0.94 + tile * 0.08 + grain * 0.035 + mottling * 0.045)
@@ -497,8 +498,8 @@ function CampusFurniture({ data, night = false }: { data: LandscapeData; night?:
   },[data])
   useEffect(()=>()=>geometry.meshes.forEach(g=>g?.dispose()),[geometry])
   return <>{geometry.meshes.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
-    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#c52f29','#185c40','#c9cbc7','#ce3933'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55} emissive={night&&i===2?'#ffe0a0':'#000000'} emissiveIntensity={night&&i===2?2.5:0}/>
-  </mesh>)}{night&&geometry.lightPoints.map(([x,z],i)=><mesh key={`pool-${i}`} position={[x+.58,.49,z]} rotation-x={-Math.PI/2}><circleGeometry args={[3.5,24]}/><meshBasicMaterial color="#ffd28a" transparent opacity={.09} depthWrite={false}/></mesh>)}</>
+    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#c52f29','#185c40','#c9cbc7','#ce3933'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55} emissive={night&&i===2?'#fff5df':'#000000'} emissiveIntensity={night&&i===2?2.5:0}/>
+  </mesh>)}{night&&geometry.lightPoints.map(([x,z],i)=><mesh key={`pool-${i}`} position={[x+.58,.49,z]} rotation-x={-Math.PI/2}><circleGeometry args={[3.5,24]}/><meshBasicMaterial color="#fff4d8" transparent opacity={.16} depthWrite={false}/></mesh>)}</>
 }
 
 
@@ -513,7 +514,7 @@ function ParkMedianDetails({ data }: { data: LandscapeData }) {
         const [ax,az]=ring[i-1], [bx,bz]=ring[i]
         const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
         if(len<0.01) continue
-        edging.push(new BoxGeometry(len,0.14,0.12).rotateY(-Math.atan2(dz,dx)).translate((ax+bx)/2,0.26,(az+bz)/2))
+        edging.push(new BoxGeometry(len,0.14,0.12).rotateY(-Math.atan2(dz,dx)).translate((ax+bx)/2,0.49,(az+bz)/2))
       }
       const minX=Math.min(...ring.map(p=>p[0])),maxX=Math.max(...ring.map(p=>p[0]))
       const minZ=Math.min(...ring.map(p=>p[1])),maxZ=Math.max(...ring.map(p=>p[1]))
@@ -529,12 +530,7 @@ function ParkMedianDetails({ data }: { data: LandscapeData }) {
         const x=(i+scatterSample(i,j,31)*0.35)*0.85,z=(j+scatterSample(i,j,32)*0.35)*0.85
         if(![[0,0],[0.24,0],[-0.24,0],[0,0.24],[0,-0.24]].every(([a,b])=>inside(x+a,z+b,ring)&&!polygon.slice(1).some(h=>inside(x+a,z+b,h))))continue
         if(data.park.vegetation.some(p=>Math.hypot(p.position[0]-x,p.position[1]-z)<0.7))continue
-        leaves.push(new SphereGeometry(0.24,8,5).scale(1,0.65,1).translate(x,0.32,z))
-        for(let k=0;k<3;k++){
-          const angle = k * 2.39996 + scatterSample(i,j,33) * 6.28
-          const flowerBatch = scatterSample(i,j,34) > 0.45 ? flowers : redFlowers
-          flowerBatch.push(new SphereGeometry(0.045,6,4).translate(x+Math.cos(angle)*0.13,0.48,z+Math.sin(angle)*0.13))
-        }
+        // Keep the island grass open around the cycads.
       }
     }
     return [edging,leaves,flowers,redFlowers].map(parts=>parts.length?mergeParts(parts):null)
@@ -589,6 +585,8 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
   })), [data])
+  const parkSurface=useMemo(()=>({geometry:surfaceGeometry(data.park.paths,'paving'),textures:terrainTextures('paving',true)}),[data])
+  useEffect(()=>()=>{parkSurface.geometry.dispose();Object.values(parkSurface.textures).forEach(t=>t.dispose())},[parkSurface])
   useEffect(() => () => {
     for (const { geometry, textures } of surfaces) {
       geometry.dispose()
@@ -604,6 +602,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
             roughness={1} />
         </mesh>
       ))}
+      <mesh geometry={parkSurface.geometry} position-y={.463} receiveShadow><meshStandardMaterial {...parkSurface.textures} bumpScale={.012} roughness={1}/></mesh>
       <Planting plants={data.vegetation} />
       <CampusFurniture data={data} night={night} />
       <ParkMedianDetails data={data} />
