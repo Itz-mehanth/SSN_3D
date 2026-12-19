@@ -56,6 +56,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const cameraDesired = useMemo(()=>new Vector3(),[])
   const cameraDirection = useMemo(()=>new Vector3(),[])
   const cameraSafeDistance = useRef(Infinity)
+  const cameraInitialized = useRef(false)
+  const smoothTarget = useMemo(() => new Vector3(), [])
   const playerGroup = useRef<Group>(null)
   const headlightTarget = useMemo(()=>{const o=new Object3D();o.position.set(0,.1,18);return o},[])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
@@ -162,6 +164,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     lastInteract.current = controls.current.interact ?? 0
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
     cameraView.current = { ...defaultView }
+    cameraInitialized.current = false
     for (const wheel of wheels) wheel.rotation.x = 0
     const initial: DriveReport = { ...idleDrive, position: displayPoint(spawn.x, spawn.z), yaw: displayHeading(spawn.yaw) }
     lastReport.current = initial
@@ -316,10 +319,27 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     // Keep the chase camera independent of decorative scene geometry.
     // Full-scene raycasts can hit vegetation, sky or the vehicle's own descendants.
     cameraSafeDistance.current=desiredDistance
-    camera.position.copy(cameraDesired)
+    const lookTarget = target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : rideHeight(px,pz)+1.25, pz + Math.cos(heading) * lead)
+    if (!cameraInitialized.current || camera.position.distanceTo(cameraDesired) > 120) {
+      camera.position.copy(cameraDesired)
+      smoothTarget.copy(lookTarget)
+      cameraInitialized.current = true
+    } else {
+      camera.position.lerp(cameraDesired, 1 - Math.exp(-dt * 12))
+      smoothTarget.lerp(lookTarget, 1 - Math.exp(-dt * 16))
+    }
+    if (camera instanceof PerspectiveCamera) {
+      const baseFov = size.width >= size.height ? 57 : 66
+      const speedBoost = onFoot ? 0 : Math.min(9, Math.abs(car.speed) * 0.35)
+      const nextFov = camera.fov + (baseFov + speedBoost - camera.fov) * (1 - Math.exp(-dt * 5))
+      if (Math.abs(nextFov - camera.fov) > 0.01) {
+        camera.fov = nextFov
+        camera.updateProjectionMatrix()
+      }
+    }
     const ground=walkHeight(camera.position.x,camera.position.z)
     camera.position.y=Math.max(camera.position.y,Number.isFinite(ground)?ground+.65:1.1,.85)
-    camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : rideHeight(px,pz)+1.25, pz + Math.cos(heading) * lead))
+    camera.lookAt(smoothTarget)
     reportClock.current += delta
     if (reportClock.current >= 0.12) {
       reportClock.current = 0
