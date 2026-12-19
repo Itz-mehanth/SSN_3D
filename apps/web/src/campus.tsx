@@ -189,7 +189,7 @@ export function CampusApp() {
   }, [driving])
 
   function pedal(label: string, direction: DriveAction, symbol?: string) {
-    return <button type="button" aria-label={label} style={symbol ? { touchAction: 'none', userSelect: 'none', minWidth: 48, minHeight: 48, borderRadius: 12, background: '#192c29dd', color: 'white', border: '1px solid #ffffff66', fontSize: 22 } : undefined}
+    return <button type="button" aria-label={label} className={symbol ? "game-pedal" : undefined}
       onPointerDown={(event) => {
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -212,7 +212,7 @@ export function CampusApp() {
           <h1>{driving ? 'Campus free roam' : landscape ? 'CDC landscape' : 'Campus overview'}</h1>
         </div>
         <section className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
-          <div ref={stageRef} className="map-stage" style={expanded ? { position: 'fixed', inset: 0, width: '100%', height: '100dvh', maxHeight: 'none', zIndex: 9999, borderRadius: 0 } : undefined} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
+          <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={expanded ? { position: 'fixed', inset: 0, width: '100%', height: '100dvh', maxHeight: 'none', zIndex: 9999, borderRadius: 0 } : undefined} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
             {data ? (
               <Canvas key={driving ? 'street' : 'map'} orthographic={!driving} shadows="percentage"
                 frameloop={driving ? 'always' : 'demand'} dpr={[1, 1.5]}
@@ -262,7 +262,7 @@ export function CampusApp() {
             {data && driving && (
               <div className="drive-hud">
                 <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h · {drive.mode === 'walk' ? 'On foot' : 'Driving'}</span></div>
-                <button type="button" disabled={drive.canEnter === false} onClick={() => { const input = driveControls.current; input.interact = (input.interact ?? 0) + 1 }}>{drive.mode === 'walk' ? 'Enter car (E)' : 'Exit car (E)'}</button>
+                <button className="game-interact" type="button" disabled={drive.canEnter === false} onClick={() => { const input = driveControls.current; input.interact = (input.interact ?? 0) + 1 }}>{drive.mode === 'walk' ? 'Enter car' : 'Exit car'}</button>
                 <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
               </div>
             )}
@@ -271,10 +271,11 @@ export function CampusApp() {
               <button type="button" aria-label="Zoom in" onClick={() => { driveControls.current.zoom -= 0.24 }}>+</button>
               <button type="button" aria-label="Zoom out" onClick={() => { driveControls.current.zoom += 0.24 }}>−</button>
             </div>}
-            {data && driving && <div className="drive-touch-controls" aria-label="On-screen driving controls" style={{ position: 'absolute', bottom: 65, left: 12, right: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'end', pointerEvents: 'none', zIndex: 3 }}>
-              <div style={{ display: 'flex', gap: 8, pointerEvents: 'auto' }}>{pedal('Turn left', 'left', '←')}{pedal('Turn right', 'right', '→')}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 48px)', gap: 8, pointerEvents: 'auto' }}>{pedal('Stop', 'brake', '■')}{pedal('Drive forward', 'forward', '↑')}{<button type="button" aria-label="Reset vehicle" style={{ minHeight: 48, borderRadius: 12 }} onClick={() => goTo()}>↻</button>}{pedal('Drive backward', 'reverse', '↓')}</div>
+            {data && driving && <div className="drive-touch-controls" aria-label="On-screen movement controls">
+              <div className="game-steering">{pedal('Turn left','left','‹')}{pedal('Turn right','right','›')}</div>
+              <div className="game-pedals">{pedal(drive.mode==='walk'?'Jump':'Brake','brake',drive.mode==='walk'?'↟':'■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div>
             </div>}
+            {data && driving && <button className="game-reset" type="button" aria-label="Reset vehicle" onClick={()=>goTo()}>↻</button>}
             {data && driving && <div className="drive-map-overlay"><DriveMap {...{ data, drive, places }} /></div>}
             {data && !driving && <>
               {!landscape && <div className="map-north" aria-label="True north"><span
