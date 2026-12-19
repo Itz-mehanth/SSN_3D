@@ -11,6 +11,11 @@ import type { DriveRoad } from './drive-model'
 import { StreetLight } from './street-light'
 import { CampusExterior, ExteriorFallback, type BuildingModel } from './campus-exterior'
 
+function MorningSky() {
+  const sky=useRef<import('three').Mesh>(null)
+  useFrame(({camera})=>sky.current?.position.copy(camera.position))
+  return <mesh ref={sky} frustumCulled={false} renderOrder={-1000}><sphereGeometry args={[450,32,16]}/><shaderMaterial side={1} depthWrite={false} vertexShader={`varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`} fragmentShader={`varying vec3 vDir;void main(){vec3 d=normalize(vDir);float h=max(d.y,0.);vec3 c=mix(vec3(.77,.86,.94),vec3(.18,.43,.76),pow(h,.55));float sun=max(dot(d,normalize(vec3(-.5,.65,-.4))),0.);c+=vec3(.18,.13,.06)*pow(sun,18.);gl_FragColor=vec4(c,1.);}`}/></mesh>
+}
 function SunsetSky() {
   const sky = useRef<import('three').Mesh>(null)
   useFrame(({camera})=>sky.current?.position.copy(camera.position))
@@ -285,8 +290,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
 }) {
   const driving = view === 'drive'
   const landscape = view === 'landscape' || driving
-  const night = driving && lighting === 'night'
-  const sunset = driving && lighting === 'sunset'
+  const night = view !== 'plan' && lighting === 'night'
+  const sunset = view !== 'plan' && lighting === 'sunset'
   const streetPavement = useMemo(() => view !== 'plan' ? terrainTextures('asphalt') : undefined, [view])
   const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
   const roadsideGround = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
@@ -351,7 +356,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
       <color attach="background" args={[night ? '#101c38' : sunset ? '#d99a7d' : driving ? '#dcecff' : '#ffffff']} />
-      {sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#c9a18e',0.0017]}/></>}
+      {driving && !night && !sunset && <MorningSky/>}
+      {driving && sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#c9a18e',0.0017]}/></>}
       <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#a9c4ef','#88745f',0.85] : driving ? ['#d9e9ff', '#82916a', 1.55]
         : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
       {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset ? <directionalLight position={[-120,14,-70]} color="#ffc28a" intensity={2.25} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight /> : landscape ? (
