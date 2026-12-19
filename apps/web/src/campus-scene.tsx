@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
-  CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  Group, CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -318,6 +318,47 @@ function CampusNightLights({data}:{data:CampusData}){
   return <>{Array.from({length:8},(_,i)=><pointLight key={i} ref={light=>{lights.current[i]=light}} intensity={0} decay={2}/>)}{fixtures.map((f,i)=><mesh key={i} position={[f.x,f.y,f.z]}><sphereGeometry args={[.12,6,4]}/><meshBasicMaterial color={f.color}/></mesh>)}</>
 }
 
+function CampusPedestrians({data,quality}:{data:CampusData;quality:'low'|'balanced'|'ultra'}){
+  const actors=useMemo(()=>{
+    const paths=data.routes.filter(r=>r.kind==='path').flatMap(r=>r.lines).map(line=>{
+      const segments=line.slice(1).map((b,i)=>({a:line[i],b,length:Math.hypot(b[0]-line[i][0],b[1]-line[i][1])})).filter(s=>s.length>.1)
+      return {segments,length:segments.reduce((n,s)=>n+s.length,0)}
+    }).filter(p=>p.length>=12)
+    const count=quality==='low'?8:quality==='ultra'?24:16
+    if(!paths.length)return []
+    return Array.from({length:count},(_,i)=>({path:paths[i%paths.length],offset:((i*37)%101)/101,speed:.85+(i%5)*.13,color:['#7588a6','#a36d5c','#e1c7a1','#607e71','#8c769b'][i%5]}))
+  },[data,quality])
+  const refs=useRef<(Group|null)[]>([])
+  useFrame(({clock,camera})=>{
+    actors.forEach((actor,i)=>{
+      const g=refs.current[i];if(!g)return
+      const {path,offset,speed}=actor
+      const progress=(clock.elapsedTime*speed+offset*path.length*2)%(path.length*2)
+      const reverse=progress>path.length
+      let distance=reverse?path.length*2-progress:progress
+      let segment=path.segments[path.segments.length-1]
+      for(const candidate of path.segments){segment=candidate;if(distance<=candidate.length)break;distance-=candidate.length}
+      const t=Math.max(0,Math.min(1,distance/segment.length))
+      const x=segment.a[0]+(segment.b[0]-segment.a[0])*t,z=segment.a[1]+(segment.b[1]-segment.a[1])*t
+      g.visible=Math.hypot(camera.position.x-x,camera.position.z-z)<65
+      if(!g.visible)return
+      g.position.set(x,.48,z)
+      g.rotation.y=Math.atan2(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])+(reverse?Math.PI:0)
+      const swing=Math.sin(clock.elapsedTime*speed*7+i)*.48
+      g.children[3].rotation.x=swing;g.children[4].rotation.x=-swing
+      g.children[5].rotation.x=-swing*.65;g.children[6].rotation.x=swing*.65
+    })
+  })
+  return <>{actors.map((a,i)=><group key={i} ref={g=>{refs.current[i]=g}} visible={false}>
+    <mesh position={[0,1.16,0]}><capsuleGeometry args={[.19,.37,3,6]}/><meshStandardMaterial color={a.color}/></mesh>
+    <mesh position={[0,1.64,0]}><sphereGeometry args={[.13,8,6]}/><meshStandardMaterial color={['#b67d56','#956143','#d2a17b'][i%3]}/></mesh>
+    <mesh position={[0,1.72,-.025]}><sphereGeometry args={[.135,8,5,0,Math.PI*2,0,Math.PI*.56]}/><meshStandardMaterial color="#302a26"/></mesh>
+    {[-1,1].map(side=><group key={'leg'+side} position={[side*.095,.83,0]}><mesh position={[0,-.36,0]}><capsuleGeometry args={[.075,.58,3,5]}/><meshStandardMaterial color="#384451"/></mesh><mesh position={[0,-.73,.045]}><boxGeometry args={[.15,.12,.25]}/><meshStandardMaterial color="#343337"/></mesh></group>)}
+    {[-1,1].map(side=><group key={'arm'+side} position={[side*.23,1.35,0]}><mesh position={[0,-.23,0]}><capsuleGeometry args={[.055,.38,3,5]}/><meshStandardMaterial color={a.color}/></mesh></group>)}
+    <mesh position={[0,1.19,-.19]}><boxGeometry args={[.28,.39,.16]}/><meshStandardMaterial color="#444a51"/></mesh>
+  </group>)}</>
+}
+
 function WorldLocationLabels({data}:{data:CampusData}){
   const labels=useMemo(()=>{
     const places=Array.from(new Map([...data.landmarks,...data.scenicSpots].map(p=>[p.id,p])).values())
@@ -503,6 +544,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       </mesh>
       {night && <CampusNightLights data={data} />}
       {driving && <WorldLocationLabels data={data}/>}
+      {driving && <CampusPedestrians data={data} quality={quality}/>}
       {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
