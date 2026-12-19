@@ -228,7 +228,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     } else if (walking.current) {
       const w = walker.current
       const bx = w.x, bz = w.z
-      for (let step=0;step<steps;step++) stepWalk(w,dt/steps,input.sprint ? 1 : throttle,input.sprint ? 0 : steering,walkHeading.current-cameraView.current.orbit,Boolean(input.sprint),
+      for (let step=0;step<steps;step++) stepWalk(w,dt/steps,throttle,steering,walkHeading.current-cameraView.current.orbit,Boolean(input.sprint),
         (px,pz)=>walkFits(px,pz)&&Math.hypot(px-car.x,pz-car.z)>1.5)
       walked.current += Math.hypot(w.x-bx,w.z-bz)
       car.speed = 0
