@@ -8,7 +8,7 @@ import type { CampusData, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
 import type { MovementState } from './multiplayer/types'
 
-export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake'
+export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake' | 'handbrake'
 export interface DriveControls {
   keys: Map<string, DriveAction>
   touches: Map<number, DriveAction>
@@ -235,7 +235,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       walked.current += Math.hypot(w.x-bx,w.z-bz)
       car.speed = 0
     } else {
-      for (let step=0;step<steps;step++) stepDrive(car,dt/steps,throttle,steering,actions.has('brake'),fits)
+      for (let step=0;step<steps;step++) stepDrive(car,dt/steps,throttle,steering,actions.has('brake'),fits,actions.has('handbrake'))
     }
     const { x, z, yaw } = car
     suspensionHeight.current += (rideHeight(x, z) - suspensionHeight.current) * (1 - Math.exp(-dt * 15))
