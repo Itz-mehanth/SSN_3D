@@ -17,7 +17,8 @@ Update this tracker after every implementation or validation session. Distinguis
 - [x] Commit walk/run hysteresis and smoothed speed-dependent animation cadence (4c90c59).
 - [ ] Validate foot sliding, clip naming, actual stride lengths and remote avatar transitions; tune nominal clip speeds from assets.
 - [ ] Review airborne steering.
-- [ ] Validate vehicle entry/exit and camera transitions.
+- [x] Commit eased vehicle door and character travel, ground-to-seat height interpolation (1f7e044).
+- [ ] Validate vehicle entry/exit, door alignment, camera transitions, seat position and remote representation.
 - [ ] Run typecheck, build:demo, unit and browser tests; capture desktop/mobile evidence.
 - [ ] Resolve PR mergeability and review before merging.
 
