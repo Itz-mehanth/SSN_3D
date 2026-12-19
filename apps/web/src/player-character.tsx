@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
-import { Group, AnimationMixer, Box3, Vector3, Mesh } from 'three'
+import { Group, AnimationMixer, Box3, Vector3, Mesh, MeshStandardMaterial, MeshPhongMaterial } from 'three'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
@@ -91,7 +91,18 @@ function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
     const scale=1.75/Math.max(.001,size.y)
     model.scale.multiplyScalar(scale)
     model.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale)
-    model.traverse(o=>{if(o instanceof Mesh){o.castShadow=true;o.receiveShadow=true}})
+    model.traverse(o=>{
+      if(!(o instanceof Mesh))return
+      o.castShadow=true;o.receiveShadow=true
+      const materials=Array.isArray(o.material)?o.material:[o.material]
+      const adjusted=materials.map(original=>{
+        const m=original.clone()
+        if(m instanceof MeshPhongMaterial){m.shininess=4;m.specular.setScalar(.035)}
+        if(m instanceof MeshStandardMaterial){m.roughness=.88;m.metalness=0}
+        return m
+      })
+      o.material=Array.isArray(o.material)?adjusted:adjusted[0]
+    })
     const mixer=new AnimationMixer(model)
     const clips=source.animations.map(clip=>{
       const copy=clip.clone()
