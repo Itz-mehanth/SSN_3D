@@ -31,6 +31,7 @@ export interface LandscapeData {
   surfaces: { kind: SurfaceKind; polygons: Polygon[] }[]
   vegetation: Plant[]
   campusVegetation: Plant[]
+  fountainSouthPath?: { start: Point; end: Point; widthM: number }
   cdcPergola?: { start: Point; end: Point; widthM: number }
   park: Place & { paths: Polygon[]; medians: Polygon[]; vegetation: Plant[] }
   grassPolygons: Polygon[]
@@ -646,6 +647,33 @@ function CdcFlowerBorders({data}:{data:LandscapeData}){
   return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#365c29','#527b35','#d63443','#efc448'][i]} roughness={.9}/></mesh>)}</>
 }
 
+/** Three-column concrete slabs with grass joints and slim pedestrian lamps. */
+function FountainApproachDetails({data,night}:{data:LandscapeData;night:boolean}){
+  const geometry=useMemo(()=>{
+    const p=data.fountainSouthPath
+    if(!p)return []
+    const dx=p.end[0]-p.start[0],dz=p.end[1]-p.start[1],len=Math.hypot(dx,dz)
+    if(len<.5)return []
+    const ux=dx/len,uz=dz/len,yaw=-Math.atan2(dz,dx)
+    const parts:BufferGeometry[][]=[[],[],[],[],[],[]]
+    const place=(g:BufferGeometry,t:number,y:number,o:number,k:number)=>parts[k].push(g.rotateY(yaw).translate(p.start[0]+ux*t-uz*o,y,p.start[1]+uz*t+ux*o))
+    place(new BoxGeometry(len,.025,p.widthM),len/2,.481,0,0)
+    const rows=Math.ceil(len/.72),step=len/rows,w=p.widthM/3
+    for(let i=0;i<rows;i++)for(let j=0;j<3;j++){
+      place(new BoxGeometry(step-.025,.035,w-.035),(i+.5)*step,.51,(j-1)*w,1+Math.floor(scatterSample(i,j,81)*3))
+    }
+    for(let t=4;t<len-2;t+=12){
+      const o=(Math.floor(t/12)%2?1:-1)*(p.widthM/2+.8)
+      place(new CylinderGeometry(.045,.065,3.4,8),t,1.89,o,4)
+      place(new CylinderGeometry(.24,.13,.12,12),t,3.65,o,4)
+      place(new CylinderGeometry(.16,.16,.075,12),t,3.56,o,5)
+    }
+    return parts.map(p=>p.length?mergeParts(p):null)
+  },[data])
+  useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
+  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#536b35','#b8ac91','#c3b69a','#bfb197','#657278','#eae9dc'][i]} roughness={.88} emissive={night&&i===5?'#fff2d3':'#000000'} emissiveIntensity={night&&i===5?2:0}/></mesh>)}</>
+}
+
 export function PilotLandscape({ data, street, night = false }: { data: LandscapeData; street: boolean; night?: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
@@ -670,6 +698,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
       <mesh geometry={parkSurface.geometry} position-y={.463} receiveShadow><meshStandardMaterial {...parkSurface.textures} bumpScale={.012} roughness={1}/></mesh>
       <Planting plants={data.vegetation} />
       <CdcFlowerBorders data={data} />
+      <FountainApproachDetails data={data} night={night} />
       <CampusFurniture data={data} night={night} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />
