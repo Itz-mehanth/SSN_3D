@@ -61,6 +61,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const lastInteract = useRef(0)
   const walkHeading = useRef(0)
   const walked = useRef(0)
+  const jump = useRef({height:0,velocity:0,held:false})
   const transition = useRef<{ entering: boolean; elapsed: number; side: number; x: number; z: number } | null>(null)
   const rideHeight = useMemo(() => {
     const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }
@@ -121,6 +122,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     transition.current = null
     doors.forEach(door => { if (door) door.rotation.y = 0 })
     walked.current = 0
+    jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
     cameraView.current = { ...defaultView }
@@ -155,7 +157,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       } else if (walking.current) {
         const w = walker.current
         const side = (w.x-car.x)*Math.cos(car.yaw)-(w.z-car.z)*Math.sin(car.yaw)>=0?1:-1
-        if (Math.hypot(w.x-car.x,w.z-car.z)<2.8) transition.current={entering:true,elapsed:0,side,x:w.x,z:w.z}
+        if (jump.current.height===0 && Math.hypot(w.x-car.x,w.z-car.z)<2.8) transition.current={entering:true,elapsed:0,side,x:w.x,z:w.z}
       } else if (Math.abs(car.speed)<0.35) {
         for (const side of [1,-1]) {
           const px = car.x+Math.cos(car.yaw)*side*1.6
@@ -207,11 +209,21 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     input.orbit = 0
     input.pitch = 0
     input.zoom = 0
+    const j = jump.current
+    const pressed = actions.has('brake')
+    if (walking.current && !transition.current) {
+      if (pressed && !j.held && j.height===0) j.velocity=4.2
+      for(let i=0;i<steps;i++) {
+        j.height=Math.max(0,j.height+j.velocity*dt/steps)
+        j.velocity=j.height>0 ? j.velocity-9.81*dt/steps : 0
+      }
+    } else {j.height=0;j.velocity=0}
+    j.held=pressed
     const w = walker.current
     const onFoot = walking.current
     const px = onFoot ? w.x : x, pz = onFoot ? w.z : z
     const heading = onFoot ? walkHeading.current : yaw
-    pose.current = {x:px,y:onFoot?rideHeight(px,pz):-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0}
+    pose.current = {x:px,y:onFoot?rideHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0}
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
       const travel = Math.max(0,Math.min(1,(t-0.25)/0.5))
