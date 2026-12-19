@@ -427,8 +427,10 @@ export function PlayerCharacter({
   avatar = 'kenney-medium',
   skinId = 'skater-masculine',
   shirtColor,
+  preview = false,
 }: {
   pose: RefObject<PlayerPose>
+  preview?: boolean
   avatar?: AvatarId
   skinId?: KenneySkinId
   shirtColor?: string
@@ -447,6 +449,11 @@ export function PlayerCharacter({
     }
   }, [avatar])
 
+  if (preview) {
+    return avatar === 'casual-hoodie'
+      ? <RiggedHoodieCharacter pose={pose} shirtColor={shirtColor} />
+      : <KenneyCharacter pose={pose} avatar={avatar} skinId={skinId} />
+  }
   if (avatar !== 'casual-hoodie') {
     return (
       <Suspense fallback={<PrimitiveCharacter pose={pose} shirtColor={shirtColor} />}>

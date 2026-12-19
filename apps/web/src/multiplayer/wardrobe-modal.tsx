@@ -27,6 +27,16 @@ function PreviewOrbit() {
   return null
 }
 
+function PreviewLoading({ onLoading }: { onLoading: (loading: boolean) => void }) {
+  useEffect(() => { onLoading(true) }, [onLoading])
+  return null
+}
+
+function PreviewReady({ onLoading }: { onLoading: (loading: boolean) => void }) {
+  useEffect(() => { onLoading(false) }, [onLoading])
+  return null
+}
+
 function PreviewStage({ appearance }: { appearance: PlayerAppearance }) {
   const pose = useRef<PlayerPose>({ x: 0, y: 0, z: 0, yaw: 0, speed: 0 })
   useFrame(({ clock }) => {
@@ -41,6 +51,7 @@ function PreviewStage({ appearance }: { appearance: PlayerAppearance }) {
         <meshStandardMaterial color="#e8e3f4" roughness={0.95} />
       </mesh>
       <PlayerCharacter
+        preview
         pose={pose}
         avatar={appearance.avatar}
         skinId={appearance.skin}
@@ -63,6 +74,7 @@ export function WardrobeModal({
   onClose: () => void
 }) {
   const [draft, setDraft] = useState<PlayerAppearance>(initial)
+  const [loading, setLoading] = useState(true)
   const [nameError, setNameError] = useState<string | null>(null)
 
   const submit = () => {
@@ -93,11 +105,17 @@ export function WardrobeModal({
         <div className="ssn-wardrobe-body">
           <div className="ssn-wardrobe-preview" aria-label="3D character preview (drag to rotate)">
             <Canvas camera={{ position: [0, 1.35, 2.75], fov: 40 }} dpr={[1, 1.5]}>
-              <Suspense fallback={null}>
+              <Suspense key={`${draft.avatar}:${draft.skin}`} fallback={<PreviewLoading onLoading={setLoading} />}>
                 <PreviewStage appearance={draft} />
+                <PreviewReady onLoading={setLoading} />
               </Suspense>
             </Canvas>
-            <span className="ssn-preview-hint">Drag to rotate</span>
+            {loading ? (
+              <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, background: 'linear-gradient(160deg, #eee9f7, #e6f0eb)', color: '#514765', pointerEvents: 'none' }}>
+                <progress aria-label="Loading character" style={{ width: 96, height: 5, accentColor: '#8c79bb' }} />
+                <strong style={{ fontSize: 13 }}>Loading character…</strong>
+              </div>
+            ) : <span className="ssn-preview-hint">Drag to rotate</span>}
           </div>
 
           <div className="ssn-wardrobe-form">
