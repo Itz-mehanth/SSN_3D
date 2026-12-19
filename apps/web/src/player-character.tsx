@@ -4,6 +4,8 @@ import {
   AnimationMixer,
   Box3,
   Group,
+  LoopOnce,
+  LoopRepeat,
   Mesh,
   MeshPhongMaterial,
   MeshStandardMaterial,
@@ -287,7 +289,11 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       const next = mixer.clipAction(clip)
       if (current.current !== next) {
         current.current?.fadeOut(0.18)
-        next.reset().fadeIn(0.18).play()
+        next.reset()
+        const jumping = Boolean(p.airborne) && /jump/i.test(clip.name)
+        next.setLoop(jumping ? LoopOnce : LoopRepeat, jumping ? 1 : Infinity)
+        next.clampWhenFinished = jumping
+        next.fadeIn(jumping ? 0.08 : 0.18).play()
         current.current = next
       }
     }
@@ -403,7 +409,11 @@ function KenneyCharacter({
       const next = mixer.clipAction(targetClip)
       if (currentAction.current !== next) {
         currentAction.current?.fadeOut(0.16)
-        next.reset().fadeIn(0.16).play()
+        next.reset()
+        const jumping = Boolean(p.airborne) && /jump/i.test(targetClip.name)
+        next.setLoop(jumping ? LoopOnce : LoopRepeat, jumping ? 1 : Infinity)
+        next.clampWhenFinished = jumping
+        next.fadeIn(jumping ? 0.08 : 0.16).play()
         currentAction.current = next
       }
     }
