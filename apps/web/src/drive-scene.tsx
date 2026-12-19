@@ -255,8 +255,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     if (walking.current && !transition.current) {
       if (pressed && !j.held && j.height===0) j.velocity=4.2
       for(let i=0;i<steps;i++) {
-        j.height=Math.max(0,j.height+j.velocity*dt/steps)
-        j.velocity=j.height>0 ? j.velocity-9.81*dt/steps : 0
+        const h = dt / steps
+        j.height = Math.max(0, j.height + j.velocity * h - 0.5 * 9.81 * h * h)
+        j.velocity = j.height > 0 ? j.velocity - 9.81 * h : 0
       }
     } else {j.height=0;j.velocity=0}
     j.held=pressed
