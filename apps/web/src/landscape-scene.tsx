@@ -393,9 +393,28 @@ function palmCrown() {
 
 type PlantMesh = ReturnType<typeof grownCrown>
 
-function PlantGroup({ plants, kind, model }: { plants: Plant[]; kind: PlantKind; model: PlantMesh }) {
+function PlantGroup({ plants, kind, model, wind = false }: { plants: Plant[]; kind: PlantKind; model: PlantMesh; wind?: boolean }) {
   const trunk = useRef<InstancedMesh>(null)
   const crown = useRef<InstancedMesh>(null)
+  const windTime=useMemo(()=>({value:0}),[])
+  const windShader=useMemo(()=> (shader: {uniforms:Record<string,{value:unknown}>;vertexShader:string})=>{
+    shader.uniforms.ssnWindTime=windTime
+    shader.vertexShader='uniform float ssnWindTime;\n'+shader.vertexShader
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 root=instanceMatrix[3].xyz;
+        float phase=root.x*.071+root.z*.053;
+        float gust=sin(ssnWindTime*1.15+phase)+.35*sin(ssnWindTime*2.3+phase*1.7);
+        float weight=smoothstep(.35,.95,position.y);
+        transformed.x+=gust*.009*weight;
+        transformed.z+=cos(ssnWindTime*.87+phase)*.006*weight;
+      #endif
+    `)
+  },[windTime])
+  useFrame(({clock,camera})=>{
+    if(wind && camera.type!=='OrthographicCamera' && crown.current?.parent?.visible)windTime.value=clock.elapsedTime
+  })
 
   useLayoutEffect(() => {
     if (!trunk.current || !crown.current) return
@@ -422,7 +441,7 @@ function PlantGroup({ plants, kind, model }: { plants: Plant[]; kind: PlantKind;
         <meshStandardMaterial color={kind === 'palm' ? '#aa9677' : '#78674b'} roughness={1} />
       </instancedMesh>
       <instancedMesh ref={crown} args={[model.crown, undefined, plants.length]} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.94} />
+        <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.94} onBeforeCompile={wind?windShader:undefined} customProgramCacheKey={()=>wind?"ssn-foliage-wind-v1":"ssn-foliage-static-v1"} />
       </instancedMesh>
     </>
   )
@@ -439,7 +458,7 @@ function BroadleafTile({plants,model,farModel}:{plants:Plant[];model:PlantMesh;f
     if(near.current)near.current.visible=!distant.current
     if(far.current)far.current.visible=distant.current
   })
-  return <><group ref={near}><PlantGroup plants={plants} kind="broadleaf" model={model}/></group><group ref={far} visible={false}><PlantGroup plants={plants} kind="broadleaf" model={farModel}/></group></>
+  return <><group ref={near}><PlantGroup plants={plants} kind="broadleaf" model={model} wind/></group><group ref={far} visible={false}><PlantGroup plants={plants} kind="broadleaf" model={farModel}/></group></>
 }
 function simplifiedBroadleaf():PlantMesh {
   const trunk=new CylinderGeometry(.025,.045,.65,5).translate(0,.325,0)
