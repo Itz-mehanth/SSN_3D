@@ -24,7 +24,9 @@ Update this tracker after every implementation or validation session. Distinguis
 
 ## Sprint 2 — vehicles and HUD
 - [ ] Audit existing vehicle physics and minimap.
-- [ ] Tune steering, traction, braking, suspension and drift.
+- [x] Audit stepDrive and commit analog throttle, tapered acceleration and speed-sensitive steering (d1245fd).
+- [ ] Validate steering radius, analog input, braking, reversing and collision regression.
+- [ ] Implement traction, suspension and drift refinements.
 - [ ] Complete shared passenger seats and disconnect cleanup.
 - [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
 
