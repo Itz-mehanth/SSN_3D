@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { useLoader } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
   Box3, CanvasTexture, Group, LOD, Mesh, Matrix4, BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
@@ -428,26 +428,58 @@ function PlantGroup({ plants, kind, model }: { plants: Plant[]; kind: PlantKind;
   )
 }
 
+function BroadleafTile({plants,model,farModel}:{plants:Plant[];model:PlantMesh;farModel:PlantMesh}) {
+  const near=useRef<Group>(null),far=useRef<Group>(null)
+  const center=useMemo(()=>new Vector3(plants.reduce((a,p)=>a+p.position[0],0)/plants.length,0,plants.reduce((a,p)=>a+p.position[1],0)/plants.length),[plants])
+  const radius=useMemo(()=>Math.max(...plants.map(p=>Math.hypot(p.position[0]-center.x,p.position[1]-center.z))),[plants,center])
+  const distant=useRef(false)
+  useFrame(({camera})=>{
+    const distance=Math.max(0,camera.position.distanceTo(center)-radius)
+    distant.current=camera.type==='OrthographicCamera'||distance>(distant.current?95:115)
+    if(near.current)near.current.visible=!distant.current
+    if(far.current)far.current.visible=distant.current
+  })
+  return <><group ref={near}><PlantGroup plants={plants} kind="broadleaf" model={model}/></group><group ref={far} visible={false}><PlantGroup plants={plants} kind="broadleaf" model={farModel}/></group></>
+}
+function simplifiedBroadleaf():PlantMesh {
+  const trunk=new CylinderGeometry(.025,.045,.65,5).translate(0,.325,0)
+  const parts:BufferGeometry[]=[]
+  const colors=['#527b35','#64883e','#42682e']
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*2/5
+    const g=new SphereGeometry(1,7,5).scale(.25,.19,.25).translate(Math.cos(a)*.19,.77+(i%2)*.035,Math.sin(a)*.19)
+    const c=new Color(colors[i%3]),rgb=[]
+    for(let j=0;j<g.getAttribute('position').count;j++)rgb.push(c.r,c.g,c.b)
+    g.setAttribute('color',new Float32BufferAttribute(rgb,3))
+    parts.push(g.toNonIndexed());g.dispose()
+  }
+  const crown=mergeParts(parts)
+  return {trunk,crown}
+}
+
 function PlantKindGroups({ plants, kind, compact, dense }: {
   plants: Plant[]; kind: PlantKind; compact: boolean; dense: boolean
 }) {
   const model = useMemo(() => kind === 'palm' ? palmCrown() : grownCrown(kind, compact, dense), [kind, compact, dense])
+  const farModel=useMemo(()=>kind==='broadleaf'?simplifiedBroadleaf():null,[kind])
+  useEffect(()=>()=>{farModel?.trunk.dispose();farModel?.crown.dispose()},[farModel])
   const groups = useMemo(() => {
     const byTile = new Map<string, Plant[]>()
     for (const plant of plants) {
       const [x, z] = plant.position
-      const key = compact ? `${Math.floor(x / 96)}:${Math.floor(z / 96)}` : 'pilot'
+      const tileSize=kind==='broadleaf'?48:96
+      const key = compact || kind==='broadleaf' ? `${Math.floor(x / tileSize)}:${Math.floor(z / tileSize)}` : 'pilot'
       const group = byTile.get(key) ?? []
       group.push(plant)
       byTile.set(key, group)
     }
     return [...byTile]
-  }, [plants, compact])
+  }, [plants, compact, kind])
   useEffect(() => () => {
     model.trunk?.dispose()
     model.crown.dispose()
   }, [model])
-  return groups.map(([key, tile]) => <PlantGroup key={key} kind={kind} model={model} plants={tile} />)
+  return groups.map(([key, tile]) => farModel ? <BroadleafTile key={key} plants={tile} model={model} farModel={farModel}/> : <PlantGroup key={key} kind={kind} model={model} plants={tile} />)
 }
 
 const fanPalmUrl=import.meta.env.BASE_URL+'vegetation/washingtonia-robusta-miami-fan-palm-trio-willitblender.glb'
