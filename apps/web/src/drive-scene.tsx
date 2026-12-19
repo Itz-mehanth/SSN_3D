@@ -4,6 +4,7 @@ import { Box3, Group, Mesh, PerspectiveCamera, Vector3, Raycaster, Object3D } fr
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, stepCombat, punchTargets } from './combat-model'
+import { ParkedVehicles } from './parked-vehicles'
 import { CampusPedestrians } from './campus-pedestrians'
 import { PracticeRagdoll } from './practice-ragdoll'
 import { PlayerCharacter, type PlayerPose } from './player-character'
@@ -491,5 +492,5 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   })
 
   const localAppearance = multiplayer?.getAppearance()
-  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group><group ref={practiceAvatarGroup}><PlayerCharacter pose={practicePose} avatar="kenney-medium" /></group><PracticeRagdoll pose={practicePose} reaction={practice} /><CampusPedestrians spawn={spawn} fits={walkFits} height={walkHeight} vehicle={state} /></> : null
+  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group><group ref={practiceAvatarGroup}><PlayerCharacter pose={practicePose} avatar="kenney-medium" /></group><PracticeRagdoll pose={practicePose} reaction={practice} /><CampusPedestrians spawn={spawn} fits={walkFits} height={walkHeight} vehicle={state} /><ParkedVehicles spawn={spawn} fits={walkFits} height={walkHeight} /></> : null
 }
