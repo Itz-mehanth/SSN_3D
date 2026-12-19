@@ -160,10 +160,11 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         const w = walker.current
         const side = (w.x-car.x)*Math.cos(car.yaw)-(w.z-car.z)*Math.sin(car.yaw)>=0?1:-1
         if (jump.current.height===0 && Math.hypot(w.x-car.x,w.z-car.z)<2.8) transition.current={entering:true,elapsed:0,side,x:w.x,z:w.z}
-      } else if (Math.abs(car.speed)<0.35) {
-        for (const side of [1,-1]) {
-          const px = car.x+Math.cos(car.yaw)*side*1.6
-          const pz = car.z-Math.sin(car.yaw)*side*1.6
+      } else if (Math.abs(car.speed)<0.8) {
+        car.speed = 0
+        for (const [side, lateral, longitudinal] of [[1,1.6,0],[-1,1.6,0],[1,2.1,0],[-1,2.1,0],[1,1.6,-1.2],[-1,1.6,-1.2],[1,1.6,1.2],[-1,1.6,1.2],[1,0,-2.3],[1,0,2.3]]) {
+          const px = car.x+Math.cos(car.yaw)*side*lateral+Math.sin(car.yaw)*longitudinal
+          const pz = car.z-Math.sin(car.yaw)*side*lateral+Math.cos(car.yaw)*longitudinal
           if (!walkFits(px,pz)) continue
           walker.current = {x:px,z:pz,yaw:car.yaw,speed:0}
           transition.current = {entering:false,elapsed:0,side,x:px,z:pz}
@@ -247,7 +248,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         mode: onFoot ? 'walk' : 'drive',
         airborne: j.height > 0,
         doorMoving: !!transition.current,
-        canEnter: !transition.current && (onFoot ? Math.hypot(px-x,pz-z)<2.8 : Math.abs(car.speed)<0.35),
+        canEnter: !transition.current && (onFoot ? Math.hypot(px-x,pz-z)<2.8 : Math.abs(car.speed)<0.8),
         speed: Math.round(Math.abs(onFoot ? w.speed : car.speed) * 3.6),
         distance: Math.round((car.distance + walked.current) * 10) / 10,
         position: displayPoint(px, pz),
