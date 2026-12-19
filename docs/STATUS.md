@@ -2,6 +2,14 @@
 
 The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
 
+## Phase 1 Multiplayer (Supabase Realtime Broadcast & Presence)
+
+- **Client & Auth (`apps/web/src/multiplayer/supabase-client.ts`)**: Pinned `@supabase/supabase-js`, configured with anonymous authentication (`signInAnonymously()`), persistent sessions, and graceful single-player fallback (`Solo mode`) when `VITE_SUPABASE_ANON_KEY` is not provided.
+- **Realtime Sync (`apps/web/src/multiplayer/network.ts`, `types.ts`)**: Adaptive movement broadcasting (up to 10 Hz when moving, 0.5 Hz idle heartbeat, immediate publish on mode/state change) over Supabase Realtime Broadcast + Presence on `ssn-campus-main`. Incoming payloads are schema-validated, bounds-checked, and per-sender rate-limited; stale peers are pruned automatically, and disconnects trigger exponential-backoff reconnection.
+- **Remote Rendering (`apps/web/src/multiplayer/remote-players.tsx`)**: Smooth position/rotation interpolation with teleport snapping (`>15 m`), shared `Casual_Hoodie.fbx` skeletal animation (`idle`, `walk`, `run`, `jump`, `seated`), independent remote `race-car-01.glb` vehicles, and floating name labels.
+- **Database / RLS (`supabase/migrations/20261219_realtime_rls.sql`)**: Continuous movement is never written to PostgreSQL; RLS policies authorize `authenticated` (including anonymous) users for `ssn-campus-*` Realtime topics and optional `public.player_profiles`.
+- **Verification**: `npm.cmd run build:demo`, `node --test tests/integration/multiplayer.test.mjs` (2/2 passed), and `npx.cmd --no-install playwright test apps/web/tests/multiplayer.spec.mjs` (passed across desktop & mobile viewports with zero console/page errors).
+
 ## Reference-grounded Sculta reconstructions & CSE pedestrian corridor
 
 - **CSE pedestrian corridor (`way/384463572`)**: Reclassified to pedestrian `path` (`4 m` width, `access: foot`), excluded from `driveRoads` so vehicles do not route on it, with continuous alternating grooved concrete paving, clipped low hedges, shade canopy trees, localized `LIBRARY` / `CENTRAL SEMINAR HALL` cyan-blue signs, and concrete benches.

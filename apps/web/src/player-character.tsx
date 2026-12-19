@@ -26,7 +26,7 @@ function Capsule({ radius, length, color, y = 0 }: { radius: number; length: num
   </mesh>
 }
 
-function PrimitiveCharacter({ pose }: { pose: RefObject<PlayerPose> }) {
+function PrimitiveCharacter({ pose, shirtColor = shirt }: { pose: RefObject<PlayerPose>; shirtColor?: string }) {
   const root = useRef<Group>(null)
   const torso = useRef<Group>(null)
   const leftArm = useRef<Group>(null)
@@ -61,13 +61,13 @@ function PrimitiveCharacter({ pose }: { pose: RefObject<PlayerPose> }) {
   })
   return <group ref={root}>
     <group ref={torso}>
-      <mesh position={[0,1.19,0]} castShadow><boxGeometry args={[0.36,0.43,0.22]}/><meshStandardMaterial color={shirt} roughness={0.9}/></mesh>
+      <mesh position={[0,1.19,0]} castShadow><boxGeometry args={[0.36,0.43,0.22]}/><meshStandardMaterial color={shirtColor} roughness={0.9}/></mesh>
       <Capsule radius={0.065} length={0.06} color={skin} y={1.45}/>
       <mesh position={[0,1.61,0]} castShadow><sphereGeometry args={[0.115,16,12]}/><meshStandardMaterial color={skin}/></mesh>
       <mesh position={[0,1.675,-0.012]} castShadow><sphereGeometry args={[0.118,16,10,0,Math.PI*2,0,Math.PI*0.56]}/><meshStandardMaterial color="#28221f"/></mesh>
       <mesh position={[0,1.22,-0.17]} castShadow><boxGeometry args={[0.28,0.36,0.15]}/><meshStandardMaterial color="#253e36" roughness={0.95}/></mesh>
       {[-1,1].map(side=><group key={side} ref={side<0?leftArm:rightArm} position={[side*0.23,1.37,0]}>
-        <Capsule radius={0.072} length={0.13} color={shirt} y={-0.09}/>
+        <Capsule radius={0.072} length={0.13} color={shirtColor} y={-0.09}/>
         <Capsule radius={0.052} length={0.23} color={skin} y={-0.29}/>
       </group>)}
     </group>
@@ -81,7 +81,7 @@ function PrimitiveCharacter({ pose }: { pose: RefObject<PlayerPose> }) {
   </group>
 }
 
-function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
+function RiggedCharacter({pose, shirtColor}:{pose:RefObject<PlayerPose>; shirtColor?: string}) {
   const source=useLoader(FBXLoader, `${import.meta.env.BASE_URL}characters/Casual_Hoodie.fbx`)
   const root=useRef<Group>(null)
   const {model,mixer,clips}=useMemo(()=>{
@@ -99,6 +99,9 @@ function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
         const m=original.clone()
         if(m instanceof MeshPhongMaterial){m.shininess=4;m.specular.setScalar(.035)}
         if(m instanceof MeshStandardMaterial){m.roughness=.88;m.metalness=0}
+        if(shirtColor && /shirt|hoodie|top|torso|body/i.test(o.name + ' ' + m.name) && 'color' in m){
+          m.color.set(shirtColor).lerp(m.color, 0.35)
+        }
         return m
       })
       o.material=Array.isArray(o.material)?adjusted:adjusted[0]
@@ -111,7 +114,7 @@ function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
       return copy
     })
     return {model,mixer,clips}
-  },[source])
+  },[source, shirtColor])
   const current=useRef<ReturnType<AnimationMixer['clipAction']>|null>(null)
   useEffect(()=>()=>{mixer.stopAllAction();mixer.uncacheRoot(model)},[mixer,model])
   useFrame((_,dt)=>{
@@ -130,7 +133,7 @@ function RiggedCharacter({pose}:{pose:RefObject<PlayerPose>}) {
   return <group ref={root}><primitive object={model}/></group>
 }
 
-export function PlayerCharacter({pose}:{pose:RefObject<PlayerPose>}) {
+export function PlayerCharacter({pose, shirtColor}:{pose:RefObject<PlayerPose>; shirtColor?: string}) {
   const [available,setAvailable]=useState(false)
   useEffect(()=>{
     let live=true
@@ -139,5 +142,5 @@ export function PlayerCharacter({pose}:{pose:RefObject<PlayerPose>}) {
     }).catch(()=>{})
     return()=>{live=false}
   },[])
-  return available?<Suspense fallback={<PrimitiveCharacter pose={pose}/>}><RiggedCharacter pose={pose}/></Suspense>:<PrimitiveCharacter pose={pose}/>
+  return available?<Suspense fallback={<PrimitiveCharacter pose={pose} shirtColor={shirtColor}/>}><RiggedCharacter pose={pose} shirtColor={shirtColor}/></Suspense>:<PrimitiveCharacter pose={pose} shirtColor={shirtColor}/>
 }

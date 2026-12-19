@@ -366,3 +366,21 @@ h1 span { display: block; }
 .ssn-pastel-world .game-stick-thumb { background:#d9cdf9; border-color:#fff; box-shadow:0 3px 10px #30204422; }
 .ssn-pastel-world .drive-map { background:#fff; color:#252333; border-color:#e8e5ee; }
 .ssn-pastel-world .drive-map header,.ssn-pastel-world .drive-map button { background:#fff; color:#252333; border-color:#e8e5ee; }
+
+/* Multiplayer status pill and popover */
+.mp-picker{position:absolute;top:14px;right:66px;z-index:30}
+.mp-pill{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 13px;border-radius:14px;border:1px solid #fff;background:#ffffffed;color:#35264e;box-shadow:0 4px 18px #30204426;font:600 12px/1 system-ui;cursor:pointer}
+.mp-pill:hover{background:#f5f1fc}
+.mp-dot{width:8px;height:8px;border-radius:50%;background:#8b879a;flex-shrink:0}
+.mp-pill[data-status="connected"] .mp-dot{background:#2d8a5b;box-shadow:0 0 0 3px #2d8a5b26}
+.mp-pill[data-status="connecting"] .mp-dot,.mp-pill[data-status="reconnecting"] .mp-dot{background:#c58a2b}
+.mp-panel{position:absolute;right:0;top:calc(100% + 8px);width:248px;padding:12px;border-radius:16px;border:1px solid #e8e5ee;background:#fffffffa;color:#252333;box-shadow:0 12px 30px #30204428;z-index:40;display:flex;flex-direction:column;gap:10px;font-size:12px}
+.mp-panel-head{display:flex;justify-content:space-between;align-items:center}
+.mp-panel-head span{font-size:11px;color:#726b83}
+.mp-field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#726b83}
+.mp-field input{padding:6px 8px;border-radius:10px;border:1px solid #e7e4ef;background:#fff;color:#252333;font:600 12px system-ui}
+.mp-colors{display:flex;gap:6px}
+.mp-swatch{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.mp-swatch[aria-pressed="true"]{border-color:#35264e;transform:scale(1.1)}
+.mp-roster{display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;border-top:1px solid #edeaf4;padding-top:8px}
+.mp-roster-item{display:flex;align-items:center;gap:7px;font-size:12px}
