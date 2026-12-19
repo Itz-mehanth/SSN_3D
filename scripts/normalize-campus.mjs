@@ -538,6 +538,32 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
   }
   landscape.campusVegetation.push(...added,...infill)
 }
+// Reference-confirmed CSE pedestrian corridor, full mapped centerline.
+{
+  const route=routes.find(r=>r.id==='way/384463572')
+  if(route){
+    const strips=[], shoulders=[]
+    for(const line of route.lines)for(let i=1;i<line.length;i++){
+      const p=line[i-1],q=line[i],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
+      if(len<.01)continue
+      const point=(t,o)=>[p[0]+dx*t/len-dz*o/len,p[1]+dz*t/len+dx*o/len]
+      const strip=w=>[[point(0,-w),point(len,-w),point(len,w),point(0,w),point(0,-w)]]
+      strips.push(strip(2)); shoulders.push(strip(2.35))
+      for(let t=4;t<len-4;t+=.65)for(const side of [-1,1]){
+        const pos=point(t,side*2.65)
+        if(!pointInRing(pos,boundaryRing)||buildings.some(b=>b.polygons.some(([outer])=>pointInRing(pos,outer))))continue
+        if(routes.some(r=>r.id!==route.id&&r.lines.some(l=>l.slice(1).some((v,j)=>{const u=l[j],x=v[0]-u[0],z=v[1]-u[1],f=Math.max(0,Math.min(1,((pos[0]-u[0])*x+(pos[1]-u[1])*z)/(x*x+z*z||1)));return Math.hypot(pos[0]-u[0]-f*x,pos[1]-u[1]-f*z)<r.widthM/2+1}))))continue
+        landscape.campusVegetation.push({id:'cse-walk-hedge-'+i+'-'+t+'-'+side,kind:'shrub',area:'cse-walk',position:rounded(pos),heightM:.48,crownM:.85,yaw:0})
+      }
+    }
+    if(strips.length){
+      const walk=polygonClipping.difference(polygonClipping.intersection(polygonClipping.union(...strips),boundary),...buildings.map(b=>b.polygons))
+      const edges=polygonClipping.union(...shoulders)
+      for(const surface of landscape.surfaces)if(surface.kind==='kerb'||surface.kind==='asphalt'||surface.kind==='paving')surface.polygons=polygonClipping.difference(surface.polygons,edges)
+      landscape.surfaces.push({kind:'grooved',polygons:walk})
+    }
+  }
+}
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
