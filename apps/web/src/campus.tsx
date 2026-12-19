@@ -28,6 +28,16 @@ export function CampusApp() {
   const [reset, setReset] = useState(0)
   const [zoom, setZoom] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [hotspotsOpen, setHotspotsOpen] = useState(false)
+  const [hotspotQuery, setHotspotQuery] = useState('')
+  const hotspotRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const outside = (event: PointerEvent) => { if (!hotspotRef.current?.contains(event.target as Node)) setHotspotsOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setHotspotsOpen(false) }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [])
   useEffect(() => {
     const sync = () => setExpanded(document.fullscreenElement === stageRef.current)
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setExpanded(false) }
@@ -108,7 +118,7 @@ export function CampusApp() {
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return
       if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); input.interact = (input.interact ?? 0) + 1; return }
       if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { input.sprint = true; return }
       const action = driveKeys[event.code]
@@ -233,20 +243,21 @@ export function CampusApp() {
               }}>Whole campus</button>
               <button type="button" className="map-reset" aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={() => void toggleFullscreen()}>{expanded ? 'Exit full screen' : 'Full screen'}</button>
             </div>
-            {data && <div className="map-spot-controls" aria-label="Campus hotspots">
-              <select aria-label="Jump to campus hotspot" value={(driving ? destination?.id : selected) ?? ''}
-                style={{ maxWidth: '100%', minHeight: 40, padding: '8px 12px', borderRadius: 8, background: '#fff', color: '#243c30' }}
-                onChange={(event) => {
-                  const place = places.find(({ id }) => id === event.target.value)
-                  if (driving) goTo(place)
-                  else {
-                    setSelected(place?.id)
-                    setReset(value => value + 1)
-                  }
-                }}>
-                <option value="">{driving ? 'Choose driving hotspot' : 'Campus overview / jump to place'}</option>
-                {places.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
-              </select>
+            {data && <div className="map-spot-controls hotspot-picker" ref={hotspotRef}>
+              <button type="button" className="hotspot-trigger" aria-expanded={hotspotsOpen} aria-controls="hotspot-panel" onClick={() => { setHotspotsOpen(v=>!v); setHotspotQuery('') }}>
+                <span className="hotspot-pin" aria-hidden="true">⌖</span><span><small>EXPLORE CAMPUS</small><strong>{(driving ? destination : focus)?.name ?? 'Choose a destination'}</strong></span><span aria-hidden="true">{hotspotsOpen?'⌃':'⌄'}</span>
+              </button>
+              {hotspotsOpen && <div id="hotspot-panel" className="hotspot-panel">
+                <input autoFocus aria-label="Search campus destinations" placeholder="Search buildings, landmarks…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)} />
+                <div className="hotspot-results">
+                  {places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button type="button" key={place.id} aria-pressed={(driving?destination?.id:selected)===place.id} onClick={()=>{
+                    if(driving) goTo(place); else {setSelected(place.id);setReset(v=>v+1)}
+                    setHotspotsOpen(false)
+                  }}><span>{place.name}</span><span aria-hidden="true">↗</span></button>)}
+                  {!places.some(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())) && <p>No matching destinations.</p>}
+                </div>
+                <button type="button" className="hotspot-clear" onClick={()=>{if(driving)goTo();else{setSelected(undefined);setReset(v=>v+1)}setHotspotsOpen(false)}}>Reset destination</button>
+              </div>}
             </div>}
             {data && driving && (
               <div className="drive-hud">
