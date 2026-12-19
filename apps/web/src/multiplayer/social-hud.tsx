@@ -123,7 +123,7 @@ export function SocialHud({
           aria-pressed={panel === 'chat'}
           onClick={() => setPanel((p) => (p === 'chat' ? null : 'chat'))}
         >
-          💬
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5Z"/><path d="M8 11h8M8 15h5"/></svg>
         </button>
 
         <button
@@ -136,7 +136,7 @@ export function SocialHud({
             void manager.refreshSocialGraph()
           }}
         >
-          👥
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></svg>
           {pendingIncoming.length > 0 && <span className="ssn-badge">{pendingIncoming.length}</span>}
         </button>
 
@@ -148,7 +148,7 @@ export function SocialHud({
             aria-pressed={emoteOpen}
             onClick={() => setEmoteOpen((v) => !v)}
           >
-            ✨
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/></svg>
           </button>
         )}
 
@@ -158,7 +158,7 @@ export function SocialHud({
           aria-label="Wardrobe and profile"
           onClick={onOpenWardrobe}
         >
-          🎨
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><path d="m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z"/></svg>
         </button>
       </div>
 
