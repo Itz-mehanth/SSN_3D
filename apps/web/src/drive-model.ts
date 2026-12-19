@@ -12,6 +12,8 @@ export interface DriveState {
   speed: number
   distance: number
   blocked: boolean
+  /** Signed difference between body heading and travel heading, in radians. */
+  slipAngle?: number
 }
 
 type DrivePose = Pick<DriveState, 'x' | 'z' | 'yaw'>
@@ -128,19 +130,27 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
   const rate = brake ? 17 : reversing ? 12 : !accelerating ? 3.4 : pedal > 0 ? 10.4 - 4 * Math.min(1, Math.abs(state.speed) / 9.5) : 5.2
   state.speed = moveToward(state.speed, target, rate * dt)
   const travel = state.speed * dt
-  if (Math.abs(travel) < 0.00001) return
+  if (Math.abs(travel) < 0.00001) { state.slipAngle = 0; return }
   const steer = Math.max(-1, Math.min(1, steering))
   const speed = Math.abs(state.speed)
   const steeringRate = Math.min(speed * 0.43, 1.7) / (1 + 0.85 * (speed / 9.5) ** 2)
   const yaw = state.yaw + steer * Math.sign(travel) * dt * steeringRate
-  const heading = (state.yaw + yaw) / 2
+  // Arcade tire model: turning creates a bounded lag in travel direction.
+  // Grip recovers exponentially when steering is released or speed falls.
+  const grip = brake ? 3.5 : 9
+  const slipLimit = brake ? 0.42 : 0.16
+  const previousSlip = state.slipAngle ?? 0
+  const slip = speed < 0.5 ? 0 : Math.max(-slipLimit, Math.min(slipLimit,
+    (previousSlip - (yaw - state.yaw)) * Math.exp(-grip * dt)))
+  const heading = (state.yaw + yaw) / 2 + (previousSlip + slip) / 2
   const pose = { yaw, x: state.x + Math.sin(heading) * travel, z: state.z + Math.cos(heading) * travel }
   if (!fits(pose)) {
     state.speed = 0
     state.blocked = true
+    state.slipAngle = 0
     return
   }
-  Object.assign(state, pose, { distance: state.distance + Math.abs(travel), blocked: false })
+  Object.assign(state, pose, { distance: state.distance + Math.abs(travel), blocked: false, slipAngle: slip })
 }
 
 /** Pedestrian clearance uses a single circular footprint rather than the car's three probes. */
