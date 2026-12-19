@@ -50,7 +50,7 @@ export function CampusApp() {
   const [zoom, setZoom] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [settingsOpen,setSettingsOpen]=useState(false)
-  const [settingsTab,setSettingsTab]=useState<'general'|'places'>('general')
+  const [settingsTab,setSettingsTab]=useState<'general'|'places'|'about'>('general')
   const [showMinimap,setShowMinimap]=useState(false)
   const [hotspotQuery,setHotspotQuery]=useState('')
   useEffect(()=>{
@@ -257,6 +257,7 @@ export function CampusApp() {
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
+            {!driving && !settingsOpen && <button type="button" onClick={()=>{setSettingsTab('about');setSettingsOpen(true)}} style={{position:'absolute',top:16,left:16,zIndex:30,background:'#fff',color:'#252333',border:'1px solid #e8e5ee',borderRadius:16,padding:'10px 13px',boxShadow:'0 4px 18px #30204418',textAlign:'left',font:'600 12px system-ui'}}><span style={{display:'block',fontSize:14}}>SSN World <span style={{color:'#7661a4'}}>↗</span></span><span style={{display:'block',marginTop:4,color:'#726b83'}}>Open source · In development</span></button>}
             {!driving && !settingsOpen && <button type="button" aria-label="Explore campus on foot" onClick={()=>{setDrive(idleDrive);setView('drive');setSettingsOpen(false)}} style={{position:'absolute',right:16,bottom:'max(20px, env(safe-area-inset-bottom))',zIndex:30,display:'flex',alignItems:'center',gap:12,padding:'10px 18px 10px 10px',border:'1px solid #fff',borderRadius:24,background:'#fff',color:'#252333',boxShadow:'0 8px 30px #30204430',font:'700 16px system-ui'}}><span style={{width:42,height:42,display:'grid',placeItems:'center',background:'#d9cdf9',borderRadius:15}}><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m12 8-3 6 5 3 2 5M9 14l-3 7M12 8l4 5h4M12 8l-6 3"/></svg></span>Explore <span aria-hidden="true">↗</span></button>}
             <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#ffffffed',color:'#35264e',border:'1px solid #fff',boxShadow:'0 4px 18px #30204426',fontSize:25}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#d9cdf9"/><circle cx="15" cy="17" r="3" fill="#c8edcf"/></svg></button>
             {settingsOpen && <>
@@ -295,12 +296,13 @@ export function CampusApp() {
                   .ssn-settings .ssn-search::placeholder{color:#81798e}
                   .ssn-settings .ssn-place{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;border-bottom:1px solid #e9e5f0;border-radius:0;padding:12px 4px}
                   .ssn-settings .ssn-place span:last-child{color:#8d78b4}
+                  .ssn-contribute-link{display:flex;justify-content:space-between;gap:8px;padding:12px;margin:8px 0;border:1px solid #e7e4ef;border-radius:12px;background:#f8f7fc;color:#35264e;text-decoration:none;font-weight:650}.ssn-contribute-link:hover{background:#eee9fa}
                   .ssn-settings .ssn-credit{display:block;color:#726b83;font-size:11px;margin-top:24px}
                   @media(max-width:480px){.ssn-settings{padding:16px;top:8px;right:8px;bottom:8px;width:min(330px,calc(100% - 16px))}}
                 `}</style>
                 <div className="ssn-head"><div><p className="ssn-kicker">SSN World</p><h2>Settings</h2></div><button className="ssn-close" onClick={()=>setSettingsOpen(false)} aria-label="Close settings">×</button></div>
                 <div className="ssn-hero"><div><strong>Your campus.<br/>Your adventure.</strong><small>Explore beyond the classroom.</small></div><div className="ssn-hero-art"><CampusArt/></div></div>
-                <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button></div>
+                <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button><button aria-pressed={settingsTab==='about'} onClick={()=>setSettingsTab('about')} style={{gridColumn:'1 / -1'}}>About &amp; Contribute</button></div>
                 {settingsTab==='general'?<>
                   <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
                   {(['aerial','plan','landscape'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
@@ -311,7 +313,21 @@ export function CampusApp() {
                   <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
-                </>:<div className="ssn-section"><span className="ssn-label">Find a location</span><input className="ssn-search" aria-label="Search campus destinations" placeholder="Search campus…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)}/>{places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button key={place.id} className="ssn-place" onClick={()=>{if(driving)goTo(place);else{setSelected(place.id);setReset(v=>v+1)}setSettingsOpen(false)}}><div className="ssn-place-art"><CampusArt kind={place.name}/></div><span>{place.name}</span><span>↗</span></button>)}{!places.some(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase()))&&<p>No matching destinations.</p>}</div>}
+                </>:settingsTab==='about'?<div className="ssn-section">
+                  <span className="ssn-label">Open source · Work in progress</span>
+                  <h2>Build SSN World with us.</h2>
+                  <p>A student-led open-source project to recreate the SSN campus as an interactive 3D world. This is an independent project, not an official college service.</p>
+                  <p>The campus is still under active development. Buildings, paths, vegetation and gameplay may be incomplete or inaccurate.</p>
+                  <a className="ssn-contribute-link" href="https://github.com/Itz-mehanth/SSN_3D" target="_blank" rel="noopener noreferrer">View source on GitHub <span>↗</span></a>
+                  <h3>How to contribute</h3>
+                  <p><strong>Know the campus?</strong> Share reference photos, location corrections and missing details through GitHub Issues. Avoid uploading private or identifiable information.</p>
+                  <a className="ssn-contribute-link" href="https://github.com/Itz-mehanth/SSN_3D/issues/new" target="_blank" rel="noopener noreferrer">Report an issue or suggest an idea <span>↗</span></a>
+                  <p><strong>Designers &amp; 3D artists:</strong> Help create accurate, optimized building models, vegetation and campus assets. Include source and licensing information.</p>
+                  <p><strong>Developers:</strong> Fork the repository, follow the README setup instructions, create a branch and submit a pull request describing your changes.</p>
+                  <a className="ssn-contribute-link" href="https://github.com/Itz-mehanth/SSN_3D#readme" target="_blank" rel="noopener noreferrer">Read the project documentation <span>↗</span></a>
+                  <a className="ssn-contribute-link" href="https://github.com/Itz-mehanth/SSN_3D/pulls" target="_blank" rel="noopener noreferrer">View pull requests <span>↗</span></a>
+                  <p style={{color:'#726b83',fontSize:12}}>Built by students, for students. Every contribution helps make the campus more accurate and enjoyable.</p>
+                </div>:<div className="ssn-section"><span className="ssn-label">Find a location</span><input className="ssn-search" aria-label="Search campus destinations" placeholder="Search campus…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)}/>{places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button key={place.id} className="ssn-place" onClick={()=>{if(driving)goTo(place);else{setSelected(place.id);setReset(v=>v+1)}setSettingsOpen(false)}}><div className="ssn-place-art"><CampusArt kind={place.name}/></div><span>{place.name}</span><span>↗</span></button>)}{!places.some(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase()))&&<p>No matching destinations.</p>}</div>}
                 {data && <a className="ssn-credit" href={data.source.licenseUrl}>{data.source.attribution}</a>}
               </aside>
             </>}
