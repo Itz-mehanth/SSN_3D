@@ -331,6 +331,7 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     const rect=(a,b,l,r)=>{const ring=[point(a,l),point(b,l),point(b,r),point(a,r)];return [[...ring,ring[0]]]}
     if((end-start)*direction>1){
       const path=rect(start,end,-1.2,1.2)
+      landscape.cdcPergola={start:point(start,0),end:point(end,0),widthM:2.4}
       const paving=landscape.surfaces.find(s=>s.kind==='paving')
       paving.polygons=polygonClipping.union(paving.polygons,path)
       const grass=landscape.surfaces.find(s=>s.kind==='lawn')
