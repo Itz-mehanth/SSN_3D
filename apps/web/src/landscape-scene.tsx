@@ -442,9 +442,9 @@ function AssetPlants({plants,file}:{plants:Plant[];file:string}){
 
 export function Planting({ plants, compact = false, dense = false }: { plants: Plant[]; compact?: boolean; dense?: boolean }) {
   const groups = useMemo(() => plantKinds.map((kind) => ({
-    kind, plants: plants.filter((plant) => plant.kind === kind && plant.species !== 'Cycas' && !plant.id.startsWith('cdc-photo-palm-')),
+    kind, plants: plants.filter((plant) => plant.kind === kind && plant.species !== 'Cycas' && !plant.id.startsWith('cdc-photo-palm-') && !plant.id.startsWith('fountain-date-palm-')),
   })), [plants])
-  const datePalms=useMemo(()=>plants.filter(p=>p.id.startsWith('cdc-photo-palm-')),[plants])
+  const datePalms=useMemo(()=>plants.filter(p=>p.id.startsWith('cdc-photo-palm-')||p.id.startsWith('fountain-date-palm-')),[plants])
   const cycads=useMemo(()=>plants.filter(p=>p.species==='Cycas'),[plants])
   return <>{groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense> : <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />))}{cycads.length>0&&<Suspense fallback={<PlantKindGroups kind="shrub" plants={cycads} compact={compact} dense={dense}/>}><AssetPlants plants={cycads} file="cycad.glb"/></Suspense>}{datePalms.length>0&&<Suspense fallback={<PlantKindGroups kind="palm" plants={datePalms} compact={compact} dense={dense}/>}><AssetPlants plants={datePalms} file="date-palm.glb"/></Suspense>}</>
 }
@@ -674,6 +674,15 @@ function FountainApproachDetails({data,night}:{data:LandscapeData;night:boolean}
   return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#536b35','#b8ac91','#c3b69a','#bfb197','#657278','#eae9dc'][i]} roughness={.88} emissive={night&&i===5?'#fff2d3':'#000000'} emissiveIntensity={night&&i===5?2:0}/></mesh>)}</>
 }
 
+function DatePalmBeds({data}:{data:LandscapeData}){
+  const geometry=useMemo(()=>{
+    const parts=data.vegetation.filter(p=>p.id.startsWith('fountain-date-palm-')||p.id.startsWith('cdc-photo-palm-')).map(p=>new CylinderGeometry(.85,.9,.045,24).translate(p.position[0],.22,p.position[1]))
+    return parts.length?mergeParts(parts):null
+  },[data])
+  useEffect(()=>()=>geometry?.dispose(),[geometry])
+  return geometry?<mesh geometry={geometry} receiveShadow><meshStandardMaterial color="#79523b" roughness={1}/></mesh>:null
+}
+
 export function PilotLandscape({ data, street, night = false }: { data: LandscapeData; street: boolean; night?: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
@@ -699,6 +708,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
       <Planting plants={data.vegetation} />
       <CdcFlowerBorders data={data} />
       <FountainApproachDetails data={data} night={night} />
+      <DatePalmBeds data={data} />
       <CampusFurniture data={data} night={night} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />

@@ -427,6 +427,18 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
       landscape.campusVegetation=landscape.campusVegetation.filter(clear)
       for(let t=14.5;t<end-.6;t+=.65)for(const o of [-1.95,1.95])landscape.vegetation.push({id:'fountain-south-hedge-'+t.toFixed(2)+'-'+o,kind:'shrub',position:point(t,o),heightM:.72,crownM:.85,yaw:0})
       landscape.fountainSouthPath={start:point(14,0),end:point(end,0),widthM:3}
+      const inGrass=p=>grass.polygons.some(([outer,...holes])=>pointInRing(p,outer)&&!holes.some(h=>pointInRing(p,h)))
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const t=16+(end-19)*(i+.5)/3
+        const position=point(t,side*(6+(i%2)*3))
+        if(!inGrass(position)||![[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>inGrass([position[0]+a,position[1]+b])))continue
+        const all=[...landscape.vegetation,...landscape.campusVegetation]
+        if(all.some(p=>p.kind!=='palm'&&Math.hypot(p.position[0]-position[0],p.position[1]-position[1])<4))continue
+        const keep=p=>p.kind!=='palm'||Math.hypot(p.position[0]-position[0],p.position[1]-position[1])>5
+        landscape.vegetation=landscape.vegetation.filter(keep)
+        landscape.campusVegetation=landscape.campusVegetation.filter(keep)
+        landscape.vegetation.push({id:'fountain-date-palm-'+side+'-'+i,kind:'palm',species:'Phoenix dactylifera',position,heightM:8+i*.7,crownM:5.5+i*.35,yaw:i*79+side*20})
+      }
     }
   }
 }
