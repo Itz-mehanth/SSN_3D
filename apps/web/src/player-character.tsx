@@ -25,6 +25,7 @@ export interface PlayerPose {
   yaw: number
   speed: number
   airborne?: boolean
+  punchPhase?: import('./combat-model').CombatPhase
   seated?: boolean
   emote?: ActiveEmote | null
 }
@@ -139,7 +140,12 @@ function PrimitiveCharacter({ pose, shirtColor = shirt }: { pose: RefObject<Play
 
     const t = Date.now() / 1000
     if (leftArm.current && rightArm.current) {
-      if (!isSit && moving < 0.1 && emote === 'wave') {
+      if (!isSit && p.punchPhase && p.punchPhase !== 'idle') {
+        leftArm.current.rotation.x = -0.8
+        rightArm.current.rotation.x = p.punchPhase === 'windup' ? 0.55 : p.punchPhase === 'active' ? -1.55 : -0.45
+        leftArm.current.rotation.z = 0
+        rightArm.current.rotation.z = 0
+      } else if (!isSit && moving < 0.1 && emote === 'wave') {
         leftArm.current.rotation.x = 0
         rightArm.current.rotation.x = -2.4
         rightArm.current.rotation.z = Math.sin(t * 9) * 0.35
@@ -282,6 +288,8 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       ? match(/sit|drive/i) ?? idle
       : p.airborne
         ? match(/jump/i) ?? idle
+        : p.punchPhase && p.punchPhase !== 'idle' && match(/punch|melee|attack/i)
+          ? match(/punch|melee|attack/i)
         : running.current
           ? match(/(?:^|[|_ ])run$/i) ?? match(/run/i) ?? idle
           : p.speed > 0.15
