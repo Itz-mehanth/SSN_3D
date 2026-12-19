@@ -124,6 +124,8 @@ World coordinates use metres, +X east, +Y up and -Z grid north. Preserve the est
 
 ## Contributing
 
+**Start here: [Detailed contribution guide](CONTRIBUTING.md)** — exact folders, model registration, reference photo submissions and validation steps.
+
 You do not need to be a programmer to contribute. Campus knowledge, original photographs, GIS experience, 3D modelling, testing and documentation are equally valuable.
 
 | Track | Suggested first contribution |
