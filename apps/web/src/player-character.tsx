@@ -4,6 +4,8 @@ import {
   AnimationMixer,
   Box3,
   Group,
+  LoopOnce,
+  LoopRepeat,
   Mesh,
   MeshPhongMaterial,
   MeshStandardMaterial,
@@ -23,6 +25,8 @@ export interface PlayerPose {
   yaw: number
   speed: number
   airborne?: boolean
+  punchPhase?: import('./combat-model').CombatPhase
+  reactionTilt?: number
   seated?: boolean
   emote?: ActiveEmote | null
 }
@@ -122,7 +126,7 @@ function PrimitiveCharacter({ pose, shirtColor = shirt }: { pose: RefObject<Play
     if (!p || !root.current) return
     const dt = Math.min(delta, 0.05)
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.y = p.yaw
+    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
     const moving = Math.min(1, Math.abs(p.speed) / 1.8)
     blend.current += (moving - blend.current) * (1 - Math.exp(-dt * 12))
     phase.current += dt * Math.min(15, Math.abs(p.speed) * 3.5)
@@ -137,7 +141,12 @@ function PrimitiveCharacter({ pose, shirtColor = shirt }: { pose: RefObject<Play
 
     const t = Date.now() / 1000
     if (leftArm.current && rightArm.current) {
-      if (!isSit && moving < 0.1 && emote === 'wave') {
+      if (!isSit && p.punchPhase && p.punchPhase !== 'idle') {
+        leftArm.current.rotation.x = -0.8
+        rightArm.current.rotation.x = p.punchPhase === 'windup' ? 0.55 : p.punchPhase === 'active' ? -1.55 : -0.45
+        leftArm.current.rotation.z = 0
+        rightArm.current.rotation.z = 0
+      } else if (!isSit && moving < 0.1 && emote === 'wave') {
         leftArm.current.rotation.x = 0
         rightArm.current.rotation.x = -2.4
         rightArm.current.rotation.z = Math.sin(t * 9) * 0.35
@@ -250,6 +259,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     return { model, mixer, clips }
   }, [source, shirtColor])
   const current = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
+  const running = useRef(false)
   useEffect(() => () => {
     mixer.stopAllAction()
     mixer.uncacheRoot(model)
@@ -258,7 +268,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     const p = pose.current
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.y = p.yaw
+    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
     const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
@@ -274,11 +284,14 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       match(/(?:^|[|_: ])neutral[ _-]*idle$/i) ??
       match(/(?:^|[|_: ])idle$/i) ??
       match(/idle.*neutral|neutral.*idle/i)
+    running.current = !p.seated && !p.airborne && p.speed > (running.current ? 2.3 : 2.8)
     const clip = p.seated
       ? match(/sit|drive/i) ?? idle
       : p.airborne
         ? match(/jump/i) ?? idle
-        : p.speed > 2.5
+        : p.punchPhase && p.punchPhase !== 'idle' && match(/punch|melee|attack/i)
+          ? match(/punch|melee|attack/i)
+        : running.current
           ? match(/(?:^|[|_ ])run$/i) ?? match(/run/i) ?? idle
           : p.speed > 0.15
             ? match(/walk/i) ?? idle
@@ -287,9 +300,18 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       const next = mixer.clipAction(clip)
       if (current.current !== next) {
         current.current?.fadeOut(0.18)
-        next.reset().fadeIn(0.18).play()
+        next.reset()
+        const jumping = Boolean(p.airborne) && /jump/i.test(clip.name)
+        next.setLoop(jumping ? LoopOnce : LoopRepeat, jumping ? 1 : Infinity)
+        next.clampWhenFinished = jumping
+        next.fadeIn(jumping ? 0.08 : 0.18).play()
         current.current = next
       }
+    }
+    if (clip && current.current) {
+      const nominal = /run/i.test(clip.name) ? 5.2 : /walk/i.test(clip.name) ? 1.8 : 0
+      const rate = nominal && !p.airborne && !p.seated ? Math.max(0.45, Math.min(1.6, Math.abs(p.speed) / nominal)) : 1
+      current.current.setEffectiveTimeScale(current.current.timeScale + (rate - current.current.timeScale) * (1 - Math.exp(-dt * 10)))
     }
     if (!clip && current.current) {
       current.current.stop()
@@ -368,6 +390,7 @@ function KenneyCharacter({
   }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture])
 
   const currentAction = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
+  const running = useRef(false)
   useEffect(() => () => {
     mixer.stopAllAction()
     mixer.uncacheRoot(model)
@@ -378,7 +401,7 @@ function KenneyCharacter({
     const p = pose.current
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.y = p.yaw
+    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
     const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
@@ -389,12 +412,13 @@ function KenneyCharacter({
       throttle.current = 0
     }
     const emoteActive = p.emote && Date.now() - p.emote.startedAt < p.emote.durationMs ? p.emote.emote : null
+    running.current = !p.seated && !p.airborne && p.speed > (running.current ? 2.3 : 2.8)
     const targetClip =
       p.seated || emoteActive === 'sit'
         ? actions.crouch ?? actions.idle
         : p.airborne || emoteActive === 'celebrate'
           ? actions.jump ?? actions.idle
-          : p.speed > 2.5
+          : running.current
             ? actions.run ?? actions.walk ?? actions.idle
             : p.speed > 0.15
               ? actions.walk ?? actions.idle
@@ -403,9 +427,18 @@ function KenneyCharacter({
       const next = mixer.clipAction(targetClip)
       if (currentAction.current !== next) {
         currentAction.current?.fadeOut(0.16)
-        next.reset().fadeIn(0.16).play()
+        next.reset()
+        const jumping = Boolean(p.airborne) && /jump/i.test(targetClip.name)
+        next.setLoop(jumping ? LoopOnce : LoopRepeat, jumping ? 1 : Infinity)
+        next.clampWhenFinished = jumping
+        next.fadeIn(jumping ? 0.08 : 0.16).play()
         currentAction.current = next
       }
+    }
+    if (targetClip && currentAction.current) {
+      const nominal = targetClip === actions.run ? 5.2 : targetClip === actions.walk ? 1.8 : 0
+      const rate = nominal && !p.airborne && !p.seated ? Math.max(0.45, Math.min(1.6, Math.abs(p.speed) / nominal)) : 1
+      currentAction.current.setEffectiveTimeScale(currentAction.current.timeScale + (rate - currentAction.current.timeScale) * (1 - Math.exp(-dt * 10)))
     }
     mixer.update(Math.min(dt, 0.1))
     if (bodyRef.current) {
