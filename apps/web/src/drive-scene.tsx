@@ -29,6 +29,9 @@ export interface DriveReport {
   position: Point | null
   yaw: number
   blocked: boolean
+  throttle?: number
+  braking?: boolean
+  slipAngle?: number
   cameraDistance: number
   cameraOrbit: number
 }
@@ -405,12 +408,16 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         distance: Math.round((car.distance + walked.current) * 10) / 10,
         position: displayPoint(px, pz),
         yaw: displayHeading(onFoot ? w.yaw : yaw), blocked: car.blocked,
+        throttle: onFoot ? 0 : Math.round(Math.abs(throttle)*20)/20,
+        braking: !onFoot && (actions.has('brake') || actions.has('handbrake')),
+        slipAngle: onFoot ? 0 : Math.round(Math.abs(car.slipAngle ?? 0)*100)/100,
         cameraDistance: Math.round(view.distance * 100) / 100,
         cameraOrbit: Math.round(view.orbit * 1000) / 1000,
       }
       const last = lastReport.current
       if (report.airborne !== last.airborne || report.doorMoving !== last.doorMoving || report.mode !== last.mode || report.canEnter !== last.canEnter || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
         || report.yaw !== last.yaw || report.position?.[0] !== last.position?.[0] || report.position?.[1] !== last.position?.[1]
+        || report.throttle !== last.throttle || report.braking !== last.braking || report.slipAngle !== last.slipAngle
         || report.cameraDistance !== last.cameraDistance || report.cameraOrbit !== last.cameraOrbit) {
         lastReport.current = report
         onReport(report)
