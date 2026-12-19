@@ -104,10 +104,13 @@ export function CampusApp() {
       input.orbit = 0
       input.pitch = 0
       input.zoom = 0
+      input.sprint = false
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); input.interact = (input.interact ?? 0) + 1; return }
+      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { input.sprint = true; return }
       const action = driveKeys[event.code]
       const zoomKey = event.key === '+' || event.key === '=' ? -1 : event.key === '-' ? 1 : 0
       if (!action && !zoomKey && event.code !== 'KeyR') return
@@ -121,7 +124,7 @@ export function CampusApp() {
         setReset((value) => value + 1)
       }
     }
-    const keyup = (event: KeyboardEvent) => input.keys.delete(event.code)
+    const keyup = (event: KeyboardEvent) => { input.keys.delete(event.code); if (event.code.startsWith('Shift')) input.sprint = false }
     const isDriveCanvas = (target: EventTarget | null): target is HTMLCanvasElement =>
       target instanceof HTMLCanvasElement && !target.closest('.drive-map-overlay')
     const wheel = (event: WheelEvent) => {
@@ -196,7 +199,7 @@ export function CampusApp() {
       <main className="campus-layout" data-view={view}>
         <div className="campus-intro">
           <p className="campus-location">Kalavakkam, Tamil Nadu</p>
-          <h1>{driving ? 'Campus drive' : landscape ? 'CDC landscape' : 'Campus overview'}</h1>
+          <h1>{driving ? 'Campus free roam' : landscape ? 'CDC landscape' : 'Campus overview'}</h1>
         </div>
         <section className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className="map-stage" style={expanded ? { position: 'fixed', inset: 0, width: '100%', height: '100dvh', maxHeight: 'none', zIndex: 9999, borderRadius: 0 } : undefined} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
@@ -221,7 +224,7 @@ export function CampusApp() {
                     setDrive(idleDrive)
                     setView('drive')
                   }
-                }}>Drive</button>
+                }}>Explore</button>
               </div>
               <button type="button" className="map-reset" disabled={!data} onClick={() => {
                 if (landscape || driving) setView('aerial')
@@ -247,7 +250,8 @@ export function CampusApp() {
             </div>}
             {data && driving && (
               <div className="drive-hud">
-                <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h</span></div>
+                <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h · {drive.mode === 'walk' ? 'On foot' : 'Driving'}</span></div>
+                <button type="button" disabled={drive.canEnter === false} onClick={() => { const input = driveControls.current; input.interact = (input.interact ?? 0) + 1 }}>{drive.mode === 'walk' ? 'Enter car (E)' : 'Exit car (E)'}</button>
                 <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
               </div>
             )}
@@ -270,7 +274,7 @@ export function CampusApp() {
             </>}
           </div>
           <footer className="map-caption">
-            <span>{driving ? 'WASD to drive · Drag to orbit · Scroll or pinch to zoom' : landscape ? 'Drag to orbit · Right-drag to pan · Scroll or pinch to zoom' : 'Drag to pan · Scroll or pinch to zoom'}</span>
+            <span>{driving ? 'WASD to move · E to enter/exit · Shift to sprint · Drag to orbit' : landscape ? 'Drag to orbit · Right-drag to pan · Scroll or pinch to zoom' : 'Drag to pan · Scroll or pinch to zoom'}</span>
             {data && <a href={data.source.licenseUrl}>{data.source.attribution}</a>}
           </footer>
         </section>
@@ -289,7 +293,7 @@ export function CampusApp() {
                 <button type="button" onClick={() => goTo()}>Reset car</button>
               </div>
               <p className="drive-turn" role="status">{drive.blocked ? 'Obstacle ahead. Reverse to continue.'
-                : destination ? `Last jump · ${destination.name}` : 'Space to brake · R to reset'}</p>
+                : destination ? `Last jump · ${destination.name}` : 'E to enter/exit · Shift to sprint · Space to brake · R to reset'}</p>
             </section>
             <section className="campus-places" aria-labelledby="drive-hotspots">
               <h2 id="drive-hotspots">Jump to a hotspot</h2>
