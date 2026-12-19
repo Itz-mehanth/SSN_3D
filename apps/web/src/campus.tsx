@@ -78,6 +78,8 @@ export function CampusApp() {
   const stageRef = useRef<HTMLDivElement>(null)
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0 })
   const [drive, setDrive] = useState(idleDrive)
+  const [quality,setQuality]=useState<'low'|'balanced'|'ultra'>(()=>{try{const saved=localStorage.getItem('ssn-graphics');return saved==='low'||saved==='ultra'?saved:'balanced'}catch{return 'balanced'}})
+  useEffect(()=>{try{localStorage.setItem('ssn-graphics',quality)}catch{}},[quality])
   const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('sunset')
   const [sprintEnabled, setSprintEnabled] = useState(false)
   const sprintLock = useRef(false)
@@ -247,11 +249,11 @@ export function CampusApp() {
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
             {data ? (
-              <Canvas key={driving ? 'street' : 'map'} orthographic={!driving} shadows="percentage"
-                frameloop={driving ? 'always' : 'demand'} dpr={[1, 1.5]}
+              <Canvas key={driving ? 'street' : 'map'} orthographic={!driving} shadows={quality==='low'?false:'percentage'}
+                frameloop={driving ? 'always' : 'demand'} dpr={quality==='low'?[0.65,0.9]:quality==='ultra'?[1,2]:[1,1.35]}
                 camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
-                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} driveDestination={destination?.position}
+                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={quality} driveDestination={destination?.position}
                   onZoom={setZoom} onDriveReport={setDrive} />
               </Canvas>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
@@ -307,6 +309,7 @@ export function CampusApp() {
                   <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
                   {(['aerial','plan','landscape'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
                   </div></div>
+                  <div className="ssn-section"><span className="ssn-label">Graphics quality</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['low','balanced','ultra'] as const).map(level=><button key={level} aria-pressed={quality===level} onClick={()=>setQuality(level)}>{level[0].toUpperCase()+level.slice(1)}</button>)}</div><p style={{fontSize:12,color:'#726b83',margin:'8px 0 0'}}>{quality==='low'?'Reduced resolution and no dynamic shadows.':quality==='ultra'?'Sharper rendering and high-resolution shadows.':'Balanced resolution and shadows for everyday devices.'}</p></div>
                   <div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time==='day'?'Morning':time[0].toUpperCase()+time.slice(1)}</button>)}</div></div>
                   {driving && <><div className="ssn-section">
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>

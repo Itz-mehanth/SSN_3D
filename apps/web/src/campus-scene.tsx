@@ -11,7 +11,7 @@ import type { DriveRoad } from './drive-model'
 import { StreetLight } from './street-light'
 import { CampusExterior, ExteriorFallback, type BuildingModel } from './campus-exterior'
 
-function GoldenHourLight() {
+function GoldenHourLight({shadowSize}:{shadowSize:number}) {
   const light=useRef<import('three').DirectionalLight>(null)
   useFrame(({camera})=>{
     if(!light.current)return
@@ -21,7 +21,7 @@ function GoldenHourLight() {
     light.current.target.updateMatrixWorld()
   })
   return <directionalLight ref={light} position={[-75,48,-44]} color="#ffe1b2" intensity={2.65}
-    castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-42} shadow-camera-right={42}
+    castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-42} shadow-camera-right={42}
     shadow-camera-top={42} shadow-camera-bottom={-42} shadow-camera-near={1} shadow-camera-far={180}
     shadow-normalBias={0.045} shadow-bias={-0.0001}/>
 }
@@ -263,7 +263,7 @@ function CampusNightLights({data}:{data:CampusData}){
   return <>{Array.from({length:8},(_,i)=><pointLight key={i} ref={light=>{lights.current[i]=light}} intensity={0} decay={2}/>)}{fixtures.map((f,i)=><mesh key={i} position={[f.x,f.y,f.z]}><sphereGeometry args={[.12,6,4]}/><meshBasicMaterial color={f.color}/></mesh>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day' }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day', quality = 'balanced' }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -273,7 +273,9 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   onDriveReport: (report: DriveReport) => void
   driveDestination?: Point
   lighting?: 'day' | 'sunset' | 'night'
+  quality?: 'low' | 'balanced' | 'ultra'
 }) {
+  const shadowSize=quality==='ultra'?2048:1024
   const driving = view === 'drive'
   const landscape = view === 'landscape' || driving
   const night = view !== 'plan' && lighting === 'night'
@@ -345,14 +347,14 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {driving && sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#e4d1b5',0.00135]}/></>}
       <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#c9dcff','#8c926d',1.15] : driving ? ['#d9e9ff', '#82916a', 1.3]
         : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
-      {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset && driving ? <GoldenHourLight/> : sunset ? <directionalLight position={[-120,48,-70]} color="#ffe1b2" intensity={2.65} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight /> : landscape ? (
+      {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset && driving ? <GoldenHourLight key={shadowSize} shadowSize={shadowSize}/> : sunset ? <directionalLight position={[-120,48,-70]} color="#ffe1b2" intensity={2.65} castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight key={shadowSize} shadowSize={shadowSize}/> : landscape ? (
         <directionalLight position={[-92, 155, -68]} color="#fff3d9" intensity={2.55}
-          castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-136} shadow-camera-right={136}
+          castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-136} shadow-camera-right={136}
           shadow-camera-top={136} shadow-camera-bottom={-136} shadow-camera-near={10} shadow-camera-far={380}
           shadow-normalBias={0.13} />
       ) : (
         <directionalLight position={[-530, 900, -320]} color="#fff3dd" intensity={2.25}
-          castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-1050} shadow-camera-right={1050}
+          castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-1050} shadow-camera-right={1050}
           shadow-camera-top={730} shadow-camera-bottom={-730} shadow-camera-near={50} shadow-camera-far={2000}
           shadow-normalBias={0.45} />
       )}

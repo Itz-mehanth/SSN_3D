@@ -38,7 +38,7 @@ const skyFragment = /* glsl */ `
   }
 `
 
-export function StreetLight() {
+export function StreetLight({shadowSize=1536}:{shadowSize?:number} = {}) {
   const light = useRef<DirectionalLight>(null)
   const sky = useRef<Mesh>(null)
   const uniforms = useMemo(() => ({
@@ -63,7 +63,7 @@ export function StreetLight() {
         side={BackSide} depthWrite={false} fog={false} />
     </mesh>
     <directionalLight ref={light} position={[-32, 43, -24]} color="#fff0d9" intensity={2.0}
-      castShadow shadow-mapSize={[1536, 1536]} shadow-camera-left={-31} shadow-camera-right={31}
+      castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-31} shadow-camera-right={31}
       shadow-camera-top={35} shadow-camera-bottom={-35} shadow-camera-near={1} shadow-camera-far={125}
       shadow-normalBias={0.037} shadow-bias={-0.00012} />
   </>
