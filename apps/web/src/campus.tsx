@@ -286,8 +286,23 @@ export function CampusApp() {
         osc.onended=()=>{osc.disconnect();gain.disconnect()}
       }catch{/* Audio feedback is optional on unsupported devices. */}
     }
+    const gameplay=(event:Event)=>{
+      const kind=(event as CustomEvent<string>).detail
+      const profiles:Record<string,[number,number,number,number,number]>={jump:[280,680,.12,.05,10],land:[110,45,.15,.11,25],punch:[550,150,.11,.06,12],hit:[150,48,.16,.13,35],door:[420,95,.13,.07,16],collision:[95,32,.22,.16,55]}
+      const p=profiles[kind]
+      if(!p)return
+      if(haptics&&typeof navigator.vibrate==='function')navigator.vibrate(p[4])
+      if(!audio.enabled||!context||context.state!=='running')return
+      const ctx=context,t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain()
+      osc.type=kind==='hit'||kind==='collision'?'triangle':'sine'
+      osc.frequency.setValueAtTime(p[0],t);osc.frequency.exponentialRampToValueAtTime(p[1],t+p[2])
+      gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(p[3],t+.008);gain.gain.exponentialRampToValueAtTime(.001,t+p[2])
+      osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+p[2]+.01)
+      osc.onended=()=>{osc.disconnect();gain.disconnect()}
+    }
     document.addEventListener('pointerdown',feedback,true)
-    return ()=>{document.removeEventListener('pointerdown',feedback,true);if(context)void context.close().catch(()=>{})}
+    window.addEventListener('ssn-game-feedback',gameplay)
+    return ()=>{document.removeEventListener('pointerdown',feedback,true);window.removeEventListener('ssn-game-feedback',gameplay);if(context)void context.close().catch(()=>{})}
   },[audio.enabled,haptics])
 
   function goTo(place?: Place) {
