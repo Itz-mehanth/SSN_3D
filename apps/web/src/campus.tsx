@@ -29,6 +29,22 @@ function AutoGraphics({onChange}:{onChange:(tier:GraphicsTier)=>void}) {
   return null
 }
 
+type RenderMetrics={fps:number|null;ms:number|null;calls:number;triangles:number;geometries:number;textures:number;dpr:number}
+function PerformanceMonitor({continuous,onReport}:{continuous:boolean;onReport:(metrics:RenderMetrics)=>void}){
+  const sample=useRef({frames:0,seconds:0,last:0})
+  useFrame(({gl},dt)=>{
+    const s=sample.current
+    if(document.hidden){s.frames=0;s.seconds=0;return}
+    if(dt>0&&dt<1){s.frames++;s.seconds+=dt}
+    const now=performance.now()
+    if(s.last&&now-s.last<750)return
+    const fps=continuous&&s.seconds>=.25?Math.round(s.frames/s.seconds):null
+    onReport({fps,ms:fps?Math.round(1000/fps*10)/10:null,calls:gl.info.render.calls,triangles:gl.info.render.triangles,geometries:gl.info.memory.geometries,textures:gl.info.memory.textures,dpr:gl.getPixelRatio()})
+    s.last=now;s.frames=0;s.seconds=0
+  })
+  return null
+}
+
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
 const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', Space: 'brake',
@@ -74,6 +90,8 @@ export function CampusApp() {
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [settingsTab,setSettingsTab]=useState<'general'|'places'|'about'>('general')
   const [showMinimap,setShowMinimap]=useState(false)
+  const [showPerformance,setShowPerformance]=useState(false)
+  const [metrics,setMetrics]=useState<RenderMetrics|null>(null)
   const [hotspotQuery,setHotspotQuery]=useState('')
   useEffect(()=>{
     const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setSettingsOpen(false)}
@@ -280,10 +298,12 @@ export function CampusApp() {
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.position}
                   onZoom={setZoom} onDriveReport={setDrive} />
                 {driving && quality==='auto' && <AutoGraphics onChange={setAutoTier}/>}
+                {showPerformance && <PerformanceMonitor continuous={driving} onReport={setMetrics}/>}
               </Canvas>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
+            {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?16:86,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>PERFORMANCE · {effectiveQuality.toUpperCase()}</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:!driving||metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{driving?(metrics.fps===null?'—':metrics.fps+' FPS'):'On demand'}</div><div>Frame: {driving&&metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && !settingsOpen && <button type="button" onClick={()=>{setSettingsTab('about');setSettingsOpen(true)}} style={{position:'absolute',top:16,left:16,zIndex:30,background:'#fff',color:'#252333',border:'1px solid #e8e5ee',borderRadius:16,padding:'10px 13px',boxShadow:'0 4px 18px #30204418',textAlign:'left',font:'600 12px system-ui'}}><span style={{display:'block',fontSize:14}}>SSN World <span style={{color:'#7661a4'}}>↗</span></span><span style={{display:'block',marginTop:4,color:'#726b83'}}>Open source · In development</span></button>}
             {!driving && !settingsOpen && <button type="button" aria-label="Explore campus on foot" onClick={()=>{setDrive(idleDrive);setView('drive');setSettingsOpen(false)}} style={{position:'absolute',right:16,bottom:'max(20px, env(safe-area-inset-bottom))',zIndex:30,display:'flex',alignItems:'center',gap:12,padding:'10px 18px 10px 10px',border:'1px solid #fff',borderRadius:24,background:'#fff',color:'#252333',boxShadow:'0 8px 30px #30204430',font:'700 16px system-ui'}}><span style={{width:42,height:42,display:'grid',placeItems:'center',background:'#d9cdf9',borderRadius:15}}><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m12 8-3 6 5 3 2 5M9 14l-3 7M12 8l4 5h4M12 8l-6 3"/></svg></span>Explore <span aria-hidden="true">↗</span></button>}
             <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#ffffffed',color:'#35264e',border:'1px solid #fff',boxShadow:'0 4px 18px #30204426',fontSize:25}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#d9cdf9"/><circle cx="15" cy="17" r="3" fill="#c8edcf"/></svg></button>
@@ -338,7 +358,7 @@ export function CampusApp() {
                   <div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time==='day'?'Morning':time[0].toUpperCase()+time.slice(1)}</button>)}</div></div>
                   {driving && <><div className="ssn-section">
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>
-                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button></div>
+                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
                 </>:settingsTab==='about'?<div className="ssn-section">
