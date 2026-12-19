@@ -45,7 +45,7 @@ export interface CampusData {
 
 export const mapColors = {
   boundary: '#557060',
-  roads: '#e6ddc5',
+  roads: '#777a78',
   paths: '#aa9678',
   pitch: '#a5b87f',
   green: '#b8c7a2',
@@ -265,7 +265,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const landscape = view === 'landscape' || driving
   const night = driving && lighting === 'night'
   const sunset = driving && lighting === 'sunset'
-  const streetPavement = useMemo(() => driving ? terrainTextures('asphalt') : undefined, [driving])
+  const streetPavement = useMemo(() => view !== 'plan' ? terrainTextures('asphalt') : undefined, [view])
   const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
   const roadsideGround = useMemo(() => view !== 'plan' ? terrainTextures('soil') : undefined, [view])
   useEffect(() => () => {
