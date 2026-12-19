@@ -19,6 +19,8 @@ export interface DriveControls {
 export interface DriveReport {
   mode?: 'walk' | 'drive'
   canEnter?: boolean
+  airborne?: boolean
+  doorMoving?: boolean
   speed: number
   distance: number
   position: Point | null
@@ -243,6 +245,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       reportClock.current = 0
       const report: DriveReport = {
         mode: onFoot ? 'walk' : 'drive',
+        airborne: j.height > 0,
+        doorMoving: !!transition.current,
         canEnter: !transition.current && (onFoot ? Math.hypot(px-x,pz-z)<2.8 : Math.abs(car.speed)<0.35),
         speed: Math.round(Math.abs(onFoot ? w.speed : car.speed) * 3.6),
         distance: Math.round((car.distance + walked.current) * 10) / 10,
@@ -252,7 +256,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         cameraOrbit: Math.round(view.orbit * 1000) / 1000,
       }
       const last = lastReport.current
-      if (report.mode !== last.mode || report.canEnter !== last.canEnter || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
+      if (report.airborne !== last.airborne || report.doorMoving !== last.doorMoving || report.mode !== last.mode || report.canEnter !== last.canEnter || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
         || report.yaw !== last.yaw || report.position?.[0] !== last.position?.[0] || report.position?.[1] !== last.position?.[1]
         || report.cameraDistance !== last.cameraDistance || report.cameraOrbit !== last.cameraOrbit) {
         lastReport.current = report
