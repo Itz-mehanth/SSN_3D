@@ -1,7 +1,7 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, type RefObject } from 'react'
-import { useThree } from '@react-three/fiber'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import {
-  BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -212,6 +212,44 @@ function ParkedCollegeBuses({data}:{data:CampusData}) {
   </group>)}</>
 }
 
+/** Fixed-size local light pool; fixtures are estimated from the aerial reference. */
+function CampusNightLights({data}:{data:CampusData}){
+  const lights=useRef<(PointLight|null)[]>([])
+  const elapsed=useRef(1)
+  const fixtures=useMemo(()=>{
+    const result:{x:number;z:number;y:number;color:string;power:number;range:number}[]=[]
+    for(const route of data.routes.filter(r=>r.kind==='road'&&r.widthM>=3))for(const line of route.lines){
+      let next=12
+      for(let i=1;i<line.length;i++){
+        const [x,z]=line[i-1],dx=line[i][0]-x,dz=line[i][1]-z,len=Math.hypot(dx,dz)
+        if(len<.01)continue
+        while(next<len){
+          const side=route.widthM/2+1.1
+          result.push({x:x+dx*next/len-dz/len*side,z:z+dz*next/len+dx/len*side,y:6,color:'#ffd29a',power:160,range:24})
+          next+=24
+        }
+        next-=len
+      }
+    }
+    const f=data.scenicSpots.find(p=>p.id==='water-fountain')
+    if(f)for(const [x,z] of [[-15,-15],[15,-15],[-15,15],[15,15]])result.push({x:f.position[0]+x,z:f.position[1]+z,y:7,color:'#f5f6ff',power:260,range:32})
+    return result
+  },[data])
+  useFrame(({camera},dt)=>{
+    elapsed.current+=dt
+    if(elapsed.current<.25)return
+    elapsed.current=0
+    const nearest=fixtures.map(f=>({f,d:Math.hypot(f.x-camera.position.x,f.z-camera.position.z)})).filter(p=>p.d<85).sort((a,b)=>a.d-b.d)
+    lights.current.forEach((light,i)=>{
+      if(!light)return
+      const f=nearest[i]?.f
+      light.intensity=f?f.power:0
+      if(f){light.position.set(f.x,f.y,f.z);light.color.set(f.color);light.distance=f.range}
+    })
+  })
+  return <>{Array.from({length:8},(_,i)=><pointLight key={i} ref={light=>{lights.current[i]=light}} intensity={0} decay={2}/>)}{fixtures.map((f,i)=><mesh key={i} position={[f.x,f.y,f.z]}><sphereGeometry args={[.12,6,4]}/><meshBasicMaterial color={f.color}/></mesh>)}</>
+}
+
 export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day' }: {
   data: CampusData
   view: MapView
@@ -348,6 +386,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       <mesh geometry={geometry.boundary} position-y={0.62}>
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
+      {night && <CampusNightLights data={data} />}
       {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
       {view !== 'plan' && <ParkedCollegeBuses data={data} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
