@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { PlayerCharacter, type PlayerPose } from './player-character'
 import type { CampusData, Point } from './campus-scene'
+import type { MultiplayerManager } from './multiplayer/network'
+import type { MovementState } from './multiplayer/types'
 
 export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake'
 export interface DriveControls {
@@ -37,7 +39,7 @@ export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, y
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
 const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 
-export function CampusDrive({ data, destination, controls, reset, onReport, onZoom, night = false }: {
+export function CampusDrive({ data, destination, controls, reset, onReport, onZoom, night = false, multiplayer }: {
   data: CampusData
   night?: boolean
   destination?: Point
@@ -45,6 +47,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   reset: number
   onReport: (report: DriveReport) => void
   onZoom: (zoom: number) => void
+  multiplayer?: MultiplayerManager
 }) {
   const { scene } = useLoader(GLTFLoader, carUrl)
   const { camera, size, scene: world } = useThree()
@@ -266,6 +269,38 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       const sz = z - Math.sin(yaw)*active.side*0.35
       pose.current = {x:active.x+(sx-active.x)*seated,y:rideHeight(x,z)+0.12*seated,z:active.z+(sz-active.z)*seated,yaw,speed:0,seated:seated>0.55}
     }
+    if (multiplayer) {
+      const p = pose.current
+      const moveState: MovementState = !onFoot
+        ? 'drive'
+        : p.airborne
+          ? 'jump'
+          : p.speed > 2.5
+            ? 'run'
+            : p.speed > 0.15
+              ? 'walk'
+              : 'idle'
+      multiplayer.publishMovement({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        yaw: p.yaw,
+        speed: p.speed,
+        mode: onFoot ? 'walk' : 'drive',
+        state: moveState,
+        airborne: Boolean(p.airborne),
+        seated: Boolean(p.seated),
+        vehicle: {
+          active: true,
+          x,
+          y: suspensionHeight.current,
+          z,
+          yaw,
+          speed: car.speed,
+          color: multiplayer.getAppearance().carColor,
+        },
+      })
+    }
     const cameraYaw = heading - view.orbit
     const planarDistance = Math.cos(view.pitch) * view.distance
     const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * 7 * Math.cos(view.pitch) ** 4
@@ -276,6 +311,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const desiredDistance=cameraDirection.length()
     cameraDirection.normalize()
     cameraRay.set(cameraOrigin,cameraDirection)
+    cameraRay.camera=camera
     cameraRay.far=desiredDistance
     // Keep the chase camera independent of decorative scene geometry.
     // Full-scene raycasts can hit vegetation, sky or the vehicle's own descendants.

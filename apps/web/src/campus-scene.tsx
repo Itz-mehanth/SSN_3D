@@ -12,6 +12,8 @@ import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene
 import type { DriveRoad } from './drive-model'
 import { StreetLight } from './street-light'
 import { CampusExterior, ExteriorFallback, type BuildingModel } from './campus-exterior'
+import type { MultiplayerManager } from './multiplayer/network'
+import { RemotePlayers } from './multiplayer/remote-players'
 
 function GoldenHourLight({shadowSize}:{shadowSize:number}) {
   const light=useRef<import('three').DirectionalLight>(null)
@@ -414,7 +416,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day', quality = 'balanced' }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [] }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -425,6 +427,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   driveDestination?: Point
   lighting?: 'day' | 'sunset' | 'night'
   quality?: 'low' | 'balanced' | 'ultra'
+  multiplayer?: MultiplayerManager
+  remotePlayers?: { id: string; name: string; shirtColor: string }[]
 }) {
   const shadowSize=quality==='ultra'?2048:1024
   const driving = view === 'drive'
@@ -491,9 +495,12 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {driving ? (
         <Suspense fallback={null}>
           <CampusDrive data={data} destination={driveDestination} controls={driveControls}
-            night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} />
+            night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
+      {multiplayer && view !== 'plan' && remotePlayers.length > 0 && (
+        <RemotePlayers manager={multiplayer} players={remotePlayers} />
+      )}
       <color attach="background" args={[!driving ? '#ffffff' : night ? '#101c38' : sunset ? '#d99a7d' : '#dcecff']} />
       {driving && sunset && <><SunsetSky low={quality==='low'}/><fogExp2 attach="fog" args={['#e4d1b5',0.00135]}/></>}
       <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#c9dcff','#8c926d',1.15] : driving ? ['#d9e9ff', '#82916a', 1.3]

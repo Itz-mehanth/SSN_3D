@@ -224,8 +224,10 @@ function twig(start: Vector3, end: Vector3, base: number, tip: number, segments 
 }
 
 function mergeParts(parts: BufferGeometry[]) {
-  const geometry = mergeGeometries(parts)
+  const normalized = parts.map((part) => (part.index ? part.toNonIndexed() : part))
+  const geometry = mergeGeometries(normalized)
   for (const part of parts) part.dispose()
+  for (const part of normalized) if (!parts.includes(part)) part.dispose()
   return geometry
 }
 
