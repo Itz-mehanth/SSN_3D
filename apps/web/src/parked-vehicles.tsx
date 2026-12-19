@@ -78,6 +78,8 @@ export function ParkedVehicles({spawn,fits,height,data}:{spawn:{x:number;z:numbe
  }
  candidates.sort((a,b)=>a.score-b.score)
  for(const [index,[path,length]] of models.entries()){
+  // Temporarily display only the motorcycle; retain the fleet assets for later.
+  if(!path.startsWith('motorcycles/'))continue
   const zone=index<7?0:1
   const width=index===7||index===8?.9:2.6
   for(const p of candidates.filter(p=>p.zone===zone)){
