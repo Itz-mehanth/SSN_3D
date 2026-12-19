@@ -229,7 +229,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const sunset = driving && lighting === 'sunset'
   const streetPavement = useMemo(() => driving ? terrainTextures('asphalt') : undefined, [driving])
   const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
-  const roadsideGround = useMemo(() => driving ? terrainTextures('soil') : undefined, [driving])
+  const roadsideGround = useMemo(() => view !== 'plan' ? terrainTextures('soil') : undefined, [view])
   useEffect(() => () => {
     for (const surface of [streetPavement, roadsideGround, sportsTurf]) {
       if (surface) for (const texture of Object.values(surface)) texture.dispose()
@@ -305,7 +305,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       )}
       <mesh geometry={geometry.ground} receiveShadow>
         <meshStandardMaterial color={roadsideGround ? '#fff' : landscape ? '#a7ad7d' : '#b4c4a3'}
-          map={roadsideGround?.map} roughness={1} />
+          map={roadsideGround?.map} roughnessMap={roadsideGround?.roughnessMap} bumpMap={roadsideGround?.bumpMap} bumpScale={.015} roughness={1} />
       </mesh>
       {geometry.areas.map(({ id, category, mesh }) => (
         <mesh key={id} geometry={mesh} position-y={0.16} receiveShadow={category === 'pitch'}>
