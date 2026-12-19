@@ -17,10 +17,12 @@ const models=[
 ] as const
 function normalize(source:Object3D,length:number){
  const root=new Group(), model=source.clone(true);root.add(model)
- const size=new Box3().setFromObject(model).getSize(new Vector3())
+ let size=new Box3().setFromObject(model).getSize(new Vector3())
+ // Imported vehicles whose longest axis is vertical need a pitch correction before scaling.
+ if(size.y>Math.max(size.x,size.z)*1.25){model.rotateX(-Math.PI/2);root.updateMatrixWorld(true);size=new Box3().setFromObject(model).getSize(new Vector3())}
  if(size.x>size.z)model.rotation.y+=Math.PI/2
  const box=new Box3().setFromObject(model), extent=box.getSize(new Vector3()),center=box.getCenter(new Vector3())
- const scale=length/Math.max(.001,extent.z)
+ const scale=length/Math.max(.001,extent.x,extent.z)
  model.position.sub(new Vector3(center.x,box.min.y,center.z))
  root.scale.setScalar(scale)
  return root
@@ -50,7 +52,7 @@ export function ParkedVehicles({spawn,fits,height}:{spawn:{x:number;z:number};fi
  const result:{path:string;length:number;x:number;y:number;z:number;yaw:number}[]=[]
  for(const [path,length] of models){
   for(let i=0;i<480;i++){
-   const angle=i*2.399963,radius=6+Math.floor(i/24)*4,x=spawn.x+Math.sin(angle)*radius,z=spawn.z+Math.cos(angle)*radius
+   const angle=i*2.399963,radius=14+Math.floor(i/24)*5,x=spawn.x+Math.sin(angle)*radius,z=spawn.z+Math.cos(angle)*radius
    const yaw=angle+Math.PI/2
    if(result.some(p=>Math.hypot(p.x-x,p.z-z)<(p.length+length)/2+2))continue
    if(![-1,0,1].every(a=>[-1,0,1].every(b=>fits(x+a*1.3*Math.cos(yaw)+b*length/2*Math.sin(yaw),z-a*1.3*Math.sin(yaw)+b*length/2*Math.cos(yaw)))))continue
