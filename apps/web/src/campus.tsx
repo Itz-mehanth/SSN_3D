@@ -29,7 +29,7 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
   if(done)return null
   return <div className={'ssn-splash'+(leaving?' ssn-splash-exit':'')} role="status" aria-label="Loading SSN World">
     <style>{`
-      .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff8df,#f0e8ff 65%,#e1f3fa);color:#29233a;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
+      .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff8ef,#ffffff 70%);color:#29233a;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
       .ssn-splash-exit{animation:ssn-unveil .95s cubic-bezier(.76,0,.24,1) both;pointer-events:none}
       .ssn-liquid{position:absolute;width:min(100vw,680px);aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 35px #b9a5ef55);opacity:.88}
       .ssn-liquid .blob{transform-box:fill-box;transform-origin:center;animation:ssn-flow 4s ease-in-out infinite alternate}
@@ -241,7 +241,7 @@ export function CampusApp() {
   }
 
   return (
-    <div className="ssn-pastel-world" style={{position:'fixed',inset:0,background:'#f3f0fa'}}>
+    <div className="ssn-pastel-world" style={{position:'fixed',inset:0,background:'#ffffff'}}>
       <style>{`
         .ssn-pastel-world .game-pedal,.ssn-pastel-world .game-action-disc{background:rgba(255,255,255,.88);color:#35264e;border:1px solid #fff;box-shadow:0 4px 16px #30204426;backdrop-filter:blur(8px);transition:transform .15s,background .15s}
         .ssn-pastel-world .game-pedal:active{transform:scale(.91);background:#d9cdf9}
@@ -281,7 +281,7 @@ export function CampusApp() {
               <div onClick={()=>setSettingsOpen(false)} style={{position:'absolute',inset:0,background:'#0005',zIndex:31}}/>
               <aside className="ssn-settings" aria-label="Campus settings">
                 <style>{`
-                  .ssn-settings{position:absolute;right:12px;top:12px;bottom:12px;width:min(350px,calc(100% - 24px));z-index:32;background:rgba(249,249,253,.98);backdrop-filter:blur(18px);color:#252333;padding:20px;overflow:auto;box-sizing:border-box;border:1px solid #ffffff20;border-radius:22px;box-shadow:0 20px 70px #0006;font:500 14px/1.4 system-ui,sans-serif;overscroll-behavior:contain}
+                  .ssn-settings{position:absolute;right:12px;top:12px;bottom:12px;width:min(350px,calc(100% - 24px));z-index:32;background:rgba(255,255,255,.98);backdrop-filter:blur(18px);color:#252333;padding:20px;overflow:auto;box-sizing:border-box;border:1px solid #ffffff20;border-radius:22px;box-shadow:0 20px 70px #0006;font:500 14px/1.4 system-ui,sans-serif;overscroll-behavior:contain}
                   .ssn-settings *{box-sizing:border-box}
                   .ssn-hero{display:flex;align-items:center;background:#e1d6fa;border-radius:20px;padding:14px;margin-bottom:14px;overflow:hidden}
                   .ssn-hero strong{font-size:20px;line-height:1.12;letter-spacing:-.8px;display:block}

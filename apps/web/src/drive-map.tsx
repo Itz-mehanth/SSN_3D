@@ -23,13 +23,13 @@ export function DriveMap({ data, drive, places }: { data: CampusData; drive: Dri
       if (close) context.closePath()
     }
 
-    context.fillStyle = '#e9eee5'
+    context.fillStyle = '#ffffff'
     context.fillRect(0, 0, width, height)
     context.beginPath()
     trace(data.boundary.ring, true)
-    context.fillStyle = '#d0dcc2'
+    context.fillStyle = '#e4f1e6'
     context.fill()
-    context.strokeStyle = '#9ca993'
+    context.strokeStyle = '#c8d7cc'
     context.lineWidth = 1.2
     context.stroke()
 
@@ -45,14 +45,14 @@ export function DriveMap({ data, drive, places }: { data: CampusData; drive: Dri
     for (const building of data.buildings) {
       context.beginPath()
       for (const polygon of building.polygons) for (const ring of polygon) trace(ring, true)
-      context.fillStyle = '#a6ab97'
+      context.fillStyle = '#c7b9e7'
       context.fill('evenodd')
     }
     for (const place of places) {
       const [x, y] = screen(place.position)
       context.beginPath()
       context.arc(x, y, overview ? 3 : 4.5, 0, Math.PI * 2)
-      context.fillStyle = '#46665a'
+      context.fillStyle = '#8b70c4'
       context.fill()
       context.strokeStyle = '#f7faf4'
       context.lineWidth = 1.2
@@ -69,14 +69,14 @@ export function DriveMap({ data, drive, places }: { data: CampusData; drive: Dri
       context.lineTo(0, 3)
       context.lineTo(-6, 6)
       context.closePath()
-      context.fillStyle = '#b7462d'
+      context.fillStyle = '#ed9a65'
       context.fill()
       context.strokeStyle = '#fffdf7'
       context.lineWidth = 1.8
       context.stroke()
       context.restore()
     }
-    context.fillStyle = '#294539'
+    context.fillStyle = '#35264e'
     context.font = 'bold 11px system-ui'
     context.textAlign = 'center'
     context.fillText('N', width - 16, 16)
