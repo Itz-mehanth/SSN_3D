@@ -343,7 +343,14 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         reaction.recovery=Math.max(0,reaction.recovery-dt)
         if(reaction.recovery===0 && reaction.health===0)reaction.health=100
       }
-      npc.speed=Math.hypot(reaction.dx,reaction.dz)
+      const remaining = reaction.recovery
+      // Stylized whole-body fall: ease down, hold, then ease upright.
+      const fall = reaction.health===0 ? Math.min(1,(2-remaining)/.28,remaining/.55) : 0
+      const stagger = reaction.health>0 ? Math.sin(Math.PI*Math.min(1,remaining/.35))*.24 : 0
+      const amount = Math.max(0,fall)
+      npc.reactionTilt = -Math.PI/2 * amount - stagger
+      npc.y = walkHeight(npc.x,npc.z) + .14*amount
+      npc.speed=remaining>0 ? 0 : Math.hypot(reaction.dx,reaction.dz)
       npc.yaw=Math.atan2(w.x-npc.x,w.z-npc.z)
     }
     pose.current.punchPhase = combat.current.phase
