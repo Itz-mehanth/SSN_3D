@@ -36,7 +36,9 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Verify GLB wheel axes, pivot centers, rolling radius, reverse spin and steering direction in browser.
 - [x] Commit load-responsive engine synthesis and slip/brake tire audio (d1b636b, b10cde8).
 - [ ] Verify audio mix, mute lifecycle, mobile playback and drift response; remote spatial vehicle audio pending.
-- [ ] Complete shared passenger seats and disconnect cleanup.
+- [x] Audit existing seat RPC wrappers and movement payloads; reject offline manager claims and release on disposal (f749cf0).
+- [ ] Verify seat RPC authorization, atomic claims and stale-seat expiry in backend.
+- [ ] Complete passenger entry/exit, remote vehicle attachment, occupancy synchronization and disconnect recovery; test with two clients.
 - [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
 
 ## Sprint 3 — living campus
