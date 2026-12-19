@@ -392,6 +392,44 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     }
   }
 }
+// Opposite the forecourt: extend the fountain entrance to the southern road.
+{
+  const f=scenicSpots.find(p=>p.id==='water-fountain')
+  const approach=routes.find(r=>r.id==='way/529921193')
+  const paving=landscape.surfaces.find(s=>s.kind==='paving')
+  const grass=landscape.surfaces.find(s=>s.kind==='lawn')
+  if(f&&approach&&paving&&grass){
+    const [x,z]=f.position
+    const points=approach.lines.flat().sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))
+    const near=points[0],far=points.at(-1)
+    const axis=Math.abs(far[0]-x)>Math.abs(far[1]-z)?0:1
+    const dir=-Math.sign(far[axis]-f.position[axis])
+    const point=(t,o)=>rounded(axis===0?[x+dir*t,z+o]:[x+o,z+dir*t])
+    const hits=[]
+    for(const r of routes.filter(r=>r.kind==='road'))for(const l of r.lines)for(let i=1;i<l.length;i++){
+      const a=l[i-1],b=l[i],side=1-axis,d=b[side]-a[side]
+      if(Math.abs(d)<1e-6)continue
+      const u=(f.position[side]-a[side])/d
+      if(u<0||u>1)continue
+      const t=(a[axis]+u*(b[axis]-a[axis])-f.position[axis])*dir
+      if(t>16&&t<100)hits.push(t-r.widthM/2)
+    }
+    const end=Math.min(...hits)
+    if(near&&dir&&Number.isFinite(end)&&end>16){
+      const rect=(a,b,l,r)=>{const ring=[point(a,l),point(b,l),point(b,r),point(a,r)];return [[...ring,ring[0]]]}
+      const path=rect(13,end,-1.5,1.5)
+      paving.polygons=polygonClipping.union(paving.polygons,path)
+      grass.polygons=polygonClipping.difference(grass.polygons,path)
+      const kerb=landscape.surfaces.find(s=>s.kind==='kerb')
+      if(kerb)kerb.polygons=polygonClipping.union(kerb.polygons,rect(14,end,-1.62,-1.5),rect(14,end,1.5,1.62))
+      const clear=p=>{const t=(p.position[axis]-f.position[axis])*dir;return !(t>13&&t<end&&Math.abs(p.position[1-axis]-f.position[1-axis])<2.4)}
+      landscape.vegetation=landscape.vegetation.filter(clear)
+      landscape.campusVegetation=landscape.campusVegetation.filter(clear)
+      for(let t=14.5;t<end-.6;t+=.65)for(const o of [-1.95,1.95])landscape.vegetation.push({id:'fountain-south-hedge-'+t.toFixed(2)+'-'+o,kind:'shrub',position:point(t,o),heightM:.72,crownM:.85,yaw:0})
+      landscape.fountainSouthPath={start:point(14,0),end:point(end,0),widthM:3}
+    }
+  }
+}
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
   .map((polygon) => polygon.map((ring) => ring.map(rounded)))
