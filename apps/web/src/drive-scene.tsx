@@ -260,7 +260,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const onFoot = walking.current
     const px = onFoot ? w.x : x, pz = onFoot ? w.z : z
     const heading = onFoot ? walkHeading.current : yaw
-    pose.current = {x:px,y:onFoot?walkHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0}
+    pose.current = {x:px,y:onFoot?walkHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0,emote:multiplayer?.localEmote??null}
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
       const travel = Math.max(0,Math.min(1,(t-0.25)/0.5))
@@ -345,5 +345,6 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     }
   })
 
-  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose}/></group></> : null
+  const localAppearance = multiplayer?.getAppearance()
+  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group></> : null
 }

@@ -6,7 +6,9 @@ import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
 import { MovementStick } from './movement-stick'
 import { DriveMap } from './drive-map'
-import { MultiplayerManager } from './multiplayer/network'
+import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
+import { SocialHud } from './multiplayer/social-hud'
+import { WardrobeModal } from './multiplayer/wardrobe-modal'
 import type { MultiplayerSnapshot } from './multiplayer/types'
 
 type GraphicsTier='low'|'balanced'|'ultra'
@@ -160,24 +162,21 @@ export function CampusApp() {
   const [inspectedBuilding,setInspectedBuilding]=useState<Place>()
   const multiplayer = useMemo(() => new MultiplayerManager(), [])
   const [mpSnapshot, setMpSnapshot] = useState<MultiplayerSnapshot>(() => multiplayer.getSnapshot())
-  const [mpOpen, setMpOpen] = useState(false)
-  const [playerName, setPlayerName] = useState(() => multiplayer.getAppearance().name)
-  const mpRef = useRef<HTMLDivElement>(null)
+  const [socialSnapshot, setSocialSnapshot] = useState<SocialSnapshot>(() => multiplayer.getSocialSnapshot())
+  const [wardrobeOpen, setWardrobeOpen] = useState(false)
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
+  const chatFocusedRef = useRef(false)
 
   useEffect(() => {
     const unsub = multiplayer.subscribe(setMpSnapshot)
+    const unsubSocial = multiplayer.subscribeSocial(setSocialSnapshot)
     void multiplayer.connect()
     return () => {
       unsub()
+      unsubSocial()
       multiplayer.dispose()
     }
   }, [multiplayer])
-
-  useEffect(() => {
-    const outside = (e: PointerEvent) => { if (!mpRef.current?.contains(e.target as Node)) setMpOpen(false) }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [])
 
   useEffect(() => {
     const abort = new AbortController()
@@ -291,7 +290,7 @@ export function CampusApp() {
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
-      if (settingsOpen || photoMode || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return
+      if (settingsOpen || photoMode || chatFocusedRef.current || wardrobeOpen || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
       if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); input.interact = (input.interact ?? 0) + 1; return }
       if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { input.sprint = true; return }
       const action = driveKeys[event.code]
@@ -423,7 +422,7 @@ export function CampusApp() {
                 camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.position}
-                  multiplayer={multiplayer} remotePlayers={mpSnapshot.players}
+                  multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={setSelectedPlayerId}
                   onZoom={setZoom} onDriveReport={setDrive} />
                 {driving && quality==='auto' && <AutoGraphics onChange={setAutoTier}/>}
                 <PhotoCapture request={photoRequest} onError={setPhotoError}/>
@@ -443,66 +442,38 @@ export function CampusApp() {
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?16:86,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>PERFORMANCE · {effectiveQuality.toUpperCase()}</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:!driving||metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{driving?(metrics.fps===null?'—':metrics.fps+' FPS'):'On demand'}</div><div>Frame: {driving&&metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && !settingsOpen && <button type="button" onClick={()=>{setSettingsTab('about');setSettingsOpen(true)}} style={{position:'absolute',top:16,left:16,zIndex:30,background:'#fff',color:'#252333',border:'1px solid #e8e5ee',borderRadius:16,padding:'10px 13px',boxShadow:'0 4px 18px #30204418',textAlign:'left',font:'600 12px system-ui'}}><span style={{display:'block',fontSize:14}}>SSN World <span style={{color:'#7661a4'}}>↗</span></span><span style={{display:'block',marginTop:4,color:'#726b83'}}>Open source · In development</span></button>}
             {!driving && !settingsOpen && <button type="button" aria-label="Explore campus on foot" onClick={()=>{setDrive(idleDrive);setView('drive');setSettingsOpen(false)}} style={{position:'absolute',right:16,bottom:'max(20px, env(safe-area-inset-bottom))',zIndex:30,display:'flex',alignItems:'center',gap:12,padding:'10px 18px 10px 10px',border:'1px solid #fff',borderRadius:24,background:'#fff',color:'#252333',boxShadow:'0 8px 30px #30204430',font:'700 16px system-ui'}}><span style={{width:42,height:42,display:'grid',placeItems:'center',background:'#d9cdf9',borderRadius:15}}><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m12 8-3 6 5 3 2 5M9 14l-3 7M12 8l4 5h4M12 8l-6 3"/></svg></span>Explore <span aria-hidden="true">↗</span></button>}
-            {!settingsOpen && <div className="mp-picker" ref={mpRef}>
-              <button type="button" className="mp-pill" data-status={mpSnapshot.status} aria-expanded={mpOpen} onClick={() => setMpOpen((v) => !v)}>
-                <span className="mp-dot" aria-hidden="true" />
-                <span data-testid="mp-status-text">
-                  {mpSnapshot.status === 'connected'
-                    ? `${mpSnapshot.onlineCount} online`
-                    : mpSnapshot.status === 'connecting' || mpSnapshot.status === 'reconnecting'
-                      ? 'Connecting…'
-                      : 'Solo mode'}
-                </span>
-              </button>
-              {mpOpen && (
-                <div className="mp-panel" role="dialog" aria-label="Multiplayer settings">
-                  <div className="mp-panel-head">
-                    <strong>Campus Multiplayer</strong>
-                    <span>{mpSnapshot.status === 'connected' ? 'Live sync' : mpSnapshot.status === 'fallback' ? 'Offline fallback' : mpSnapshot.status}</span>
-                  </div>
-                  <label className="mp-field">
-                    <span>Display name</span>
-                    <input
-                      value={playerName}
-                      maxLength={20}
-                      onChange={(e) => setPlayerName(e.target.value)}
-                      onBlur={() => multiplayer.setAppearance({ name: playerName })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          multiplayer.setAppearance({ name: playerName })
-                          e.currentTarget.blur()
-                        }
-                      }}
-                    />
-                  </label>
-                  <div className="mp-colors">
-                    {['#42677d', '#3e6e58', '#8d5b4c', '#5b567a', '#356a75', '#7e693c'].map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        aria-label={`Shirt color ${color}`}
-                        className="mp-swatch"
-                        style={{ background: color }}
-                        aria-pressed={multiplayer.getAppearance().shirtColor === color}
-                        onClick={() => multiplayer.setAppearance({ shirtColor: color })}
-                      />
-                    ))}
-                  </div>
-                  <div className="mp-roster">
-                    <div className="mp-roster-item">
-                      <span className="mp-dot" style={{ background: multiplayer.getAppearance().shirtColor }} />
-                      <span>{multiplayer.getAppearance().name} (You)</span>
-                    </div>
-                    {mpSnapshot.players.map((p) => (
-                      <div key={p.id} className="mp-roster-item">
-                        <span className="mp-dot" style={{ background: p.shirtColor }} />
-                        <span>{p.name} · {p.mode === 'drive' ? 'Driving' : 'Walking'}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>}
+            {!settingsOpen && !photoMode && (
+              <SocialHud
+                manager={multiplayer}
+                mpSnapshot={mpSnapshot}
+                social={socialSnapshot}
+                selectedPlayerId={selectedPlayerId}
+                onSelectPlayer={setSelectedPlayerId}
+                onOpenWardrobe={() => setWardrobeOpen(true)}
+                onChatFocusChange={(focused) => {
+                  chatFocusedRef.current = focused
+                  if (focused) {
+                    driveControls.current.keys.clear()
+                    driveControls.current.touches.clear()
+                  }
+                }}
+                driving={driving}
+              />
+            )}
+            {(wardrobeOpen || socialSnapshot.needsOnboarding) && (
+              <WardrobeModal
+                initial={multiplayer.getAppearance()}
+                onboarding={socialSnapshot.needsOnboarding && !wardrobeOpen}
+                onSave={(next) => {
+                  void multiplayer.updateProfile(next)
+                  setWardrobeOpen(false)
+                }}
+                onClose={() => {
+                  if (socialSnapshot.needsOnboarding && !wardrobeOpen) multiplayer.skipOnboarding()
+                  setWardrobeOpen(false)
+                }}
+              />
+            )}
             <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#ffffffed',color:'#35264e',border:'1px solid #fff',boxShadow:'0 4px 18px #30204426',fontSize:25}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#d9cdf9"/><circle cx="15" cy="17" r="3" fill="#c8edcf"/></svg></button>
             {settingsOpen && <>
               <div onClick={()=>setSettingsOpen(false)} style={{position:'absolute',inset:0,background:'#0005',zIndex:31}}/>
