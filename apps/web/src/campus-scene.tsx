@@ -19,7 +19,7 @@ function MorningSky() {
 function SunsetSky() {
   const sky = useRef<import('three').Mesh>(null)
   useFrame(({camera})=>sky.current?.position.copy(camera.position))
-  const uniforms=useMemo(()=>({sunDirection:{value:new Vector3(-120,14,-70).normalize()}}),[])
+  const uniforms=useMemo(()=>({sunDirection:{value:new Vector3(-120,48,-70).normalize()}}),[])
   return <mesh ref={sky} frustumCulled={false} renderOrder={-1000}>
     <sphereGeometry args={[450,48,24]}/>
     <shaderMaterial side={1} depthWrite={false} uniforms={uniforms}
@@ -28,8 +28,8 @@ function SunsetSky() {
         void main(){
           vec3 d=normalize(vDirection); float h=max(d.y,0.0);
           float a=max(dot(d,sunDirection),0.0);
-          vec3 sky=mix(vec3(0.91,0.53,0.32),vec3(0.19,0.36,0.64),smoothstep(0.0,0.62,h));
-          sky=mix(sky,vec3(0.075,0.16,0.36),smoothstep(0.45,1.0,h));
+          vec3 sky=mix(vec3(0.98,0.72,0.43),vec3(0.32,0.52,0.78),smoothstep(0.0,0.62,h));
+          sky=mix(sky,vec3(0.18,0.35,0.62),smoothstep(0.45,1.0,h));
           sky+=vec3(0.42,0.19,0.045)*pow(a,12.0)*exp(-h*2.0);
           sky+=vec3(1.0,0.62,0.22)*pow(a,180.0)*0.55;
           sky=mix(sky,vec3(1.0,0.87,0.56),smoothstep(0.99986,0.99996,a));
@@ -357,10 +357,10 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
       <color attach="background" args={[night ? '#101c38' : sunset ? '#d99a7d' : driving ? '#dcecff' : '#ffffff']} />
       {driving && !night && !sunset && <MorningSky/>}
-      {driving && sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#c9a18e',0.0017]}/></>}
-      <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#a9c4ef','#88745f',0.85] : driving ? ['#d9e9ff', '#82916a', 1.55]
+      {driving && sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#e6c6a0',0.0011]}/></>}
+      <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#d3e1ff','#a99b78',1.35] : driving ? ['#d9e9ff', '#82916a', 1.55]
         : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
-      {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset ? <directionalLight position={[-120,14,-70]} color="#ffc28a" intensity={2.25} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight /> : landscape ? (
+      {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset ? <directionalLight position={[-120,48,-70]} color="#ffdb9e" intensity={3.0} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight /> : landscape ? (
         <directionalLight position={[-92, 155, -68]} color="#fff3d9" intensity={2.55}
           castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-136} shadow-camera-right={136}
           shadow-camera-top={136} shadow-camera-bottom={-136} shadow-camera-near={10} shadow-camera-far={380}
