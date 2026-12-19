@@ -147,3 +147,7 @@ function App() {
 
 const showFixtures = new URLSearchParams(window.location.search).get('view') === 'fixtures'
 createRoot(document.getElementById('root')!).render(showFixtures ? <App /> : <CampusApp />)
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load',()=>{void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(error=>console.warn('PWA registration failed',error))})
+}
