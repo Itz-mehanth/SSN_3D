@@ -81,7 +81,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const jump = useRef({height:0,velocity:0,held:false})
   const transition = useRef<{ entering: boolean; elapsed: number; side: number; x: number; z: number } | null>(null)
   const rideHeight = useMemo(() => {
-    const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }
+    const elevations = { asphalt: 0.44, paving: 0.46, grooved: 0.475, kerb: 0.58, lawn: 0.19 }
     return makeRideHeight([
       ...data.landscape.surfaces.map(({ kind, polygons }) => ({ height: elevations[kind], polygons })),
       ...data.areas.map(({ polygons }) => ({ height: 0.16, polygons })),
