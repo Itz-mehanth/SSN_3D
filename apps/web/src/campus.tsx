@@ -265,7 +265,7 @@ export function CampusApp() {
               </div>}
             </div>}
             {data && driving && (
-              <div className="drive-hud">
+              <div className="drive-hud" hidden style={{display:"none"}}>
                 <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h · {drive.mode === 'walk' ? 'On foot' : 'Driving'}</span></div>
                 
                 <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
