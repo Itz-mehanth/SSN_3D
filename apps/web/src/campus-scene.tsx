@@ -1,9 +1,11 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame, useThree, useLoader } from '@react-three/fiber'
 import {
-  Group, CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  AnimationMixer, Box3, Mesh, MeshStandardMaterial, TextureLoader, Group, CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
@@ -319,17 +321,35 @@ function CampusNightLights({data}:{data:CampusData}){
 }
 
 function CampusPedestrians({data,quality}:{data:CampusData;quality:'low'|'balanced'|'ultra'}){
+  const base='/characters/kenney/'
+  const model=useLoader(GLTFLoader,base+'models/character-medium.glb')
+  const walk=useLoader(GLTFLoader,base+'animations/walk.glb')
+  const skins=useLoader(TextureLoader,[base+'skins/skater-masculine.png',base+'skins/skater-feminine.png'])
   const actors=useMemo(()=>{
     const paths=data.routes.filter(r=>r.kind==='path').flatMap(r=>r.lines).map(line=>{
       const segments=line.slice(1).map((b,i)=>({a:line[i],b,length:Math.hypot(b[0]-line[i][0],b[1]-line[i][1])})).filter(s=>s.length>.1)
       return {segments,length:segments.reduce((n,s)=>n+s.length,0)}
     }).filter(p=>p.length>=12)
-    const count=quality==='low'?8:quality==='ultra'?24:16
+    const count=quality==='low'?4:quality==='ultra'?16:8
     if(!paths.length)return []
     return Array.from({length:count},(_,i)=>({path:paths[i%paths.length],offset:((i*37)%101)/101,speed:.85+(i%5)*.13,color:['#7588a6','#a36d5c','#e1c7a1','#607e71','#8c769b'][i%5]}))
   },[data,quality])
+  const characters=useMemo(()=>{
+    const materials=skins.map(map=>{map.flipY=false;map.colorSpace=SRGBColorSpace;map.needsUpdate=true;return new MeshStandardMaterial({map,roughness:.85})})
+    const clip=walk.animations.find(a=>a.name==='Walk')
+    const bounds=new Box3().setFromObject(model.scene)
+    const scale=1.72/Math.max(.01,bounds.max.y-bounds.min.y)
+    return {materials,instances:actors.map((actor,i)=>{
+      const scene=cloneSkeleton(model.scene)
+      scene.traverse(node=>{if(node instanceof Mesh){node.material=materials[i%materials.length];node.frustumCulled=false}})
+      const mixer=new AnimationMixer(scene)
+      if(clip){const action=mixer.clipAction(clip);action.play();action.time=i*.17;action.timeScale=actor.speed/1.1}
+      return {scene,mixer,scale,offset:-bounds.min.y*scale}
+    })}
+  },[actors,model,walk,skins])
+  useEffect(()=>()=>{characters.instances.forEach(({mixer,scene})=>{mixer.stopAllAction();mixer.uncacheRoot(scene)});characters.materials.forEach(m=>m.dispose())},[characters])
   const refs=useRef<(Group|null)[]>([])
-  useFrame(({clock,camera})=>{
+  useFrame(({clock,camera},dt)=>{
     actors.forEach((actor,i)=>{
       const g=refs.current[i];if(!g)return
       const {path,offset,speed}=actor
@@ -340,22 +360,15 @@ function CampusPedestrians({data,quality}:{data:CampusData;quality:'low'|'balanc
       for(const candidate of path.segments){segment=candidate;if(distance<=candidate.length)break;distance-=candidate.length}
       const t=Math.max(0,Math.min(1,distance/segment.length))
       const x=segment.a[0]+(segment.b[0]-segment.a[0])*t,z=segment.a[1]+(segment.b[1]-segment.a[1])*t
-      g.visible=Math.hypot(camera.position.x-x,camera.position.z-z)<65
+      g.visible=Math.hypot(camera.position.x-x,camera.position.z-z)<(quality==='low'?30:55)
       if(!g.visible)return
       g.position.set(x,.48,z)
       g.rotation.y=Math.atan2(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])+(reverse?Math.PI:0)
-      const swing=Math.sin(clock.elapsedTime*speed*7+i)*.48
-      g.children[3].rotation.x=swing;g.children[4].rotation.x=-swing
-      g.children[5].rotation.x=-swing*.65;g.children[6].rotation.x=swing*.65
+      characters.instances[i].mixer.update(Math.min(dt,.1))
     })
   })
-  return <>{actors.map((a,i)=><group key={i} ref={g=>{refs.current[i]=g}} visible={false}>
-    <mesh position={[0,1.16,0]}><capsuleGeometry args={[.19,.37,3,6]}/><meshStandardMaterial color={a.color}/></mesh>
-    <mesh position={[0,1.64,0]}><sphereGeometry args={[.13,8,6]}/><meshStandardMaterial color={['#b67d56','#956143','#d2a17b'][i%3]}/></mesh>
-    <mesh position={[0,1.72,-.025]}><sphereGeometry args={[.135,8,5,0,Math.PI*2,0,Math.PI*.56]}/><meshStandardMaterial color="#302a26"/></mesh>
-    {[-1,1].map(side=><group key={'leg'+side} position={[side*.095,.83,0]}><mesh position={[0,-.36,0]}><capsuleGeometry args={[.075,.58,3,5]}/><meshStandardMaterial color="#384451"/></mesh><mesh position={[0,-.73,.045]}><boxGeometry args={[.15,.12,.25]}/><meshStandardMaterial color="#343337"/></mesh></group>)}
-    {[-1,1].map(side=><group key={'arm'+side} position={[side*.23,1.35,0]}><mesh position={[0,-.23,0]}><capsuleGeometry args={[.055,.38,3,5]}/><meshStandardMaterial color={a.color}/></mesh></group>)}
-    <mesh position={[0,1.19,-.19]}><boxGeometry args={[.28,.39,.16]}/><meshStandardMaterial color="#444a51"/></mesh>
+  return <>{characters.instances.map(({scene,scale,offset},i)=><group key={i} ref={g=>{refs.current[i]=g}} visible={false}>
+    <group scale={scale} position={[0,offset,0]}><primitive object={scene} dispose={null}/></group>
   </group>)}</>
 }
 
@@ -544,7 +557,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       </mesh>
       {night && <CampusNightLights data={data} />}
       {driving && quality!=='low' && <WorldLocationLabels data={data}/>}
-      {driving && quality!=='low' && <CampusPedestrians data={data} quality={quality}/>}
+      {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality}/></Suspense>}
       {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
