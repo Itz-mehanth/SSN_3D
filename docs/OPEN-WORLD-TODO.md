@@ -6,7 +6,8 @@ Update this tracker after every implementation or validation session. Distinguis
 ## Sprint 1 — camera and movement
 - [x] Audit existing drive scene and social implementation.
 - [x] Commit delta-time chase camera and target smoothing, reset handling, speed FOV (53e4582).
-- [ ] Add collision-aware camera using existing walk collision geometry, excluding decorative meshes.
+- [x] Commit conservative footprint-aware camera obstruction handling (b87cd74).
+- [ ] Validate obstruction handling near buildings, trees, boundary and elevated camera angles; 2D footprints may over-restrict elevated views, and blocked origins skip sampling.
 - [x] Commit directional sprint input fix (0b446e1).
 - [ ] Validate keyboard/touch sprint behavior, including any dedicated mobile sprint control.
 - [ ] Review acceleration, braking, jump and animation transitions.
