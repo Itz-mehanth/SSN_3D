@@ -162,7 +162,7 @@ export function CampusApp() {
         const after = Math.hypot(position[0] - other[0], position[1] - other[1])
         if (before > 4 && after > 4) input.zoom += Math.log(before / after)
       } else {
-        input.orbit -= (position[0] - old[0]) * 0.008
+        input.orbit += (position[0] - old[0]) * 0.008
         input.pitch += (position[1] - old[1]) * 0.006
       }
       pointers.set(event.pointerId, position)
