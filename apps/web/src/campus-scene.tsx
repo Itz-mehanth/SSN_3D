@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree, useLoader } from '@react-three/fiber'
 import {
-  Box3, Mesh, Matrix4, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  Box3, Mesh, Matrix4, MeshStandardMaterial, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -204,16 +204,16 @@ function ParkedCollegeBuses({data}:{data:CampusData}) {
       return data.routes.some(r=>r.lines.some(line=>line.slice(1).some(([bx,bz],i)=>{
         const [ax,az]=line[i],dx=bx-ax,dz=bz-az
         const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)))
-        return Math.hypot(x-ax-t*dx,z-az-t*dz)<r.widthM/2+1
+        return Math.hypot(x-ax-t*dx,z-az-t*dz)<r.widthM/2+3
       })))
     }
     const result:Point[]=[]
     for(let row=0;row<5&&result.length<8;row++)for(let col=0;col<11&&result.length<8;col++){
-      const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-42-row*14
-      const samples=[-1.5,0,1.5].flatMap(a=>[-5.7,-2.8,0,2.8,5.7].map(b=>[x+a,z+b]))
+      const x=anchor.position[0]+(col-5)*4.1,z=anchor.position[1]-56-row*14
+      const samples=[-3,-1.5,0,1.5,3].flatMap(a=>[-8,-5.7,-2.8,0,2.8,5.7,8].map(b=>[x+a,z+b]))
       const clear = samples.every(([a,b]) => {
         if (!inside(a,b,data.boundary.ring) || nearRoute(a,b)) return false
-        if (data.buildings.some(building => building.polygons.some(p => inside(a,b,p[0])))) return false
+        if (data.buildings.some(building => building.polygons.some(p => inside(a,b,p[0])) || (building.model && inside(a,b,building.model.envelope)))) return false
         if (data.areas.some(area => area.category === 'water' && area.polygons.some(p => inside(a,b,p[0])))) return false
         return true
       })
@@ -233,7 +233,15 @@ function CollegeBusModels({positions}:{positions:Point[]}){
     const scale=10.5/Math.max(size.x,size.z)
     const transform=new Matrix4().makeRotationY(turn?Math.PI/2:0).multiply(new Matrix4().makeScale(scale,scale,scale)).multiply(new Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z))
     const parts:{geometry:Mesh['geometry'];material:Mesh['material'];matrix:Matrix4}[]=[]
-    root.traverse(node=>{if(node instanceof Mesh)parts.push({geometry:node.geometry,material:node.material,matrix:transform.clone().multiply(node.matrixWorld)})})
+    const yellow=new MeshStandardMaterial({color:'#efbd20',roughness:.48})
+    const rubber=new MeshStandardMaterial({color:'#222222',roughness:.9})
+    const glass=new MeshStandardMaterial({color:'#293f49',roughness:.25,metalness:.15})
+    root.traverse(node=>{
+      if(!(node instanceof Mesh))return
+      const wheel=/wheel/i.test(node.name+' '+node.parent?.name)
+      const windowPart=/SchoolBus_1$/.test(node.name)
+      parts.push({geometry:node.geometry,material:wheel?rubber:windowPart?glass:yellow,matrix:transform.clone().multiply(node.matrixWorld)})
+    })
     return parts
   },[asset])
   return <>{model.map((part,i)=><instancedMesh key={i} args={[part.geometry,part.material,positions.length]} castShadow receiveShadow ref={mesh=>{if(!mesh)return;positions.forEach(([x,z],j)=>mesh.setMatrixAt(j,new Matrix4().makeTranslation(x,.22,z).multiply(part.matrix)));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}}/>)}</>
