@@ -1,13 +1,13 @@
 :root {
   font-family: "Instrument Sans", "Segoe UI", sans-serif;
-  color: #20342e;
-  background: #edeee6;
+  color: #252333;
+  background: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --ink: #20342e;
-  --muted: #4c5e55;
-  --line: #c9d0c2;
+  --ink: #252333;
+  --muted: #726b83;
+  --line: #e8e5ee;
 }
 
 * { box-sizing: border-box; }
@@ -357,3 +357,12 @@ h1 span { display: block; }
 
 .game-stage .game-lighting{position:absolute;z-index:7;right:12px;top:calc(50% - 36px);display:flex;align-items:center;gap:6px;border:1px solid #ffffff60;border-radius:24px;padding:7px 12px;background:#182a25b8;color:white;font:600 12px system-ui;touch-action:manipulation;pointer-events:auto}
 @media(orientation:landscape){.game-stage .game-lighting{top:12px;right:12px}}
+
+/* White-first campus interface; physical scene materials are independent. */
+.ssn-pastel-world { color-scheme: light; --map-ink:#252333; --map-muted:#726b83; color:#252333; }
+.ssn-pastel-world .campus-map,.ssn-pastel-world .map-stage { background:#fff; }
+.ssn-pastel-world .map-message { color:#252333; background:#fff; }
+.ssn-pastel-world .game-stick { background:#ffffff9e; border-color:#fff; box-shadow:0 4px 18px #30204422; }
+.ssn-pastel-world .game-stick-thumb { background:#d9cdf9; border-color:#fff; box-shadow:0 3px 10px #30204422; }
+.ssn-pastel-world .drive-map { background:#fff; color:#252333; border-color:#e8e5ee; }
+.ssn-pastel-world .drive-map header,.ssn-pastel-world .drive-map button { background:#fff; color:#252333; border-color:#e8e5ee; }
