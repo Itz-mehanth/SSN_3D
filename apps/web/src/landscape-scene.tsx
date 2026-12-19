@@ -45,11 +45,11 @@ export interface LandscapeData {
 
 const tone: Record<SurfaceKind | 'soil', string> = {
   grooved: '#91877b',
-  asphalt: '#777773',
-  paving: '#c5c5bf',
+  asphalt: '#686b69',
+  paving: '#c9c4b8',
   kerb: '#d4d1c7',
   lawn: '#64883e',
-  soil: '#89916a',
+  soil: '#b47d52',
 }
 const surfaceLevel: Record<SurfaceKind, number> = { grooved: 0.475, asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
 const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
@@ -91,7 +91,11 @@ export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
   const heights = new Uint8Array(texels.length)
   const roughness = new Uint8Array(texels.length)
   const background = new Color(park ? '#c7b993' : tone[kind])
-  const grout = new Color('#969990')
+  const grout = new Color('#92918a')
+  const grassSun = new Color('#8da64d')
+  const grassShade = new Color('#426b36')
+  const soilLight = new Color('#c8996b')
+  const soilDark = new Color('#8e593e')
   const kerbYellow = new Color('#e6b72b')
   const kerbBlack = new Color('#292b29')
   const pixel = new Color()
@@ -111,7 +115,7 @@ export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
         const aggregate = tileNoise(x * 131 / size, z * 131 / size, 131)
         const dust = tileNoise(x * 28 / size, z * 28 / size, 28)
         const repaired = tileNoise(x * 3 / size, z * 3 / size, 3)
-        const binder = 0.84 + aggregate * 0.32
+        const binder = 0.91 + aggregate * 0.18
         pixel.copy(background).multiplyScalar(binder * (0.86 + patch * 0.16 + dust * 0.12 + grain * 0.06))
         if (repaired > 0.73) pixel.multiplyScalar(0.96)
         relief = 0.32 + aggregate * 0.28 + grain * 0.18
@@ -122,16 +126,24 @@ export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
         const seam = park ? z%24<2 || (x+row%2*16+zig+384)%32<2 : z % 16 < 1 || (x + row % 2 * 16) % 32 < 1
         const tile = ((Math.floor((x + row % 2 * 16) / 32) * 7 + row * 3) % 5) / 5
         const mottling = tileNoise(x * 12 / size, z * 12 / size, 12)
-        pixel.copy(seam ? grout : background).multiplyScalar(0.94 + tile * 0.08 + grain * 0.035 + mottling * 0.045)
+        pixel.copy(seam ? grout : background).multiplyScalar(0.91 + tile * 0.12 + grain * 0.025 + mottling * 0.065)
         relief = seam ? 0.28 : 0.58 + grain * 0.08
         rough = 0.86 + mottling * 0.1
       } else if (kind === 'lawn' || kind === 'soil') {
         const patch = tileNoise(x * 7 / size, z * 7 / size, 7)
         const blades = tileNoise(x * 19 / size, z * 19 / size, 19)
         const fine = tileNoise(x * 83 / size, z * 83 / size, 83)
-        pixel.copy(background).multiplyScalar(0.79 + patch * 0.20 + blades * 0.12 + fine * 0.12 + grain * 0.06)
-        relief = 0.35 + fine * 0.35 + grain * 0.15
-        rough = 0.88 + patch * 0.1
+        const broad = tileNoise(x * 3 / size, z * 3 / size, 3)
+        if (kind === 'lawn') {
+          pixel.copy(background).lerp(grassShade, (1-broad)*0.32).lerp(grassSun, patch*0.30)
+          pixel.multiplyScalar(0.88 + blades*0.15 + fine*0.10 + grain*0.035)
+          relief = 0.38 + fine*0.25 + grain*0.12
+        } else {
+          pixel.copy(background).lerp(soilDark,(1-patch)*0.38).lerp(soilLight,broad*0.35)
+          pixel.multiplyScalar(0.88 + fine*0.18 + grain*0.07)
+          relief = 0.35 + fine*0.25 + grain*0.18
+        }
+        rough = 0.87 + patch * 0.1
       } else if (kind === 'kerb') {
         const wear = tileNoise(x * 14 / size, z * 14 / size, 14)
         const seam = x % 43 < 2 || z % 43 < 2
