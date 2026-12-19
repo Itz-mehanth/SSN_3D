@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CampusScene, type CampusData, type MapView, type Place } from './campus-scene'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
@@ -42,6 +42,25 @@ function PerformanceMonitor({continuous,onReport}:{continuous:boolean;onReport:(
     onReport({fps,ms:fps?Math.round(1000/fps*10)/10:null,calls:gl.info.render.calls,triangles:gl.info.render.triangles,geometries:gl.info.memory.geometries,textures:gl.info.memory.textures,dpr:gl.getPixelRatio()})
     s.last=now;s.frames=0;s.seconds=0
   })
+  return null
+}
+
+function PhotoCapture({request,onError}:{request:number;onError:(message:string)=>void}){
+  const {gl,scene,camera}=useThree()
+  const previous=useRef(request)
+  useEffect(()=>{
+    if(previous.current===request)return
+    previous.current=request
+    try{
+      gl.render(scene,camera)
+      gl.domElement.toBlob(blob=>{
+        if(!blob){onError('Screenshot could not be created.');return}
+        const url=URL.createObjectURL(blob)
+        const link=document.createElement('a');link.href=url;link.download='SSN-World-'+Date.now()+'.png';link.click()
+        window.setTimeout(()=>URL.revokeObjectURL(url),10000)
+      },'image/png')
+    }catch{onError('Screenshot capture failed.')}
+  },[request,gl,scene,camera,onError])
   return null
 }
 
@@ -88,6 +107,9 @@ export function CampusApp() {
   const [zoom, setZoom] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [settingsOpen,setSettingsOpen]=useState(false)
+  const [photoMode,setPhotoMode]=useState(false)
+  const [photoRequest,setPhotoRequest]=useState(0)
+  const [photoError,setPhotoError]=useState('')
   const [settingsTab,setSettingsTab]=useState<'general'|'places'|'about'>('general')
   const [showMinimap,setShowMinimap]=useState(false)
   const [showPerformance,setShowPerformance]=useState(false)
@@ -199,7 +221,7 @@ export function CampusApp() {
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
-      if (settingsOpen || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return
+      if (settingsOpen || photoMode || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return
       if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); input.interact = (input.interact ?? 0) + 1; return }
       if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { input.sprint = true; return }
       const action = driveKeys[event.code]
@@ -267,7 +289,7 @@ export function CampusApp() {
       stage?.removeEventListener('lostpointercapture', endDrag)
       clear()
     }
-  }, [driving, settingsOpen])
+  }, [driving, settingsOpen, photoMode])
 
   function pedal(label: string, direction: DriveAction, symbol?: ReactNode) {
     return <button type="button" aria-label={label} className={symbol ? "game-pedal" : undefined}
@@ -314,11 +336,14 @@ export function CampusApp() {
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.position}
                   onZoom={setZoom} onDriveReport={setDrive} />
                 {driving && quality==='auto' && <AutoGraphics onChange={setAutoTier}/>}
+                <PhotoCapture request={photoRequest} onError={setPhotoError}/>
                 {showPerformance && <PerformanceMonitor continuous={driving} onReport={setMetrics}/>}
               </Canvas>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
+            {photoMode && <div style={{position:'absolute',bottom:'max(20px, env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',zIndex:60,display:'flex',gap:8,alignItems:'center',background:'#fff',borderRadius:20,padding:10,boxShadow:'0 8px 30px #30204430'}}><button onClick={()=>setPhotoMode(false)} style={{padding:10,border:0,background:'#eee9f7',borderRadius:12}}>Exit</button><button onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}} style={{padding:'10px 16px',border:0,background:'#7661a4',color:'#fff',borderRadius:12,whiteSpace:'nowrap'}}>Capture PNG</button>{photoError&&<span role="alert">{photoError}</span>}</div>}
+            <div style={{display:photoMode?'none':'contents'}} className="ssn-photo-ui">
             {driving && !settingsOpen && navigationTarget && navigationDistance!==null && <div style={{position:'absolute',top:discoveryToast?156:16,left:'50%',transform:'translateX(-50%)',zIndex:32,display:'flex',alignItems:'center',gap:10,background:'#fff',color:'#252333',padding:'8px 10px',borderRadius:18,boxShadow:'0 5px 20px #30204430',maxWidth:'55%',font:'600 12px system-ui'}}><svg viewBox="0 0 32 32" width="34" height="34" style={{flexShrink:0,background:'#e4dcf8',borderRadius:12,transform:'rotate('+navigationAngle+'rad)'}}><path d="M16 5 25 25 16 20 7 25Z" fill="#7661a4"/></svg><div style={{minWidth:0}}><div style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{navigationTarget.name}</div><span style={{color:'#726b83',fontSize:11}}>{navigationDistance<=22?'Destination nearby':Math.round(navigationDistance)+' m · direct distance'}</span></div><button aria-label="Stop navigation" onClick={()=>setNavigationTarget(undefined)} style={{border:0,background:'transparent',color:'#726b83',fontSize:20,padding:4}}>×</button></div>}
             {driving && !settingsOpen && discoveryToast && <div role="status" style={{position:'absolute',top:74,left:'50%',transform:'translateX(-50%)',zIndex:35,background:'#fff',color:'#252333',borderRadius:18,padding:'12px 18px',boxShadow:'0 8px 30px #30204430',textAlign:'center',pointerEvents:'none',maxWidth:'75%',font:'600 14px system-ui'}}><span style={{display:'block',fontSize:11,color:'#7661a4',letterSpacing:1}}>LOCATION DISCOVERED</span>{discoveryToast}<span style={{display:'block',fontSize:11,color:'#726b83',marginTop:4}}>{discoveryCount} / {discoverable.length} locations</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?16:86,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>PERFORMANCE · {effectiveQuality.toUpperCase()}</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:!driving||metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{driving?(metrics.fps===null?'—':metrics.fps+' FPS'):'On demand'}</div><div>Frame: {driving&&metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
@@ -376,7 +401,7 @@ export function CampusApp() {
                   <div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time==='day'?'Morning':time[0].toUpperCase()+time.slice(1)}</button>)}</div></div>
                   {driving && <><div className="ssn-section">
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>
-                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button></div>
+                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{const input=driveControls.current;input.keys.clear();input.touches.clear();input.stick=undefined;input.sprint=false;setSettingsOpen(false);setPhotoMode(true)}}>Photography mode <span>↗</span></button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
                 </>:settingsTab==='about'?<div className="ssn-section">
@@ -411,6 +436,7 @@ export function CampusApp() {
               {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="17" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m16 10-2 10 8 3-3 6M14 20l-7 5-4-3M16 10l-7-5M16 10l8-6"/></svg>)}<button type="button" className="game-pedal" aria-label={sprintEnabled?'Disable sprint':'Enable sprint'} aria-pressed={sprintEnabled} style={sprintEnabled?{background:'#ffcb65',color:'#35264e',borderColor:'#fff0ce',boxShadow:'0 0 0 3px #ffcb6555'}:undefined} onClick={()=>{const enabled=!sprintLock.current;sprintLock.current=enabled;driveControls.current.sprint=enabled;setSprintEnabled(enabled)}}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="19" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m17 10-6 8 8 4 3 7M11 18l-4 8H2M17 10l6 6 6-2M16 11l-7 1-4 5"/></svg></button></div>}
             </div>}
             {data && driving && showMinimap && !settingsOpen && <div className="drive-map-overlay"><DriveMap {...{ data, drive, places }} /></div>}
+            </div>
           </div>
         </section>
       </main>
