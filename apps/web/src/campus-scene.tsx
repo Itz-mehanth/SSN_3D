@@ -311,16 +311,17 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       id, model, mesh: new ShapeGeometry(outline.map(shapeFor)).rotateX(-Math.PI / 2),
     }))
     const parkPaths = new ShapeGeometry(data.landscape.park.paths.map(shapeFor)).rotateX(-Math.PI / 2)
-    const widths = new Map<number, Point[][]>()
+    const widths = new Map<string, { width: number; kind: 'road' | 'path'; lines: Point[][] }>()
     for (const route of data.routes) {
-      const lines = widths.get(route.widthM) ?? []
-      lines.push(...route.lines)
-      widths.set(route.widthM, lines)
+      const key = `${route.kind}:${route.widthM}`
+      const entry = widths.get(key) ?? { width: route.widthM, kind: route.kind, lines: [] }
+      entry.lines.push(...route.lines)
+      widths.set(key, entry)
     }
-    const routes = [...widths].map(([width, lines]) => {
+    const routes = [...widths].map(([key, { width, kind, lines }]) => {
       const mesh = worldUvs(stripGeometry(lines, width), asphaltTileM)
       mesh.computeVertexNormals()
-      return { width, mesh }
+      return { key, width, kind, mesh }
     })
     const buildings = data.buildings.map(({ id, polygons, height, model }) => ({
       id, confidence: height.confidence, model,
@@ -385,11 +386,11 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
           </group>}
         </ExteriorFallback>
       ))}
-      {geometry.routes.map(({ width, mesh }) => (
-        <mesh key={width} geometry={mesh} position-y={width < 2 ? 0.38 : driving ? 0.435 : 0.28} receiveShadow={driving}>
-          {streetPavement && width >= 2
+      {geometry.routes.map(({ key, kind, mesh }) => (
+        <mesh key={key} geometry={mesh} position-y={kind === 'path' ? 0.38 : driving ? 0.435 : 0.28} receiveShadow={driving}>
+          {streetPavement && kind === 'road'
             ? <meshStandardMaterial {...streetPavement} bumpScale={asphaltRelief} roughness={1} side={DoubleSide} />
-            : <meshBasicMaterial color={night ? '#39424b' : width < 2 ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
+            : <meshBasicMaterial color={night ? '#39424b' : kind === 'path' ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
         </mesh>
       ))}
       {geometry.divided?.map(({kind,mesh})=><mesh key={kind} geometry={mesh} position-y={kind==='median'?.59:kind==='sidewalk'?.47:.45} receiveShadow><meshStandardMaterial color={kind==='sidewalk'?'#bdb8ad':kind==='median'?'#56733c':'#71964e'} roughness={.95} side={DoubleSide}/></mesh>)}

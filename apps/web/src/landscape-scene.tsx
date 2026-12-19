@@ -2,7 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useLoader } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
-  Box3, Group, LOD, Mesh, Matrix4, BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
+  Box3, CanvasTexture, Group, LOD, Mesh, Matrix4, BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
   Float32BufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
   Object3D, Path, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3,
 } from 'three'
@@ -34,6 +34,10 @@ export interface LandscapeData {
   fountainSouthPath?: { start: Point; end: Point; widthM: number }
   cdcLandingRadius?: number
   cdcPergola?: { start: Point; end: Point; widthM: number }
+  corridorProps?: {
+    signs: { id: string; label: string; position: Point; yaw: number }[]
+    benches: { id: string; position: Point; yaw: number }[]
+  }
   park: Place & { paths: Polygon[]; medians: Polygon[]; vegetation: Plant[] }
   grassPolygons: Polygon[]
   routeIds: string[]
@@ -727,6 +731,66 @@ function DatePalmBeds({data}:{data:LandscapeData}){
   return geometry?<mesh geometry={geometry} receiveShadow><meshStandardMaterial color="#79523b" roughness={1}/></mesh>:null
 }
 
+function makeSignTexture(label: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#0e8cb8'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.strokeStyle = '#dff5ff'
+  ctx.lineWidth = 4
+  ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = 'bold 34px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, canvas.width / 2, canvas.height / 2)
+  const tex = new CanvasTexture(canvas)
+  tex.colorSpace = SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+function CorridorProps({ data }: { data: LandscapeData }) {
+  const props = data.corridorProps
+  const signTextures = useMemo(() => (props?.signs ?? []).map((s) => makeSignTexture(s.label)), [props])
+  useEffect(() => () => signTextures.forEach((t) => t.dispose()), [signTextures])
+  if (!props) return null
+  return (
+    <>
+      {props.signs.map((sign, i) => (
+        <group key={sign.id} position={[sign.position[0], 0.19, sign.position[1]]} rotation-y={sign.yaw}>
+          {[-0.48, 0.48].map((x) => (
+            <mesh key={x} position={[x, 0.72, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.024, 0.024, 1.44, 8]} />
+              <meshStandardMaterial color="#e5e6e0" roughness={0.65} />
+            </mesh>
+          ))}
+          <mesh position={[0, 1.24, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.38, 0.34, 0.045]} />
+            <meshStandardMaterial map={signTextures[i]} roughness={0.45} />
+          </mesh>
+        </group>
+      ))}
+      {props.benches.map((bench) => (
+        <group key={bench.id} position={[bench.position[0], 0.19, bench.position[1]]} rotation-y={bench.yaw}>
+          <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.65, 0.08, 0.48]} />
+            <meshStandardMaterial color="#c8c4b8" roughness={0.9} />
+          </mesh>
+          {[-0.6, 0.6].map((x) => (
+            <mesh key={x} position={[x, 0.21, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.14, 0.42, 0.42]} />
+              <meshStandardMaterial color="#b3afa3" roughness={0.92} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </>
+  )
+}
+
 export function PilotLandscape({ data, street, night = false }: { data: LandscapeData; street: boolean; night?: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
@@ -755,6 +819,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
       <DatePalmBeds data={data} />
       <CdcEntrancePaving data={data} />
       <CampusFurniture data={data} night={night} />
+      <CorridorProps data={data} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />
       {street && <LandscapeGrass polygons={data.grassPolygons} />}

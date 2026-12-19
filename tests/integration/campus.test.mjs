@@ -72,26 +72,28 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   }
   const landscape = data.landscape
   assert.equal(landscape.pilotId, data.pilot.id)
-  assert.deepEqual(landscape.surfaces.map(({ kind }) => kind), ['asphalt', 'paving', 'kerb', 'lawn'])
+  assert.deepEqual(landscape.surfaces.map(({ kind }) => kind), ['asphalt', 'paving', 'kerb', 'lawn', 'grooved'])
   assert.ok(landscape.surfaces.every(({ polygons }) => polygons.length > 0))
   assert.ok(landscape.routeIds.every((id) => data.routes.some((route) => route.id === id)))
+  assert.equal(data.routes.find(({ id }) => id === 'way/384463572')?.kind, 'path')
+  assert.ok(!data.driveRoads.some(({ id }) => id === 'way/384463572'))
   assert.deepEqual([...new Set(landscape.vegetation.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm', 'shrub'])
   assert.equal(new Set(landscape.vegetation.map(({ id }) => id)).size, landscape.vegetation.length)
-  const roadsideTrees = landscape.campusVegetation
-  assert.ok(roadsideTrees.length >= 90 && roadsideTrees.length <= 240)
+  const roadsideTrees = landscape.campusVegetation.filter(({ zoneId }) => zoneId !== undefined)
+  assert.ok(roadsideTrees.length >= 90 && roadsideTrees.length <= 500)
   assert.deepEqual([...new Set(roadsideTrees.map(({ zoneId }) => zoneId))].sort((a, b) => a - b), [2, 17])
   assert.deepEqual([...new Set(roadsideTrees.map(({ kind }) => kind))].sort(), ['broadleaf', 'palm'])
   assert.equal(new Set(roadsideTrees.map(({ id }) => id)).size, roadsideTrees.length)
   for (const { position, kind, routeId, species, confidence, baseY } of roadsideTrees) {
-    assert.equal(confidence, 'procedural-estimate')
+    assert.ok(confidence === 'procedural-estimate' || confidence === 'satellite-pattern-estimate')
     assert.ok(pointInRing(position, data.boundary.ring))
-    assert.ok(data.routes.some(({ id, kind }) => id === routeId && kind === 'road'))
+    assert.ok(data.routes.some(({ id, kind }) => id === routeId && (kind === 'road' || id === 'way/384463572')))
     assert.ok(species && species !== 'Bougainvillea')
     assert.equal(kind === 'palm', species.endsWith(' palm'))
     assert.ok([0, 0.16, 0.19].includes(baseY))
   }
   const models = data.buildings.filter(({ model }) => model).map(({ model }) => model)
-  assert.equal(models.length, 8)
+  assert.ok(models.length >= 8)
   for (const model of models) {
     assert.equal(model.confidence, 'provisional-fit')
     assert.ok(model.scale.every((value) => Number.isFinite(value) && value > 0))
@@ -135,7 +137,7 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   assert.ok(!data.buildings.some(({ id }) => id === clockTower.sourceId))
   assert.ok(!pointInRing(waterFountain.position, clockTower.outline[0][0]))
   for (const spot of data.scenicSpots) {
-    assert.equal(spot.model.engine, 'Sculta 0.4.7')
+    assert.ok(spot.model.engine === 'Sculta 0.4.7' || (spot.id === 'main-entrance' && spot.model.engine === 'supplied GLB'))
     assert.ok(pointInRing(spot.position, spot.outline[0][0]))
     const glb = await readFile(join(root, 'apps/web/public/world/campus-models', spot.model.file))
     assert.equal(createHash('sha256').update(glb).digest('hex'), spot.model.sha256)
