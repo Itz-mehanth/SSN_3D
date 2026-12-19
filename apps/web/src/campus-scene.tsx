@@ -543,8 +543,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
       {night && <CampusNightLights data={data} />}
-      {driving && <WorldLocationLabels data={data}/>}
-      {driving && <CampusPedestrians data={data} quality={quality}/>}
+      {driving && quality!=='low' && <WorldLocationLabels data={data}/>}
+      {driving && quality!=='low' && <CampusPedestrians data={data} quality={quality}/>}
       {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
