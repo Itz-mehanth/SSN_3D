@@ -40,6 +40,7 @@ export interface DriveReport {
   cameraDistance: number
   cameraOrbit: number
 }
+const feedback=(kind:string)=>window.dispatchEvent(new CustomEvent('ssn-game-feedback',{detail:kind}))
 const defaultView = { orbit: 0.19, pitch: 0.11, distance: 5.8 }
 const displayPoint = (x: number, z: number): Point => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]
 const displayHeading = (angle: number) => Math.round(angle * 1000) / 1000
@@ -222,6 +223,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const dt = Math.min(delta, 0.2)
     const previousX = car.x, previousZ = car.z
     const previousSpeed = car.speed
+    const wasBlocked=car.blocked
     const previousYaw = car.yaw
     const steps = Math.max(1, Math.ceil(dt / 0.04))
     const throttle = input.stick?.forward ?? axis('forward', 'reverse')
@@ -251,6 +253,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       }
     }
     const active = transition.current
+    if(active && active.elapsed===0)feedback('door')
     if (active) {
       car.speed = 0
       active.elapsed += dt
@@ -274,6 +277,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     } else {
       for (let step=0;step<steps;step++) stepDrive(car,dt/steps,throttle,steering,actions.has('brake'),fits,actions.has('handbrake'))
     }
+    if(car.blocked&&!wasBlocked&&Math.abs(previousSpeed)>1.5&&!walking.current)feedback('collision')
     const { x, z, yaw } = car
     const ground = rideHeight(x, z)
     const suspensionSteps = Math.max(1, Math.ceil(dt / 0.01))
@@ -311,15 +315,17 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     input.pitch = 0
     input.zoom = 0
     const j = jump.current
+    const wasAirborne=j.height>0
     const pressed = actions.has('brake')
     if (walking.current && !transition.current) {
-      if (pressed && !j.held && j.height===0) j.velocity=4.2
+      if (pressed && !j.held && j.height===0) {j.velocity=4.2;feedback('jump')}
       for(let i=0;i<steps;i++) {
         const h = dt / steps
         j.height = Math.max(0, j.height + j.velocity * h - 0.5 * 9.81 * h * h)
         j.velocity = j.height > 0 ? j.velocity - 9.81 * h : 0
       }
     } else {j.height=0;j.velocity=0}
+    if(wasAirborne&&j.height===0&&walking.current&&!transition.current)feedback('land')
     j.held=pressed
     const w = walker.current
     const onFoot = walking.current
@@ -328,7 +334,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     pose.current = {x:px,y:onFoot?walkHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0,emote:multiplayer?.localEmote??null}
     const punch = input.punch ?? 0
     if (!onFoot || transition.current || j.height > 0) combat.current = createCombatState()
-    else if (punch !== lastPunch.current) beginPunch(combat.current)
+    else if (punch !== lastPunch.current && beginPunch(combat.current)) feedback('punch')
     lastPunch.current = punch
     const hitWindow = stepCombat(combat.current, dt)
     const npc = practicePose.current, reaction = practice.current
@@ -350,6 +356,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         for(let i=1;i<=5;i++) if(!walkFits(w.x+(target.x-w.x)*i/5,w.z+(target.z-w.z)*i/5)) return false
         return true
       }).length) {
+        feedback('hit')
         reaction.health=Math.max(0,reaction.health-20)
         reaction.recovery=reaction.health===0?2:0.35
         reaction.dx=Math.sin(w.yaw)*2;reaction.dz=Math.cos(w.yaw)*2
