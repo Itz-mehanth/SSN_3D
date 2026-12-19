@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { CampusScene, mapColors, type CampusData, type MapView, type Place } from './campus-scene'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
+import { useCampusAudio } from './campus-audio'
 import { DriveMap } from './drive-map'
 
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
@@ -86,6 +87,7 @@ export function CampusApp() {
   const focus = places.find(({ id }) => id === selected)
   const landscape = view === 'landscape'
   const driving = view === 'drive'
+  const audio = useCampusAudio(driving, drive, data)
   const exteriorCount = data?.buildings.filter(({ model }) => model).length ?? 0
   const scaleM = [200, 100, 50, 20, 10].find((metres) => metres * zoom <= 104) ?? 10
   const footprintCount = data?.buildings.length
@@ -275,6 +277,7 @@ export function CampusApp() {
               <div className="game-steering">{pedal('Turn left','left','‹')}{pedal('Turn right','right','›')}</div>
               <div className="game-pedals">{pedal(drive.mode==='walk'?'Jump':'Brake','brake',drive.mode==='walk'?'↟':'■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div>
             </div>}
+            {data && driving && <button className="game-audio" type="button" aria-label={audio.enabled ? "Mute sound" : "Enable sound"} aria-pressed={audio.enabled} onClick={audio.toggle}>{audio.enabled ? "Sound on" : "Sound off"}</button>}
             {data && driving && <button className="game-reset" type="button" aria-label="Reset vehicle" onClick={()=>goTo()}>↻</button>}
             {data && driving && <div className="drive-map-overlay"><DriveMap {...{ data, drive, places }} /></div>}
             {data && !driving && <>
