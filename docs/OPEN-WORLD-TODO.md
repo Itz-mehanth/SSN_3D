@@ -26,7 +26,9 @@ Update this tracker after every implementation or validation session. Distinguis
 - [ ] Audit existing vehicle physics and minimap.
 - [x] Audit stepDrive and commit analog throttle, tapered acceleration and speed-sensitive steering (d1245fd).
 - [ ] Validate steering radius, analog input, braking, reversing and collision regression.
-- [ ] Implement traction, suspension and drift refinements.
+- [x] Commit bounded tire slip and exponential grip recovery, with reduced grip during braking (1138f94).
+- [ ] Verify slip reset on vehicle transitions, reverse steering, collisions and braking; tune grip in gameplay.
+- [ ] Implement dedicated handbrake and suspension refinements.
 - [ ] Complete shared passenger seats and disconnect cleanup.
 - [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
 
