@@ -238,7 +238,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const view = cameraView.current
     view.orbit += input.orbit
     view.orbit = Math.atan2(Math.sin(view.orbit), Math.cos(view.orbit))
-    view.pitch = Math.min(Math.PI / 2 - 0.01, Math.max(-Math.PI / 2 + 0.01, view.pitch + input.pitch))
+    view.pitch = Math.min(Math.PI / 2 - 0.01, Math.max(-0.08, view.pitch + input.pitch))
     view.distance = Math.min(95, Math.max(3.6, view.distance * Math.exp(input.zoom)))
     input.orbit = 0
     input.pitch = 0
@@ -277,18 +277,13 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     cameraDirection.normalize()
     cameraRay.set(cameraOrigin,cameraDirection)
     cameraRay.far=desiredDistance
-    const obstacles=world.children.filter(o=>o!==model && o!==playerGroup.current)
-    const hits=cameraRay.intersectObjects(obstacles,true)
-    const hit=hits.find(h=>{
-      let o:Object3D|null=h.object
-      while(o){if(!o.visible||o===model||o===playerGroup.current)return false;o=o.parent}
-      return h.object instanceof Mesh && h.distance>.08
-    })
-    const safe=hit?Math.max(.12,hit.distance-.28):desiredDistance
-    cameraSafeDistance.current=Number.isFinite(cameraSafeDistance.current)?Math.min(safe, cameraSafeDistance.current+(safe-cameraSafeDistance.current)*Math.min(1,dt*8)):safe
-    if(!Number.isFinite(cameraSafeDistance.current))cameraSafeDistance.current=safe
-    camera.position.copy(cameraOrigin).addScaledVector(cameraDirection,cameraSafeDistance.current)
-    camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : 1.25, pz + Math.cos(heading) * lead))
+    // Keep the chase camera independent of decorative scene geometry.
+    // Full-scene raycasts can hit vegetation, sky or the vehicle's own descendants.
+    cameraSafeDistance.current=desiredDistance
+    camera.position.copy(cameraDesired)
+    const ground=walkHeight(camera.position.x,camera.position.z)
+    camera.position.y=Math.max(camera.position.y,Number.isFinite(ground)?ground+.65:1.1,.85)
+    camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : rideHeight(px,pz)+1.25, pz + Math.cos(heading) * lead))
     reportClock.current += delta
     if (reportClock.current >= 0.12) {
       reportClock.current = 0
