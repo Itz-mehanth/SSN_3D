@@ -40,6 +40,7 @@ export interface CampusData {
     routes: { id: string; kind: 'road' | 'path'; access: string }[] }
   landscape: LandscapeData
   driveRoads: DriveRoad[]
+  dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; trees: Point[] }
 }
 
 export const mapColors = {
@@ -266,7 +267,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
         .rotateX(-Math.PI / 2),
     }))
-    return { ground, boundary, pilot, pilotRoof, scenicSpots, parkPaths, areas, routes, buildings }
+    const divided = data.dividedRoad && (['median','verge','sidewalk'] as const).map(kind=>({kind,mesh:new ShapeGeometry(data.dividedRoad![kind].map(shapeFor)).rotateX(-Math.PI/2)}))
+    return { ground, boundary, pilot, pilotRoof, scenicSpots, parkPaths, areas, routes, buildings, divided }
   }, [data])
 
   useEffect(() => () => {
@@ -275,6 +277,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     geometry.pilot.dispose()
     geometry.pilotRoof?.mesh.dispose()
     geometry.parkPaths.dispose()
+    geometry.divided?.forEach(({mesh})=>mesh.dispose())
     for (const { mesh } of [...geometry.scenicSpots, ...geometry.areas, ...geometry.routes, ...geometry.buildings]) mesh.dispose()
   }, [geometry])
 
@@ -325,6 +328,8 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
             : <meshBasicMaterial color={night ? '#39424b' : width < 2 ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
         </mesh>
       ))}
+      {geometry.divided?.map(({kind,mesh})=><mesh key={kind} geometry={mesh} position-y={kind==='median'?.59:kind==='sidewalk'?.47:.45} receiveShadow><meshStandardMaterial color={kind==='sidewalk'?'#bdb8ad':kind==='median'?'#56733c':'#71964e'} roughness={.95} side={DoubleSide}/></mesh>)}
+      {view!=='plan'&&data.dividedRoad?.trees.map(([x,z],i)=><group key={i} position={[x,.59,z]}><mesh position-y={1.35} castShadow><cylinderGeometry args={[.09,.13,2.7,7]}/><meshStandardMaterial color="#74604a"/></mesh><mesh position-y={3.1} castShadow><sphereGeometry args={[1.15,9,7]}/><meshStandardMaterial color="#416b35" roughness={1}/></mesh><mesh position-y={.2}><sphereGeometry args={[.28,7,5]}/><meshStandardMaterial color="#527b38"/></mesh></group>)}
       {geometry.buildings.map(({ id, mesh, confidence, model }) => {
         const massing = (
           <mesh key={id} geometry={mesh} castShadow receiveShadow position-y={0.4} dispose={null}>

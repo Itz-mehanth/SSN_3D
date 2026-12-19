@@ -314,6 +314,39 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
   .map((polygon) => polygon.map((ring) => ring.map(rounded)))
+// User-confirmed cross section: 0.61 m median, 1 m south verge, 1.5 m sidewalk.
+const dividedRoad = { median: [], verge: [], sidewalk: [], trees: [] }
+const mainIds = new Set(['way/384463571','way/1220469457'])
+const junctions = routes.filter(r=>r.kind==='road'&&!mainIds.has(r.id)).flatMap(r=>r.lines.flatMap(l=>[l[0],l.at(-1)]))
+for (const route of routes.filter(r=>mainIds.has(r.id))) for (const line of route.lines) {
+  for(let i=1;i<line.length;i++){
+    const [ax,az]=line[i-1], [bx,bz]=line[i], len=Math.hypot(bx-ax,bz-az)
+    if(len<1)continue
+    const ux=(bx-ax)/len,uz=(bz-az)/len
+    const sign=ux>=0?1:-1, nx=-uz*sign,nz=ux*sign
+    const point=(t,o)=>rounded([ax+ux*t+nx*o,az+uz*t+nz*o])
+    const strip=(a,b,l,r)=>{const ring=[point(a,l),point(b,l),point(b,r),point(a,r)];return [[...ring,ring[0]]]}
+    const edge=route.widthM/2
+    dividedRoad.verge.push(strip(0,len,edge,edge+1))
+    dividedRoad.sidewalk.push(strip(0,len,edge+1,edge+2.5))
+    // Leave gaps near intersecting roads and route ends.
+    const cuts=[[0,i===1?5:0],[len-(i===line.length-1?5:0),len]]
+    for(const [x,z] of junctions){
+      const t=(x-ax)*ux+(z-az)*uz, offset=Math.abs((x-ax)*nx+(z-az)*nz)
+      if(offset<12&&t>-6&&t<len+6)cuts.push([Math.max(0,t-5),Math.min(len,t+5)])
+    }
+    cuts.sort((a,b)=>a[0]-b[0])
+    let start=0
+    for(const [a,b] of [...cuts,[len,len]]){
+      if(a-start>1){
+        dividedRoad.median.push(strip(start,a,-.305,.305))
+        for(let t=start+4;t<a-2;t+=9)dividedRoad.trees.push(point(t,0))
+      }
+      start=Math.max(start,b)
+    }
+  }
+}
+for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key].length?polygonClipping.union(...dividedRoad[key]):[]
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
@@ -324,7 +357,7 @@ const outputs = [
   ...campusModels,
   ...scenicAssets,
   [join(root, 'data/normalized/campus-boundary.geojson'), `${JSON.stringify(boundaryGeoJSON)}\n`],
-  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots })}\n`],
+  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots, dividedRoad })}\n`],
 ]
 const check = process.argv[2] === '--check'
 assert.ok(process.argv.length === 2 || (process.argv.length === 3 && check), 'Usage: node scripts/normalize-campus.mjs [--check]')
