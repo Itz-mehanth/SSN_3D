@@ -277,7 +277,7 @@ export function CampusApp() {
             </div>}
             {data && driving && <div className="drive-touch-controls" aria-label="On-screen movement controls">
               {drive.mode==='walk'?<MovementStick controls={driveControls}/>:<><div className="game-steering">{pedal('Turn left','left','‹')}{pedal('Turn right','right','›')}</div>
-              <div className="game-pedals">{pedal(drive.mode==='walk'?'Jump':'Brake','brake',drive.mode==='walk'?'↟':'■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div></>}
+              <div className="game-pedals">{pedal('Brake','brake','■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div></>}
               {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake','↟')}<button type="button" className="game-pedal" aria-label="Sprint" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);driveControls.current.sprint=true}} onLostPointerCapture={()=>{driveControls.current.sprint=false}} onPointerUp={()=>{driveControls.current.sprint=false}} onPointerCancel={()=>{driveControls.current.sprint=false}}>RUN</button></div>}
             </div>}
             {data && driving && <button className="game-audio" type="button" aria-label={audio.enabled ? "Mute sound" : "Enable sound"} aria-pressed={audio.enabled} onClick={audio.toggle}>{audio.enabled ? "Sound on" : "Sound off"}</button>}
