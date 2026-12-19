@@ -352,7 +352,7 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
 }
 // Forecourt traced approximately from the user-marked December 19 landscape view.
 {
-  const ring = [[80.19548,12.75243],[80.19570,12.75234],[80.19612,12.75220],[80.19612,12.75198],[80.19594,12.75192],[80.19554,12.75202],[80.19548,12.75243]].map(p=>rounded(toLocal(p)))
+  const ring = [[80.19548,12.75243],[80.19570,12.75234],[80.19612,12.75220],[80.19612,12.751871],[80.1955378,12.751871],[80.19548,12.75198],[80.19548,12.75243]].map(p=>rounded(toLocal(p)))
   const protectedAreas = [...buildings.map(b=>b.polygons), ...scenicSpots.map(s=>s.outline)]
   const road = landscape.surfaces.find(s=>s.kind==='asphalt')
   const paving = landscape.surfaces.find(s=>s.kind==='paving')
