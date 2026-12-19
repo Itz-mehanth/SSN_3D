@@ -410,6 +410,9 @@ for (const route of routes.filter(r=>mainIds.has(r.id))) for (const line of rout
     const edge=route.widthM/2
     dividedRoad.verge.push(strip(0,len,edge,edge+1))
     dividedRoad.sidewalk.push(strip(0,len,edge+1,edge+2.5))
+    // The south branch around Vama Sundari Park is an undivided carriageway.
+    // Preserve the roadside verge and sidewalk, but omit its median and trees.
+    if(route.id==='way/384463571')continue
     // Leave gaps near intersecting roads and route ends.
     const cuts=[[0,i===1?5:0],[len-(i===line.length-1?5:0),len]]
     for(const [x,z] of junctions){
