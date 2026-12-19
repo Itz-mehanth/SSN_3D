@@ -283,6 +283,31 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
   })
   console.log(`Sculta ${name}: ${bytes.length} bytes, SHA-256 ${sha256}.`)
 }
+// The entrance spans the road: its visual envelope is not a solid obstacle.
+{
+  const gate = elements.get('node/5147015173')
+  const outside = elements.get('node/3877526792')
+  assert.equal(gate.tags.name, 'Main Gate')
+  const center = rounded(toLocal(lonLat(gate)))
+  const approach = toLocal(lonLat(outside))
+  const yaw = Math.atan2(approach[0]-center[0], approach[1]-center[1])
+  const transform = ([x,z]) => rounded([center[0]+x*Math.cos(yaw)+z*Math.sin(yaw),center[1]-x*Math.sin(yaw)+z*Math.cos(yaw)])
+  const rect = (x1,z1,x2,z2) => [[x1,z1],[x2,z1],[x2,z2],[x1,z2],[x1,z1]].map(transform)
+  const envelope = rect(-33,-31,33,31)
+  // Approximate solid footprints from the original model source; canopy lanes stay open.
+  const collisions = [rect(-7,-4,7,1),rect(-6.8,5.9,6.8,13.5),
+    ...[-17,17].flatMap(x=>[rect(x-.65,1.4-.65,x+.65,1.4+.65),rect(x-.65,-3.8-.65,x+.65,-3.8+.65)])]
+  const assetName = 'ssn-main-entrance.glb'
+  const bytes = await readFile(join(root,'assets/supplied-campus',assetName))
+  await validateCampusMesh(bytes,assetName)
+  const {file,sha256,artifact} = publishCampusMesh(bytes,assetName)
+  scenicAssets.push(artifact)
+  scenicSpots.push({id:'main-entrance',name:'Main Entrance',position:center,
+    reference:'https://www.openstreetmap.org/node/5147015173',sourceId:'node/5147015173',
+    confidence:'provisional-placement',outline:[[envelope]],
+    model:{label:'Main Entrance',file,sha256,center,yaw,pivot:[0,0,0],scale:[1,1,1],envelope,collisions,
+      omit:['architecture__ground','architecture__asphalt','landscape__ground'],engine:'supplied GLB'}})
+}
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
 landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })

@@ -46,13 +46,13 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const { camera, size } = useThree()
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
-    ...data.scenicSpots.map(({ model }) => [model.envelope]),
+    ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
   ],
     [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation]
       .filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const walkFits = useMemo(() => makeWalkArea(data.boundary.ring, [
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
-    ...data.scenicSpots.map(({ model }) => [model.envelope]),
+    ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation].filter(p => p.kind !== 'shrub').map(p => p.position)), [data])
   const walker = useRef<WalkState>({ x:0,z:0,yaw:0,speed:0 })
