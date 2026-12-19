@@ -252,6 +252,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     return { model, mixer, clips }
   }, [source, shirtColor])
   const current = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
+  const running = useRef(false)
   useEffect(() => () => {
     mixer.stopAllAction()
     mixer.uncacheRoot(model)
@@ -276,11 +277,12 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       match(/(?:^|[|_: ])neutral[ _-]*idle$/i) ??
       match(/(?:^|[|_: ])idle$/i) ??
       match(/idle.*neutral|neutral.*idle/i)
+    running.current = !p.seated && !p.airborne && p.speed > (running.current ? 2.3 : 2.8)
     const clip = p.seated
       ? match(/sit|drive/i) ?? idle
       : p.airborne
         ? match(/jump/i) ?? idle
-        : p.speed > 2.5
+        : running.current
           ? match(/(?:^|[|_ ])run$/i) ?? match(/run/i) ?? idle
           : p.speed > 0.15
             ? match(/walk/i) ?? idle
@@ -296,6 +298,11 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
         next.fadeIn(jumping ? 0.08 : 0.18).play()
         current.current = next
       }
+    }
+    if (clip && current.current) {
+      const nominal = /run/i.test(clip.name) ? 5.2 : /walk/i.test(clip.name) ? 1.8 : 0
+      const rate = nominal && !p.airborne && !p.seated ? Math.max(0.45, Math.min(1.6, Math.abs(p.speed) / nominal)) : 1
+      current.current.setEffectiveTimeScale(current.current.timeScale + (rate - current.current.timeScale) * (1 - Math.exp(-dt * 10)))
     }
     if (!clip && current.current) {
       current.current.stop()
@@ -374,6 +381,7 @@ function KenneyCharacter({
   }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture])
 
   const currentAction = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
+  const running = useRef(false)
   useEffect(() => () => {
     mixer.stopAllAction()
     mixer.uncacheRoot(model)
@@ -395,12 +403,13 @@ function KenneyCharacter({
       throttle.current = 0
     }
     const emoteActive = p.emote && Date.now() - p.emote.startedAt < p.emote.durationMs ? p.emote.emote : null
+    running.current = !p.seated && !p.airborne && p.speed > (running.current ? 2.3 : 2.8)
     const targetClip =
       p.seated || emoteActive === 'sit'
         ? actions.crouch ?? actions.idle
         : p.airborne || emoteActive === 'celebrate'
           ? actions.jump ?? actions.idle
-          : p.speed > 2.5
+          : running.current
             ? actions.run ?? actions.walk ?? actions.idle
             : p.speed > 0.15
               ? actions.walk ?? actions.idle
@@ -416,6 +425,11 @@ function KenneyCharacter({
         next.fadeIn(jumping ? 0.08 : 0.16).play()
         currentAction.current = next
       }
+    }
+    if (targetClip && currentAction.current) {
+      const nominal = targetClip === actions.run ? 5.2 : targetClip === actions.walk ? 1.8 : 0
+      const rate = nominal && !p.airborne && !p.seated ? Math.max(0.45, Math.min(1.6, Math.abs(p.speed) / nominal)) : 1
+      currentAction.current.setEffectiveTimeScale(currentAction.current.timeScale + (rate - currentAction.current.timeScale) * (1 - Math.exp(-dt * 10)))
     }
     mixer.update(Math.min(dt, 0.1))
     if (bodyRef.current) {
