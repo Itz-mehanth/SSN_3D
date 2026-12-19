@@ -3,6 +3,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { Box3, Group, Mesh, PerspectiveCamera, Vector3, Raycaster, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
+import { beginPunch, createCombatState, stepCombat } from './combat-model'
 import { PlayerCharacter, type PlayerPose } from './player-character'
 import type { CampusData, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
@@ -16,6 +17,7 @@ export interface DriveControls {
   pitch: number
   zoom: number
   interact?: number
+  punch?: number
   sprint?: boolean
   stick?: {forward:number; lateral:number}
 }
@@ -90,6 +92,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const pose = useRef<PlayerPose>({ x:0,y:-100,z:0,yaw:0,speed:0 })
   const walking = useRef(false)
   const lastInteract = useRef(0)
+  const combat = useRef(createCombatState())
+  const lastPunch = useRef(0)
   const walkHeading = useRef(0)
   const walked = useRef(0)
   const jump = useRef({height:0,velocity:0,held:false})
@@ -174,6 +178,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     walked.current = 0
     jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
+    combat.current = createCombatState()
+    lastPunch.current = controls.current.punch ?? 0
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
     suspensionVelocity.current = 0
     bodyPitch.current = 0
@@ -307,6 +313,12 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const px = onFoot ? w.x : x, pz = onFoot ? w.z : z
     const heading = onFoot ? walkHeading.current : yaw
     pose.current = {x:px,y:onFoot?walkHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0,emote:multiplayer?.localEmote??null}
+    const punch = input.punch ?? 0
+    if (!onFoot || transition.current || j.height > 0) combat.current = createCombatState()
+    else if (punch !== lastPunch.current) beginPunch(combat.current)
+    lastPunch.current = punch
+    stepCombat(combat.current, dt)
+    pose.current.punchPhase = combat.current.phase
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
       const progress = Math.max(0, Math.min(1, (t - 0.25) / 0.5))
