@@ -24,6 +24,7 @@ export function CampusApp() {
   const [zoom, setZoom] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [settingsOpen,setSettingsOpen]=useState(false)
+  const [settingsTab,setSettingsTab]=useState<'general'|'places'>('general')
   const [showMinimap,setShowMinimap]=useState(false)
   const [hotspotQuery,setHotspotQuery]=useState('')
   useEffect(()=>{
@@ -213,23 +214,44 @@ export function CampusApp() {
             <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#17231de8',color:'#fff',border:'1px solid #ffffff40',fontSize:25}}>⚙</button>
             {settingsOpen && <>
               <div onClick={()=>setSettingsOpen(false)} style={{position:'absolute',inset:0,background:'#0005',zIndex:31}}/>
-              <aside aria-label="Campus settings" style={{position:'absolute',right:0,top:0,bottom:0,width:'min(340px, 90vw)',zIndex:32,background:'#17231df5',color:'#fff',padding:20,overflowY:'auto',boxSizing:'border-box',display:'flex',flexDirection:'column',gap:14}}>
-                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><h2 style={{margin:0}}>Settings</h2><button onClick={()=>setSettingsOpen(false)} aria-label="Close settings">✕</button></div>
-                <label>View mode</label>
-                <div className="map-modes" style={{display:'flex',flexWrap:'wrap',gap:6}}>
+              <aside className="ssn-settings" aria-label="Campus settings">
+                <style>{`
+                  .ssn-settings{position:absolute;right:12px;top:12px;bottom:12px;width:min(350px,calc(100% - 24px));z-index:32;background:rgba(18,25,24,.97);backdrop-filter:blur(18px);color:#edf4f0;padding:20px;overflow:auto;box-sizing:border-box;border:1px solid #ffffff20;border-radius:22px;box-shadow:0 20px 70px #0006;font:500 14px/1.4 system-ui,sans-serif;overscroll-behavior:contain}
+                  .ssn-settings *{box-sizing:border-box}
+                  .ssn-settings button,.ssn-settings input{font:inherit;color:#edf4f0;border:1px solid #ffffff18;background:#ffffff08;border-radius:10px;min-height:42px;padding:10px 12px;cursor:pointer;box-shadow:none;text-align:left}
+                  .ssn-settings button:hover{background:#ffffff15}
+                  .ssn-settings button[aria-pressed=true]{background:#c7f1b8;color:#17291c;border-color:#c7f1b8;font-weight:700}
+                  .ssn-settings button:focus-visible,.ssn-settings input:focus-visible{outline:2px solid #c7f1b8;outline-offset:2px}
+                  .ssn-settings h2{font-size:23px;letter-spacing:-.8px;margin:0;color:#edf4f0}
+                  .ssn-settings .ssn-kicker{font-size:10px;letter-spacing:2px;color:#a4b9ad;text-transform:uppercase;margin:0 0 4px}
+                  .ssn-settings .ssn-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+                  .ssn-settings .ssn-close{width:40px;min-height:40px;padding:0;text-align:center;font-size:22px}
+                  .ssn-settings .ssn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+                  .ssn-settings .ssn-grid button{text-align:center}
+                  .ssn-settings .ssn-section{margin-top:20px}
+                  .ssn-settings .ssn-label{display:block;color:#a4b9ad;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:9px}
+                  .ssn-settings .ssn-row{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:7px}
+                  .ssn-settings .ssn-value{color:#b9d7bf;font-size:12px}
+                  .ssn-settings .ssn-search{width:100%;cursor:text;margin:12px 0}
+                  .ssn-settings .ssn-search::placeholder{color:#9caea4}
+                  .ssn-settings .ssn-place{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;border-bottom:1px solid #ffffff12;border-radius:0;padding:12px 4px}
+                  .ssn-settings .ssn-place span:last-child{color:#9bb5a4}
+                  .ssn-settings .ssn-credit{display:block;color:#a4b9ad;font-size:11px;margin-top:24px}
+                  @media(max-width:480px){.ssn-settings{padding:16px;top:8px;right:8px;bottom:8px;width:min(330px,calc(100% - 16px))}}
+                `}</style>
+                <div className="ssn-head"><div><p className="ssn-kicker">SSN World</p><h2>Settings</h2></div><button className="ssn-close" onClick={()=>setSettingsOpen(false)} aria-label="Close settings">×</button></div>
+                <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button></div>
+                {settingsTab==='general'?<>
+                  <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
                   {(['aerial','plan','landscape','drive'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>{if(mode==='drive'&&!driving)setDrive(idleDrive);setView(mode);setSettingsOpen(false)}}>{mode==='drive'?'Explore':mode[0].toUpperCase()+mode.slice(1)}</button>)}
-                </div>
-                {driving && <><label>Time of day</label><div className="map-modes">{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time}</button>)}</div>
-                <button onClick={audio.toggle}>{audio.enabled?'Sound on':'Sound off'}</button>
-                <label><input type="checkbox" checked={showMinimap} onChange={e=>setShowMinimap(e.target.checked)}/> Show minimap</label>
-                <div style={{display:'flex',gap:8}}><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom in</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom out</button></div>
-                <button onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle</button></>}
-                <button onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus</button>
-                <button onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'}</button>
-                <label htmlFor="campus-destination">Go to destination</label>
-                <input id="campus-destination" placeholder="Search campus…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)}/>
-                <div style={{display:'grid',gap:5}}>{places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button key={place.id} className="place-button" onClick={()=>{if(driving)goTo(place);else{setSelected(place.id);setReset(v=>v+1)}setSettingsOpen(false)}}>{place.name}</button>)}</div>
-                {data && <a style={{color:'#b9d4c1',fontSize:12}} href={data.source.licenseUrl}>{data.source.attribution}</a>}
+                  </div></div>
+                  {driving && <><div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time[0].toUpperCase()+time.slice(1)}</button>)}</div>
+                  <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>
+                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button></div>
+                  <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
+                  <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
+                </>:<div className="ssn-section"><span className="ssn-label">Find a location</span><input className="ssn-search" aria-label="Search campus destinations" placeholder="Search campus…" value={hotspotQuery} onChange={e=>setHotspotQuery(e.target.value)}/>{places.filter(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase())).map(place=><button key={place.id} className="ssn-place" onClick={()=>{if(driving)goTo(place);else{setSelected(place.id);setReset(v=>v+1)}setSettingsOpen(false)}}><span>{place.name}</span><span>↗</span></button>)}{!places.some(p=>p.name.toLowerCase().includes(hotspotQuery.toLowerCase()))&&<p>No matching destinations.</p>}</div>}
+                {data && <a className="ssn-credit" href={data.source.licenseUrl}>{data.source.attribution}</a>}
               </aside>
             </>}
             {data && driving && (
