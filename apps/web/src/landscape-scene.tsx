@@ -32,6 +32,7 @@ export interface LandscapeData {
   vegetation: Plant[]
   campusVegetation: Plant[]
   fountainSouthPath?: { start: Point; end: Point; widthM: number }
+  cdcLandingRadius?: number
   cdcPergola?: { start: Point; end: Point; widthM: number }
   park: Place & { paths: Polygon[]; medians: Polygon[]; vegetation: Plant[] }
   grassPolygons: Polygon[]
@@ -677,6 +678,33 @@ function FountainApproachDetails({data,night}:{data:LandscapeData;night:boolean}
   return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} castShadow receiveShadow><meshStandardMaterial color={['#536b35','#b8ac91','#c3b69a','#bfb197','#657278','#eae9dc'][i]} roughness={.88} emissive={night&&i===5?'#fff2d3':'#000000'} emissiveIntensity={night&&i===5?2:0}/></mesh>)}</>
 }
 
+/** Radial concrete landing and open slab approach at CDC. */
+function CdcEntrancePaving({data}:{data:LandscapeData}){
+  const geometry=useMemo(()=>{
+    const p=data.cdcPergola,r=data.cdcLandingRadius
+    if(!p||!r)return []
+    const dx=p.end[0]-p.start[0],dz=p.end[1]-p.start[1],len=Math.hypot(dx,dz)
+    if(len<r)return []
+    const ux=dx/len,uz=dz/len,yaw=-Math.atan2(dz,dx)
+    const parts:BufferGeometry[][]=[[],[],[],[]]
+    const put=(g:BufferGeometry,t:number,o:number,k:number)=>parts[k].push(g.rotateY(yaw).translate(p.start[0]+ux*t-uz*o,.51,p.start[1]+uz*t+ux*o))
+    const rows=Math.ceil((len-r)/.7),step=(len-r)/rows,w=p.widthM/3
+    for(let i=0;i<rows;i++)for(let j=0;j<3;j++)put(new BoxGeometry(step-.025,.035,w-.025),(i+.5)*step,(j-1)*w,1+Math.floor(scatterSample(i,j,91)*3))
+    const rings=Math.ceil(r/.65),sectors=16
+    for(let i=0;i<rings;i++)for(let j=0;j<sectors;j++){
+      const inner=i*r/rings+.015,outer=(i+1)*r/rings-.015,a=j*Math.PI/sectors+.008,b=(j+1)*Math.PI/sectors-.008
+      const tile=new Shape()
+      const pts=[[inner,a],[outer,a],[outer,(a+b)/2],[outer,b],[inner,b],[inner,(a+b)/2]]
+      pts.forEach(([radius,angle],k)=>{const x=-radius*Math.sin(angle),y=-radius*Math.cos(angle);if(k===0)tile.moveTo(x,y);else tile.lineTo(x,y)})
+      tile.closePath()
+      put(new ShapeGeometry(tile).rotateX(-Math.PI/2),len,0,1+(i+j)%3)
+    }
+    return parts.map(p=>p.length?mergeParts(p):null)
+  },[data])
+  useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
+  return <>{geometry.map((g,i)=>g&&<mesh key={i} geometry={g} receiveShadow><meshStandardMaterial color={['#536b35','#b8ac91','#c3b69a','#bfb197'][i]} roughness={.9}/></mesh>)}</>
+}
+
 function DatePalmBeds({data}:{data:LandscapeData}){
   const geometry=useMemo(()=>{
     const parts=data.vegetation.filter(p=>p.id.startsWith('fountain-date-palm-')||p.id.startsWith('cdc-photo-palm-')).map(p=>new CylinderGeometry(.85,.9,.045,24).translate(p.position[0],.22,p.position[1]))
@@ -712,6 +740,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
       <CdcFlowerBorders data={data} />
       <FountainApproachDetails data={data} night={night} />
       <DatePalmBeds data={data} />
+      <CdcEntrancePaving data={data} />
       <CampusFurniture data={data} night={night} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />

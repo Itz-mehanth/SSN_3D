@@ -333,11 +333,18 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
       const path=rect(start,end,-1.2,1.2)
       landscape.cdcPergola={start:point(start,0),end:point(end,0),widthM:2.4}
       const paving=landscape.surfaces.find(s=>s.kind==='paving')
-      paving.polygons=polygonClipping.union(paving.polygons,path)
+      const radius=Math.min(4.5,Math.abs(end-start)*.3)
+      const arc=Array.from({length:33},(_,i)=>{const angle=Math.PI*i/32;return point(end-direction*radius*Math.sin(angle),radius*Math.cos(angle))})
+      const landing=[[...arc,arc[0]]]
+      landscape.cdcLandingRadius=radius
+      paving.polygons=polygonClipping.union(paving.polygons,path,landing)
+      const outsideLanding=p=>!pointInRing(p.position,landing[0])
+      landscape.vegetation=landscape.vegetation.filter(outsideLanding)
+      landscape.campusVegetation=landscape.campusVegetation.filter(outsideLanding)
       const grass=landscape.surfaces.find(s=>s.kind==='lawn')
       const left=direction*(axis===0?-1:1)
       grass.polygons=polygonClipping.difference(polygonClipping.union(grass.polygons,rect(start,end,Math.min(-1.2,left*13),Math.max(1.2,left*13))),paving.polygons,...buildings.map(b=>b.polygons))
-      for(let t=2;t<Math.abs(end-start)-1;t+=1.5)for(const o of [-1.75,1.75]){
+      for(let t=2;t<Math.abs(end-start)-radius;t+=.7)for(const o of [-1.75,1.75]){
         landscape.vegetation.push({id:'cdc-approach-'+t+'-'+o,kind:'shrub',area:'cdc-approach',position:point(start+direction*t,o),heightM:.65,crownM:.8,yaw:0})
       }
     }
