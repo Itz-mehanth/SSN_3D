@@ -3,7 +3,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { Box3, Group, Mesh, PerspectiveCamera, Vector3, Raycaster, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
-import { beginPunch, createCombatState, stepCombat } from './combat-model'
+import { beginPunch, createCombatState, stepCombat, punchTargets } from './combat-model'
 import { PlayerCharacter, type PlayerPose } from './player-character'
 import type { CampusData, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
@@ -94,6 +94,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const lastInteract = useRef(0)
   const combat = useRef(createCombatState())
   const lastPunch = useRef(0)
+  const practicePose = useRef<PlayerPose>({x:0,y:-100,z:0,yaw:0,speed:0})
+  const practice = useRef({health:100,recovery:0,dx:0,dz:0})
   const walkHeading = useRef(0)
   const walked = useRef(0)
   const jump = useRef({height:0,velocity:0,held:false})
@@ -179,6 +181,12 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
     combat.current = createCombatState()
+    practice.current = {health:100,recovery:0,dx:0,dz:0}
+    practicePose.current.y = -100
+    for (let i=0;i<16;i++) {
+      const a=i*Math.PI/8, x=spawn.x+Math.sin(a)*5,z=spawn.z+Math.cos(a)*5
+      if(walkFits(x,z)){practicePose.current={x,y:walkHeight(x,z),z,yaw:a+Math.PI,speed:0};break}
+    }
     lastPunch.current = controls.current.punch ?? 0
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
     suspensionVelocity.current = 0
@@ -317,7 +325,27 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     if (!onFoot || transition.current || j.height > 0) combat.current = createCombatState()
     else if (punch !== lastPunch.current) beginPunch(combat.current)
     lastPunch.current = punch
-    stepCombat(combat.current, dt)
+    const hitWindow = stepCombat(combat.current, dt)
+    const npc = practicePose.current, reaction = practice.current
+    if (npc.y > -20) {
+      if (hitWindow && onFoot && punchTargets(combat.current,w,[{id:'practice',x:npc.x,z:npc.z,enabled:reaction.recovery<=0}],target=>{
+        for(let i=1;i<=5;i++) if(!walkFits(w.x+(target.x-w.x)*i/5,w.z+(target.z-w.z)*i/5)) return false
+        return true
+      }).length) {
+        reaction.health=Math.max(0,reaction.health-20)
+        reaction.recovery=reaction.health===0?2:0.35
+        reaction.dx=Math.sin(w.yaw)*2;reaction.dz=Math.cos(w.yaw)*2
+      }
+      if(reaction.recovery>0){
+        const nx=npc.x+reaction.dx*dt,nz=npc.z+reaction.dz*dt
+        if(walkFits(nx,nz)){npc.x=nx;npc.z=nz;npc.y=walkHeight(nx,nz)}
+        reaction.dx*=Math.exp(-dt*8);reaction.dz*=Math.exp(-dt*8)
+        reaction.recovery=Math.max(0,reaction.recovery-dt)
+        if(reaction.recovery===0 && reaction.health===0)reaction.health=100
+      }
+      npc.speed=Math.hypot(reaction.dx,reaction.dz)
+      npc.yaw=Math.atan2(w.x-npc.x,w.z-npc.z)
+    }
     pose.current.punchPhase = combat.current.phase
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
@@ -438,5 +466,5 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   })
 
   const localAppearance = multiplayer?.getAppearance()
-  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group></> : null
+  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group><PlayerCharacter pose={practicePose} avatar="kenney-medium" /></> : null
 }
