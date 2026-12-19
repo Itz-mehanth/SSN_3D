@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { CampusScene, mapColors, type CampusData, type MapView, type Place } from './campus-scene'
@@ -192,7 +193,7 @@ export function CampusApp() {
     }
   }, [driving])
 
-  function pedal(label: string, direction: DriveAction, symbol?: string) {
+  function pedal(label: string, direction: DriveAction, symbol?: ReactNode) {
     return <button type="button" aria-label={label} className={symbol ? "game-pedal" : undefined}
       onPointerDown={(event) => {
         event.preventDefault()
@@ -266,18 +267,19 @@ export function CampusApp() {
             {data && driving && (
               <div className="drive-hud">
                 <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h · {drive.mode === 'walk' ? 'On foot' : 'Driving'}</span></div>
-                <button className="game-interact" type="button" disabled={drive.canEnter === false} onClick={() => { const input = driveControls.current; input.interact = (input.interact ?? 0) + 1 }}>{drive.mode === 'walk' ? 'Enter car' : 'Exit car'}</button>
+                
                 <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
               </div>
             )}
+            {data && driving && (drive.mode!=='walk'||drive.canEnter===true) && <button className="game-vehicle-action" type="button" disabled={drive.doorMoving||drive.canEnter===false} aria-label={drive.mode==='walk'?'Enter car':'Exit car'} onClick={()=>{const input=driveControls.current;input.interact=(input.interact??0)+1}}><span className="game-action-disc"><svg viewBox="0 0 32 32" aria-hidden="true">{drive.mode==='walk'?<><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M5 13h22M16 16v12M5 13l11 5 11-5" fill="none" stroke="currentColor" strokeWidth="3"/></>:<><path d="M5 4h15v24H5z" fill="none" stroke="currentColor" strokeWidth="2.5"/><path d="M14 16h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="3"/></>}</svg></span><span>{drive.mode==='walk'?'DRIVE':'GET OFF'}</span></button>}
             {data && driving && <div className="drive-camera" aria-label="Camera zoom"
               data-distance={drive.cameraDistance} data-orbit={drive.cameraOrbit}>
               <button type="button" aria-label="Zoom in" onClick={() => { driveControls.current.zoom -= 0.24 }}>+</button>
               <button type="button" aria-label="Zoom out" onClick={() => { driveControls.current.zoom += 0.24 }}>−</button>
             </div>}
             {data && driving && <div className="drive-touch-controls" aria-label="On-screen movement controls">
-              {drive.mode==='walk'?<MovementStick controls={driveControls}/>:<><div className="game-steering">{pedal('Turn left','left','‹')}{pedal('Turn right','right','›')}</div>
-              <div className="game-pedals">{pedal('Brake','brake','■')}{pedal('Move forward','forward','↑')}{pedal('Move backward','reverse','↓')}</div></>}
+              {drive.mode==='walk'?<MovementStick controls={driveControls}/>:<><div className="game-steering">{pedal('Turn left','left','«')}{pedal('Turn right','right','»')}</div>
+              <div className="game-pedals">{pedal('Brake','brake',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M14 2h5v13h8q3 0 3 4v24q0 3-3 3H5q-3 0-3-3V19q0-4 3-4h9z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Accelerate','forward',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M13 2h6v10h5q3 0 3 3v30H5V15q0-3 3-3h5z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Reverse','reverse','R')}</div></>}
               {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake','↟')}<button type="button" className="game-pedal" aria-label="Sprint" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);driveControls.current.sprint=true}} onLostPointerCapture={()=>{driveControls.current.sprint=false}} onPointerUp={()=>{driveControls.current.sprint=false}} onPointerCancel={()=>{driveControls.current.sprint=false}}>RUN</button></div>}
             </div>}
             {data && driving && <button className="game-audio" type="button" aria-label={audio.enabled ? "Mute sound" : "Enable sound"} aria-pressed={audio.enabled} onClick={audio.toggle}>{audio.enabled ? "Sound on" : "Sound off"}</button>}
