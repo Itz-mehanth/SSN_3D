@@ -609,7 +609,16 @@ export class MultiplayerManager {
   }
 
   async claimSeat(vehicleId: string, seatIndex: 0 | 1): Promise<boolean> {
-    return claimVehicleSeat(getSupabaseClient(), this.localId, vehicleId, seatIndex)
+    if (this.disposed || this.status !== 'connected' || !this.channel || this.localId.startsWith('peer-')) return false
+    const client = getSupabaseClient()
+    if (!client) return false
+    const userId = this.localId
+    const claimed = await claimVehicleSeat(client, userId, vehicleId, seatIndex)
+    if (claimed && (this.disposed || this.status !== 'connected' || this.localId !== userId)) {
+      await releaseVehicleSeat(client, userId, vehicleId)
+      return false
+    }
+    return claimed
   }
 
   async releaseSeat(vehicleId?: string): Promise<void> {
@@ -708,7 +717,9 @@ export class MultiplayerManager {
   }
 
   dispose() {
+    if (this.disposed) return
     this.disposed = true
+    void this.releaseSeat()
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.onUnload)
       window.removeEventListener('beforeunload', this.onUnload)
