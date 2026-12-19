@@ -218,7 +218,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       car.speed = 0
       active.elapsed += dt
       const t = Math.min(1,active.elapsed/1.5)
-      const opening = Math.min(1,t/0.25,(1-t)/0.25)
+      const doorProgress = Math.max(0, Math.min(1, t / 0.25, (1 - t) / 0.25))
+      const opening = doorProgress * doorProgress * (3 - 2 * doorProgress)
       const door = doors[active.side<0?0:1]
       if (door) door.rotation.y = -active.side*opening*1.05
       if (t>=1) {
@@ -268,11 +269,12 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     pose.current = {x:px,y:onFoot?walkHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0,emote:multiplayer?.localEmote??null}
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
-      const travel = Math.max(0,Math.min(1,(t-0.25)/0.5))
+      const progress = Math.max(0, Math.min(1, (t - 0.25) / 0.5))
+      const travel = progress * progress * (3 - 2 * progress)
       const seated = active.entering ? travel : 1-travel
       const sx = x + Math.cos(yaw)*active.side*0.35
       const sz = z - Math.sin(yaw)*active.side*0.35
-      pose.current = {x:active.x+(sx-active.x)*seated,y:rideHeight(x,z)+0.12*seated,z:active.z+(sz-active.z)*seated,yaw,speed:0,seated:seated>0.55}
+      pose.current = {x:active.x+(sx-active.x)*seated,y:walkHeight(active.x,active.z)*(1-seated)+(rideHeight(x,z)+0.12)*seated,z:active.z+(sz-active.z)*seated,yaw,speed:0,seated:seated>0.55}
     }
     if (multiplayer) {
       const p = pose.current
