@@ -70,7 +70,7 @@ export const mapColors = {
   roads: '#777a78',
   paths: '#aa9678',
   pitch: '#a5b87f',
-  green: '#b8c7a2',
+  green: '#64883e',
   water: '#93b4b6',
   marker: '#295848',
   pilot: '#aa533c',
@@ -289,7 +289,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const sunset = driving && lighting === 'sunset'
   const streetPavement = useMemo(() => view !== 'plan' ? terrainTextures('asphalt') : undefined, [view])
   const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
-  const roadsideGround = useMemo(() => view !== 'plan' ? terrainTextures('soil') : undefined, [view])
+  const roadsideGround = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
   useEffect(() => () => {
     for (const surface of [streetPavement, roadsideGround, sportsTurf]) {
       if (surface) for (const texture of Object.values(surface)) texture.dispose()
@@ -366,12 +366,12 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
           shadow-normalBias={0.45} />
       )}
       <mesh geometry={geometry.ground} receiveShadow>
-        <meshStandardMaterial color={roadsideGround ? '#fff' : landscape ? '#a7ad7d' : '#b4c4a3'}
+        <meshStandardMaterial color={roadsideGround ? '#fff' : landscape ? '#64883e' : '#64883e'}
           map={roadsideGround?.map} roughnessMap={roadsideGround?.roughnessMap} bumpMap={roadsideGround?.bumpMap} bumpScale={.015} roughness={1} />
       </mesh>
       {geometry.areas.map(({ id, category, mesh }) => (
-        <mesh key={id} geometry={mesh} position-y={0.16} receiveShadow={category === 'pitch'}>
-          {category === 'pitch' && sportsTurf ? (
+        <mesh key={id} geometry={mesh} position-y={0.16} receiveShadow={category === 'pitch' || category === 'green'}>
+          {(category === 'pitch' || category === 'green') && sportsTurf ? (
             <meshStandardMaterial map={sportsTurf.map} roughnessMap={sportsTurf.roughnessMap} roughness={1} />
           ) : <meshBasicMaterial color={night ? (category==='water'?'#233955':'#26382e') : mapColors[category]} />}
         </mesh>
