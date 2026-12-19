@@ -7,7 +7,8 @@ Update this tracker after every implementation or validation session. Distinguis
 - [x] Audit existing drive scene and social implementation.
 - [x] Commit delta-time chase camera and target smoothing, reset handling, speed FOV (53e4582).
 - [ ] Add collision-aware camera using existing walk collision geometry, excluding decorative meshes.
-- [ ] Fix directional sprint input and validate keyboard/touch behavior.
+- [x] Commit directional sprint input fix (0b446e1).
+- [ ] Validate keyboard/touch sprint behavior, including any dedicated mobile sprint control.
 - [ ] Review acceleration, braking, jump and animation transitions.
 - [ ] Validate vehicle entry/exit and camera transitions.
 - [ ] Run typecheck, build:demo, unit and browser tests; capture desktop/mobile evidence.
