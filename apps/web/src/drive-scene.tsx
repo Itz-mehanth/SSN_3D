@@ -98,7 +98,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const { model, wheels, doors } = useMemo(() => {
     const model = new Group()
     const body = scene.clone()
-    body.scale.setScalar(0.72)
+    body.scale.setScalar(1.0)
     model.add(body)
     model.updateMatrixWorld(true)
     model.traverse((object) => {
@@ -215,7 +215,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     suspensionHeight.current += (rideHeight(x, z) - suspensionHeight.current) * (1 - Math.exp(-dt * 15))
     model.position.set(x, suspensionHeight.current + 0.002, z)
     model.rotation.y = yaw
-    for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.2448
+    for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.34
 
     const view = cameraView.current
     view.orbit += input.orbit
