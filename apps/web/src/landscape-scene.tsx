@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLoader } from '@react-three/fiber'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
-  BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
+  Box3, Group, LOD, BoxGeometry, SphereGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry,
   Float32BufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
   Object3D, Path, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3,
 } from 'three'
@@ -370,11 +372,42 @@ function PlantKindGroups({ plants, kind, compact, dense }: {
   return groups.map(([key, tile]) => <PlantGroup key={key} kind={kind} model={model} plants={tile} />)
 }
 
+const fanPalmUrl=import.meta.env.BASE_URL+'vegetation/washingtonia-robusta-miami-fan-palm-trio-willitblender.glb'
+function FanPalms({plants}:{plants:Plant[]}){
+  const asset=useLoader(GLTFLoader,fanPalmUrl)
+  const models=useMemo(()=>plants.map((plant,i)=>{
+    const variant=['tall','medium','short'][i%3]
+    const lod=new LOD()
+    for(const [level,distance] of [[0,0],[1,32],[2,85]] as const){
+      const name='palm_'+variant+(level?'_LOD'+level:'')
+      const source=asset.scenes.map(scene=>scene.getObjectByName(name)).find(Boolean)
+      if(!source)continue
+      const clone=source.clone(true)
+      clone.position.set(0,0,0)
+      clone.updateMatrixWorld(true)
+      const bounds=new Box3().setFromObject(clone,true)
+      const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
+      if(size.y<=0)continue
+      const scale=plant.heightM/size.y
+      const group=new Group()
+      clone.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
+      clone.scale.multiplyScalar(scale)
+      clone.traverse(o=>{o.castShadow=level<2;o.receiveShadow=true})
+      group.add(clone)
+      lod.addLevel(group,distance)
+    }
+    lod.position.set(plant.position[0],plant.baseY??.19,plant.position[1])
+    lod.rotation.y=plant.yaw*Math.PI/180
+    return lod
+  }),[asset,plants])
+  return <>{models.map((model,i)=><primitive key={plants[i].id} object={model}/>)}</>
+}
+
 export function Planting({ plants, compact = false, dense = false }: { plants: Plant[]; compact?: boolean; dense?: boolean }) {
   const groups = useMemo(() => plantKinds.map((kind) => ({
     kind, plants: plants.filter((plant) => plant.kind === kind),
   })), [plants])
-  return groups.map(({ kind, plants }) => plants.length > 0 && <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />)
+  return groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense> : <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />))
 }
 
 
