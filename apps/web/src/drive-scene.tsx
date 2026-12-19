@@ -61,6 +61,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const lastInteract = useRef(0)
   const walkHeading = useRef(0)
   const walked = useRef(0)
+  const transition = useRef<{ entering: boolean; elapsed: number; side: number; x: number; z: number } | null>(null)
   const rideHeight = useMemo(() => {
     const elevations = { asphalt: 0.44, paving: 0.46, kerb: 0.58, lawn: 0.19 }
     return makeRideHeight([
@@ -79,7 +80,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const reportClock = useRef(0)
   const lastReport = useRef(idleDrive)
   const target = useMemo(() => new Vector3(), [])
-  const { model, wheels } = useMemo(() => {
+  const { model, wheels, doors } = useMemo(() => {
     const model = scene.clone()
     model.updateMatrixWorld(true)
     model.traverse((object) => {
@@ -99,13 +100,26 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       pivot.attach(hub)
       return [pivot]
     })
-    return { model, wheels }
+    const doors = [-1,1].map(side => {
+      const panel = model.getObjectByName(side<0?'door_l':'door_r')
+      if (!panel) return null
+      const center = new Box3().setFromObject(panel,true).getCenter(new Vector3())
+      const pivot = new Group()
+      pivot.position.copy(center)
+      pivot.position.z += 0.61
+      model.add(pivot)
+      pivot.attach(panel)
+      return pivot
+    })
+    return { model, wheels, doors }
   }, [scene])
 
   useLayoutEffect(() => {
     if (!spawn) return
     state.current = { ...spawn }
     walking.current = false
+    transition.current = null
+    doors.forEach(door => { if (door) door.rotation.y = 0 })
     walked.current = 0
     lastInteract.current = controls.current.interact ?? 0
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
@@ -114,7 +128,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const initial: DriveReport = { ...idleDrive, position: displayPoint(spawn.x, spawn.z), yaw: displayHeading(spawn.yaw) }
     lastReport.current = initial
     onReport(initial)
-  }, [spawn, reset, onReport, wheels, rideHeight, controls])
+  }, [spawn, reset, onReport, wheels, doors, rideHeight, controls])
 
   useLayoutEffect(() => {
     if (!spawn || !(camera instanceof PerspectiveCamera)) return
@@ -136,15 +150,19 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const interaction = input.interact ?? 0
     if (interaction !== lastInteract.current) {
       lastInteract.current = interaction
-      if (walking.current) {
-        if (Math.hypot(walker.current.x-car.x, walker.current.z-car.z)<2.8) walking.current = false
+      if (transition.current) {
+        // Ignore repeated interaction during a door sequence.
+      } else if (walking.current) {
+        const w = walker.current
+        const side = (w.x-car.x)*Math.cos(car.yaw)-(w.z-car.z)*Math.sin(car.yaw)>=0?1:-1
+        if (Math.hypot(w.x-car.x,w.z-car.z)<2.8) transition.current={entering:true,elapsed:0,side,x:w.x,z:w.z}
       } else if (Math.abs(car.speed)<0.35) {
         for (const side of [1,-1]) {
           const px = car.x+Math.cos(car.yaw)*side*1.6
           const pz = car.z-Math.sin(car.yaw)*side*1.6
           if (!walkFits(px,pz)) continue
           walker.current = {x:px,z:pz,yaw:car.yaw,speed:0}
-          walking.current = true
+          transition.current = {entering:false,elapsed:0,side,x:px,z:pz}
           walkHeading.current = car.yaw
           cameraView.current.orbit = 0
           cameraView.current.pitch = 0.24
@@ -152,7 +170,20 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         }
       }
     }
-    if (walking.current) {
+    const active = transition.current
+    if (active) {
+      car.speed = 0
+      active.elapsed += dt
+      const t = Math.min(1,active.elapsed/1.5)
+      const opening = Math.min(1,t/0.25,(1-t)/0.25)
+      const door = doors[active.side<0?0:1]
+      if (door) door.rotation.y = -active.side*opening*1.05
+      if (t>=1) {
+        walking.current = !active.entering
+        walker.current = {x:active.x,z:active.z,yaw:car.yaw,speed:0}
+        transition.current = null
+      }
+    } else if (walking.current) {
       const w = walker.current
       const bx = w.x, bz = w.z
       for (let step=0;step<steps;step++) stepWalk(w,dt/steps,throttle,-steering,walkHeading.current-cameraView.current.orbit,Boolean(input.sprint),
@@ -181,6 +212,14 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const px = onFoot ? w.x : x, pz = onFoot ? w.z : z
     const heading = onFoot ? walkHeading.current : yaw
     pose.current = {x:px,y:onFoot?rideHeight(px,pz):-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0}
+    if (active && transition.current) {
+      const t = Math.min(1,active.elapsed/1.5)
+      const travel = Math.max(0,Math.min(1,(t-0.25)/0.5))
+      const seated = active.entering ? travel : 1-travel
+      const sx = x + Math.cos(yaw)*active.side*0.35
+      const sz = z - Math.sin(yaw)*active.side*0.35
+      pose.current = {x:active.x+(sx-active.x)*seated,y:rideHeight(x,z)+0.12*seated,z:active.z+(sz-active.z)*seated,yaw,speed:0,seated:seated>0.55}
+    }
     const cameraYaw = heading - view.orbit
     const planarDistance = Math.cos(view.pitch) * view.distance
     const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * 7 * Math.cos(view.pitch) ** 4
@@ -192,7 +231,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       reportClock.current = 0
       const report: DriveReport = {
         mode: onFoot ? 'walk' : 'drive',
-        canEnter: onFoot ? Math.hypot(px-x,pz-z)<2.8 : Math.abs(car.speed)<0.35,
+        canEnter: !transition.current && (onFoot ? Math.hypot(px-x,pz-z)<2.8 : Math.abs(car.speed)<0.35),
         speed: Math.round(Math.abs(onFoot ? w.speed : car.speed) * 3.6),
         distance: Math.round((car.distance + walked.current) * 10) / 10,
         position: displayPoint(px, pz),
