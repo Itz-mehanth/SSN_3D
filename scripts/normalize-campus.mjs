@@ -512,7 +512,29 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
       added.push({id:'aerial-canopy-'+added.length,kind:'broadleaf',position:p,heightM:8+random()*6,crownM,yaw:random()*360,confidence:'aerial-pattern-estimate'})
     }
   }
-  landscape.campusVegetation.push(...added)
+  // Fill interior academic green belts, not only existing roadside seed clusters.
+  const protectedPolys=[...buildings.flatMap(b=>[...b.polygons,...(b.model?.envelope?[[b.model.envelope]]:[])]),...areas.filter(a=>a.category==='pitch'||a.category==='water').flatMap(a=>a.polygons??[]),...scenicSpots.flatMap(p=>p.outline),...landscape.surfaces.flatMap(s=>s.polygons),...landscape.park.paths,...dividedRoad.sidewalk,...dividedRoad.median]
+  const cell=8,grid=new Map()
+  const key=(x,z)=>x+','+z
+  const insert=p=>{const k=key(Math.floor(p.position[0]/cell),Math.floor(p.position[1]/cell));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
+  for(const p of [...existing,...added])insert(p)
+  const bounds=metadata.boundary.bounds
+  const infill=[]
+  for(let z=bounds[0][1];z<bounds[1][1]&&infill.length<2400;z+=7.5)for(let x=bounds[0][0];x<bounds[1][0]&&infill.length<2400;x+=7.5){
+    const p=rounded([x+(random()-.5)*5,z+(random()-.5)*5])
+    const crownM=9+random()*5
+    if(!inside(p,boundary)||pointInRing(p,landscape.contextRing))continue
+    if(protectedPolys.some(poly=>inside(p,poly)||poly.some(r=>r.slice(1).some((b,i)=>distance(p,r[i],b)<2.5))))continue
+    if(segments.some(([a,b,w])=>distance(p,a,b)<w+2.2))continue
+    const gx=Math.floor(p[0]/cell),gz=Math.floor(p[1]/cell)
+    const nearby=[]
+    for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++)nearby.push(...(grid.get(key(gx+dx,gz+dz))??[]))
+    if(!nearby.some(t=>t.kind==='broadleaf'&&Math.hypot(t.position[0]-p[0],t.position[1]-p[1])<23))continue
+    if(nearby.some(t=>Math.hypot(t.position[0]-p[0],t.position[1]-p[1])<Math.max(4.5,(t.crownM+crownM)*.28)))continue
+    const plant={id:'academic-canopy-'+infill.length,kind:'broadleaf',position:p,heightM:9+random()*7,crownM,yaw:random()*360,confidence:'aerial-pattern-estimate'}
+    infill.push(plant);insert(plant)
+  }
+  landscape.campusVegetation.push(...added,...infill)
 }
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
