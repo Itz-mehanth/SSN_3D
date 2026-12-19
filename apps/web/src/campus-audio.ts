@@ -16,6 +16,11 @@ class CampusAudio {
   previous?: DriveReport
   stepDistance = 0
   birdTime = 0
+  foliage = this.ctx.createGain()
+  foliagePan = this.ctx.createStereoPanner()
+  birdPan = this.ctx.createStereoPanner()
+  trees?: {x:number;z:number}[]
+  treeData?: CampusData
   constructor() {
     this.master.gain.value = .45
     this.master.connect(this.ctx.destination)
@@ -30,6 +35,9 @@ class CampusAudio {
     this.loop(this.tyre, 'bandpass', 900)
     this.pan.connect(this.master)
     this.loop(this.water,'bandpass',1800,this.pan)
+    this.foliagePan.connect(this.master)
+    this.birdPan.connect(this.master)
+    this.loop(this.foliage,'bandpass',1250,this.foliagePan)
   }
   loop(gain:GainNode,type:BiquadFilterType,hz:number,dest:AudioNode=this.master) {
     const source=this.ctx.createBufferSource();source.buffer=this.noise;source.loop=true
@@ -45,11 +53,11 @@ class CampusAudio {
     source.connect(filter);filter.connect(gain);gain.connect(this.master)
     source.start(t,Math.random());source.stop(t+duration)
   }
-  bird(){
+  bird(volume:number){
     const o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime
     o.frequency.setValueAtTime(2300,t);o.frequency.exponentialRampToValueAtTime(3600,t+.09);o.frequency.exponentialRampToValueAtTime(1900,t+.2)
-    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.025,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.22)
-    o.connect(g);g.connect(this.master);o.start();o.stop(t+.23)
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.22)
+    o.connect(g);g.connect(this.birdPan);o.start();o.stop(t+.23);o.onended=()=>{o.disconnect();g.disconnect()}
   }
   update(r:DriveReport,data?:CampusData){
     const last=this.previous;this.previous=r
@@ -64,7 +72,28 @@ class CampusAudio {
     const dz=fountain&&r.position?fountain.position[1]-r.position[1]:0
     this.level(this.water,fountain&&r.position? .13/(1+Math.pow(Math.hypot(dx,dz)/12,2)):0)
     this.pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,(dx*Math.cos(r.yaw)-dz*Math.sin(r.yaw))/15)),t,.15)
-    if(t>this.birdTime){this.bird();this.birdTime=t+4+Math.random()*8}
+    if(data!==this.treeData){
+      this.treeData=data
+      this.trees=data?[...data.landscape.vegetation,...data.landscape.campusVegetation,...data.landscape.park.vegetation].filter(p=>p.kind!=='shrub').map(p=>({x:p.position[0],z:p.position[1]})):[]
+    }
+    let density=0,nearest=Infinity,treeX=0,treeZ=0
+    if(r.position)for(const tree of this.trees??[]){
+      const x=tree.x-r.position[0],z=tree.z-r.position[1],d=x*x+z*z
+      if(d<625)density+=1-Math.sqrt(d)/25
+      if(d<nearest){nearest=d;treeX=x;treeZ=z}
+    }
+    const canopy=Math.min(1,density/8)
+    const gust=.72+.18*Math.sin(t*.8)+.1*Math.sin(t*1.7)
+    this.level(this.foliage,canopy*.075*gust)
+    const side=Math.max(-1,Math.min(1,(treeX*Math.cos(r.yaw)-treeZ*Math.sin(r.yaw))/15))
+    this.foliagePan.pan.setTargetAtTime(side,t,.3)
+    if(t>this.birdTime){
+      if(canopy>.08&&r.position){
+        this.birdPan.pan.setTargetAtTime(side,t,.15)
+        this.bird(.008+canopy*.022)
+      }
+      this.birdTime=t+4+Math.random()*8
+    }
     if(!last)return
     if(r.doorMoving!==last.doorMoving)this.burst(r.doorMoving?1800:450,.19,.16)
     if(r.blocked&&!last.blocked&&!walking)this.burst(220,.28,Math.min(.45,.12+last.speed*.008))
