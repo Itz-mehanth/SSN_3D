@@ -149,16 +149,24 @@ export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: P
 export interface WalkState { x: number; z: number; yaw: number; speed: number }
 export function stepWalk(state: WalkState, delta: number, forward: number, lateral: number,
   cameraYaw: number, sprint: boolean, fits: (x: number, z: number) => boolean) {
-  const length = Math.hypot(forward, lateral)
-  state.speed = 0
-  if (!length) return
-  const dx = (Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * lateral) / Math.max(1, length)
-  const dz = (Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * lateral) / Math.max(1, length)
   const dt = Math.min(0.05, Math.max(0, delta))
-  const speed = sprint ? 5.2 : 1.8
+  if (!dt) return
+  const length = Math.hypot(forward, lateral)
+  const targetSpeed = (sprint ? 5.2 : 1.8) * Math.min(1, length)
+  const rate = targetSpeed > state.speed ? 12 : 18
+  const speed = state.speed + Math.max(-rate * dt, Math.min(rate * dt, targetSpeed - state.speed))
+  if (length > 0.001) {
+    const dx = Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * lateral
+    const dz = Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * lateral
+    const desiredYaw = Math.atan2(dx, dz)
+    const difference = Math.atan2(Math.sin(desiredYaw - state.yaw), Math.cos(desiredYaw - state.yaw))
+    state.yaw += Math.max(-16 * dt, Math.min(16 * dt, difference))
+  }
+  if (speed < 0.01) { state.speed = 0; return }
+  const dx = Math.sin(state.yaw), dz = Math.cos(state.yaw)
   const x = state.x + dx * speed * dt
   const z = state.z + dz * speed * dt
-  state.yaw = Math.atan2(dx, dz)
+  state.speed = 0
   if (fits(x, z)) { state.x = x; state.z = z; state.speed = speed; return }
   if (fits(x, state.z)) { state.x = x; state.speed = Math.abs(dx) * speed }
   else if (fits(state.x, z)) { state.z = z; state.speed = Math.abs(dz) * speed }
