@@ -211,7 +211,7 @@ function ParkedCollegeBuses({data}:{data:CampusData}) {
   </group>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day' }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -220,9 +220,12 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   driveControls: RefObject<DriveControls>
   onDriveReport: (report: DriveReport) => void
   driveDestination?: Point
+  lighting?: 'day' | 'sunset' | 'night'
 }) {
   const driving = view === 'drive'
   const landscape = view === 'landscape' || driving
+  const night = driving && lighting === 'night'
+  const sunset = driving && lighting === 'sunset'
   const streetPavement = useMemo(() => driving ? terrainTextures('asphalt') : undefined, [driving])
   const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
   const roadsideGround = useMemo(() => driving ? terrainTextures('soil') : undefined, [driving])
@@ -283,10 +286,10 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
             reset={reset} onReport={onDriveReport} onZoom={onZoom} />
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
-      <color attach="background" args={[landscape ? '#e3eacb' : '#e8ece2']} />
-      <hemisphereLight args={driving ? ['#d9e9ff', '#82916a', 1.55]
+      <color attach="background" args={[night ? '#101c38' : sunset ? '#d99a7d' : landscape ? '#e3eacb' : '#e8ece2']} />
+      <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#ffd1aa','#776477',1.1] : driving ? ['#d9e9ff', '#82916a', 1.55]
         : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
-      {driving ? <StreetLight /> : landscape ? (
+      {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset ? <directionalLight position={[-120,28,-70]} color="#ffb36c" intensity={2.0}/> : driving ? <StreetLight /> : landscape ? (
         <directionalLight position={[-92, 155, -68]} color="#fff3d9" intensity={2.55}
           castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-136} shadow-camera-right={136}
           shadow-camera-top={136} shadow-camera-bottom={-136} shadow-camera-near={10} shadow-camera-far={380}
@@ -305,7 +308,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <mesh key={id} geometry={mesh} position-y={0.16} receiveShadow={category === 'pitch'}>
           {category === 'pitch' && sportsTurf ? (
             <meshStandardMaterial map={sportsTurf.map} roughnessMap={sportsTurf.roughnessMap} roughness={1} />
-          ) : <meshBasicMaterial color={mapColors[category]} />}
+          ) : <meshBasicMaterial color={night ? (category==='water'?'#233955':'#26382e') : mapColors[category]} />}
         </mesh>
       ))}
       {geometry.scenicSpots.map(({ id, mesh, model }) => view === 'plan' ? (
@@ -319,7 +322,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <mesh key={width} geometry={mesh} position-y={width < 2 ? 0.38 : driving ? 0.435 : 0.28} receiveShadow={driving}>
           {streetPavement && width >= 2
             ? <meshStandardMaterial {...streetPavement} bumpScale={asphaltRelief} roughness={1} side={DoubleSide} />
-            : <meshBasicMaterial color={width < 2 ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
+            : <meshBasicMaterial color={night ? '#39424b' : width < 2 ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
         </mesh>
       ))}
       {geometry.buildings.map(({ id, mesh, confidence, model }) => {

@@ -61,6 +61,7 @@ export function CampusApp() {
   const stageRef = useRef<HTMLDivElement>(null)
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0 })
   const [drive, setDrive] = useState(idleDrive)
+  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('day')
   const [sprintEnabled, setSprintEnabled] = useState(false)
   const sprintLock = useRef(false)
   const [destination, setDestination] = useState<Place>()
@@ -225,7 +226,7 @@ export function CampusApp() {
                 frameloop={driving ? 'always' : 'demand'} dpr={[1, 1.5]}
                 camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
-                <CampusScene {...{ data, view, focus, reset, driveControls }} driveDestination={destination?.position}
+                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} driveDestination={destination?.position}
                   onZoom={setZoom} onDriveReport={setDrive} />
               </Canvas>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
@@ -284,6 +285,7 @@ export function CampusApp() {
               <div className="game-pedals">{pedal('Brake','brake',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M14 2h5v13h8q3 0 3 4v24q0 3-3 3H5q-3 0-3-3V19q0-4 3-4h9z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Accelerate','forward',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M13 2h6v10h5q3 0 3 3v30H5V15q0-3 3-3h5z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Reverse','reverse',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 12h13a7 7 0 0 1 0 14h-6M13 5l-7 7 7 7"/></svg>)}</div></>}
               {drive.mode==='walk'&&<div className="game-walk-actions">{pedal('Jump','brake',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="17" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m16 10-2 10 8 3-3 6M14 20l-7 5-4-3M16 10l-7-5M16 10l8-6"/></svg>)}<button type="button" className="game-pedal" aria-label={sprintEnabled?'Disable sprint':'Enable sprint'} aria-pressed={sprintEnabled} style={sprintEnabled?{background:'#e7b947',color:'#17231d',borderColor:'#ffe6a0',boxShadow:'0 0 0 3px #e7b94755'}:undefined} onClick={()=>{const enabled=!sprintLock.current;sprintLock.current=enabled;driveControls.current.sprint=enabled;setSprintEnabled(enabled)}}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="19" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m17 10-6 8 8 4 3 7M11 18l-4 8H2M17 10l6 6 6-2M16 11l-7 1-4 5"/></svg></button></div>}
             </div>}
+            {data && driving && <button type="button" className="game-lighting" aria-label="Change time of day" onClick={()=>setLighting(v=>v==='day'?'sunset':v==='sunset'?'night':'day')}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">{lighting==='night'?<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/>:<><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></>}</svg>{lighting==='day'?'Day':lighting==='sunset'?'Sunset':'Night'}</button>}
             {data && driving && <button className="game-audio" type="button" aria-label={audio.enabled ? "Mute sound" : "Enable sound"} aria-pressed={audio.enabled} onClick={audio.toggle}>{audio.enabled ? "Sound on" : "Sound off"}</button>}
             {data && driving && <button className="game-reset" type="button" aria-label="Reset vehicle" onClick={()=>goTo()}>↻</button>}
             {data && driving && <div className="drive-map-overlay"><DriveMap {...{ data, drive, places }} /></div>}
