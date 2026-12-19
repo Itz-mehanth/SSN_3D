@@ -54,7 +54,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       .filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
   const walkFits = useMemo(() => makeWalkArea(data.boundary.ring, [
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
-    ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
+    ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
+      ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+6.48*Math.cos(a),model.center[1]+6.48*Math.sin(a)] as Point})]]
+      : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation].filter(p => p.kind !== 'shrub').map(p => p.position)), [data])
   const walker = useRef<WalkState>({ x:0,z:0,yaw:0,speed:0 })
@@ -72,6 +74,15 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       ...data.areas.map(({ polygons }) => ({ height: 0.16, polygons })),
     ], data.routes.map(({ kind, ...route }) => ({ ...route, height: kind === 'road' ? 0.435 : 0.38 })))
   }, [data])
+  // Clock tower terraces are walkable stairs, not a single solid footprint.
+  const walkHeight = (x:number,z:number) => {
+    const tower=data.scenicSpots.find(s=>s.id==='clock-tower')
+    const radius=tower?Math.hypot(x-tower.position[0],z-tower.position[1]):Infinity
+    const radii=[27,26.35,25.7,25.05,24.4,23.75,20.8,20.15,19.5,18.85,18.2,17.55,14.5,13.85,13.2,12.55,11.9,11.25]
+    let height=rideHeight(x,z)
+    radii.forEach((r,i)=>{if(radius<=r)height=Math.max(height,.17+(i===0?.18:.34+(i-1)*.16))})
+    return height
+  }
   const spawn = useMemo(() => {
     const [x, z] = data.pilot.center
     return findDriveSpawn(data.driveRoads, destination ?? [x - 65, z - 73], fits,
@@ -226,7 +237,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const onFoot = walking.current
     const px = onFoot ? w.x : x, pz = onFoot ? w.z : z
     const heading = onFoot ? walkHeading.current : yaw
-    pose.current = {x:px,y:onFoot?rideHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0}
+    pose.current = {x:px,y:onFoot?walkHeight(px,pz)+j.height:-100,z:pz,yaw:w.yaw,speed:onFoot?w.speed:0,airborne:j.height>0}
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
       const travel = Math.max(0,Math.min(1,(t-0.25)/0.5))
@@ -238,9 +249,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const cameraYaw = heading - view.orbit
     const planarDistance = Math.cos(view.pitch) * view.distance
     const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * 7 * Math.cos(view.pitch) ** 4
-    camera.position.set(px - Math.sin(cameraYaw) * planarDistance, (onFoot ? rideHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance,
+    camera.position.set(px - Math.sin(cameraYaw) * planarDistance, (onFoot ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance,
       pz - Math.cos(cameraYaw) * planarDistance)
-    camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? rideHeight(px,pz)+1.25 : 1.25, pz + Math.cos(heading) * lead))
+    camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : 1.25, pz + Math.cos(heading) * lead))
     reportClock.current += delta
     if (reportClock.current >= 0.12) {
       reportClock.current = 0
