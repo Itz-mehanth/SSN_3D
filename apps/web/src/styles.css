@@ -341,3 +341,16 @@ h1 span { display: block; }
 .game-stage .game-walk-actions{position:absolute;right:18px;bottom:0;display:flex;gap:12px;align-items:center;pointer-events:auto}
 .game-stage .game-walk-actions button{touch-action:none}
 @media(max-height:500px){.game-stage .game-stick{width:100px;height:100px}.game-stick-thumb{width:40px;height:40px}}
+
+/* Explore HUD: translucent game controls, independent contextual vehicle action. */
+.game-stage .game-vehicle-action{position:absolute;z-index:8;right:19%;top:48%;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:0;color:white;font:700 11px/1.2 system-ui;letter-spacing:.08em;text-shadow:0 1px 4px #000;pointer-events:auto;touch-action:manipulation}
+.game-action-disc{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#111a1c80;border:1px solid #ffffff60}
+.game-action-disc svg{width:30px;height:30px}
+.game-stage .game-vehicle-action:disabled{opacity:.4}
+.game-stage .game-steering .game-pedal{background:#161c2090;border:2px solid #ffffff90;color:white;font-size:36px}
+.game-stage .game-pedals .game-pedal{background:#18221d66;border:1px solid #ffffff45;color:#fff;border-radius:12px}
+.game-stage .game-pedals .game-pedal svg{width:30px;height:44px}
+.game-stage .game-pedals .game-pedal:active,.game-stage .game-steering .game-pedal:active{background:#ffffff70}
+.game-stage .game-walk-actions{flex-direction:column;align-items:flex-end}
+.game-stage .game-walk-actions .game-pedal{background:#111a1c80;border:1px solid #ffffff60}
+@media(max-width:740px){.game-stage .game-vehicle-action{right:12%;top:52%}.game-action-disc{width:48px;height:48px}}
