@@ -370,7 +370,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         </mesh>
       ))}
       {geometry.divided?.map(({kind,mesh})=><mesh key={kind} geometry={mesh} position-y={kind==='median'?.59:kind==='sidewalk'?.47:.45} receiveShadow><meshStandardMaterial color={kind==='sidewalk'?'#bdb8ad':kind==='median'?'#56733c':'#71964e'} roughness={.95} side={DoubleSide}/></mesh>)}
-      {view!=='plan'&&data.dividedRoad?.trees.map(([x,z],i)=><group key={i} position={[x,.59,z]}><mesh position-y={1.35} castShadow><cylinderGeometry args={[.09,.13,2.7,7]}/><meshStandardMaterial color="#74604a"/></mesh><mesh position-y={3.1} castShadow><sphereGeometry args={[1.15,9,7]}/><meshStandardMaterial color="#416b35" roughness={1}/></mesh><mesh position-y={.2}><sphereGeometry args={[.28,7,5]}/><meshStandardMaterial color="#527b38"/></mesh></group>)}
+
       {geometry.buildings.map(({ id, mesh, confidence, model }) => {
         const massing = (
           <mesh key={id} geometry={mesh} castShadow receiveShadow position-y={0.4} dispose={null}>

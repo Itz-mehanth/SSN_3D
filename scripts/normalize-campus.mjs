@@ -132,7 +132,7 @@ for (const [id, element] of elements) {
       routes.push({
         id, lines, kind: footway ? 'path' : 'road', highway: tags.highway,
         // Main campus avenue: two-way carriageway, provisional width from campus feedback.
-        widthM: footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
+        widthM: id === 'way/1220469457' ? 16 : footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
         widthConfidence: 'estimated', access: tags.access ?? 'unknown',
       })
     } else outside.push(id)
@@ -481,8 +481,9 @@ for (const route of routes.filter(r=>mainIds.has(r.id))) for (const line of rout
     let start=0
     for(const [a,b] of [...cuts,[len,len]]){
       if(a-start>1){
-        dividedRoad.median.push(strip(start,a,-.305,.305))
-        for(let t=start+4;t<a-2;t+=9)dividedRoad.trees.push(point(t,0))
+        dividedRoad.median.push(strip(start,a,-.65,.65))
+        for(let t=start+4;t<a-2;t+=12)landscape.campusVegetation.push({id:'median-date-palm-'+i+'-'+t,kind:'palm',position:point(t,0),heightM:6.5,crownM:4.5,yaw:t*17,baseY:.59})
+        for(let t=start+.4;t<a-.3;t+=.55)landscape.campusVegetation.push({id:'median-shrub-'+i+'-'+t,kind:'shrub',position:point(t,0),heightM:.38,crownM:.65,yaw:t*19,baseY:.59})
       }
       start=Math.max(start,b)
     }
