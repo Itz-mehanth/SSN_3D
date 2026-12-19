@@ -12,6 +12,43 @@ const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', Space: 'brake',
 }
 
+function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
+  const [minimum,setMinimum]=useState(false)
+  const [leaving,setLeaving]=useState(false)
+  const [done,setDone]=useState(false)
+  useEffect(()=>{const t=window.setTimeout(()=>setMinimum(true),2400);return()=>window.clearTimeout(t)},[])
+  useEffect(()=>{if(!minimum||(!ready&&!error))return;setLeaving(true);const t=window.setTimeout(()=>setDone(true),950);return()=>window.clearTimeout(t)},[minimum,ready,error])
+  if(done)return null
+  return <div className={'ssn-splash'+(leaving?' ssn-splash-exit':'')} role="status" aria-label="Loading SSN World">
+    <style>{`
+      .ssn-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#173c32,#071713 65%,#050e0c);color:#effff2;isolation:isolate;clip-path:circle(150% at 50% 50%);font-family:system-ui,sans-serif}
+      .ssn-splash-exit{animation:ssn-unveil .95s cubic-bezier(.76,0,.24,1) both;pointer-events:none}
+      .ssn-liquid{position:absolute;width:min(100vw,680px);aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 35px #60ffc844);opacity:.88}
+      .ssn-liquid .blob{transform-box:fill-box;transform-origin:center;animation:ssn-flow 4s ease-in-out infinite alternate}
+      .ssn-liquid .blob:nth-child(2){animation-delay:-1.4s;animation-duration:5s}
+      .ssn-liquid .blob:nth-child(3){animation-delay:-2.6s;animation-duration:4.5s}
+      .ssn-splash-copy{position:relative;text-align:center;z-index:2;animation:ssn-copy 1.25s .3s both;display:grid;justify-items:center}
+      .ssn-splash-mark{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 5px 18px #0006);margin-bottom:20px}
+      .ssn-splash-title{font-size:clamp(38px,9vw,78px);font-weight:750;letter-spacing:-.075em;line-height:1;margin:0;color:#f1fff5;text-shadow:0 3px 30px #05271e}
+      .ssn-splash-tag{font-size:10px;letter-spacing:.38em;text-transform:uppercase;margin:15px 0;color:#b4d7c3}
+      .ssn-splash-bottom{position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(230px,65vw);text-align:center;color:#9bbbad;font-size:10px;letter-spacing:.18em;text-transform:uppercase}
+      .ssn-splash-track{height:2px;background:#ffffff20;overflow:hidden;margin-bottom:14px;border-radius:3px}
+      .ssn-splash-track i{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,#b6ffcf);animation:ssn-progress 1.4s ease-in-out infinite}
+      @keyframes ssn-flow{0%{transform:translate(-35px,12px) rotate(-25deg) scale(.78,1.12)}50%{transform:translate(18px,-30px) rotate(40deg) scale(1.16,.83)}100%{transform:translate(35px,20px) rotate(100deg) scale(.9,1.18)}}
+      @keyframes ssn-copy{from{opacity:0;transform:translateY(20px) scale(.92);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}
+      @keyframes ssn-progress{from{transform:translateX(-110%)}to{transform:translateX(350%)}}
+      @keyframes ssn-unveil{0%{clip-path:circle(150% at 50% 50%);opacity:1}100%{clip-path:circle(0% at 50% 50%);opacity:0}}
+      @media(prefers-reduced-motion:reduce){.ssn-splash *{animation:none!important}.ssn-splash-exit{animation:none;opacity:0}}
+    `}</style>
+    <svg className="ssn-liquid" viewBox="0 0 500 500" aria-hidden="true">
+      <defs><linearGradient id="ssn-fluid" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#d8ffe5"/><stop offset=".28" stopColor="#65e7ad"/><stop offset=".64" stopColor="#157c61"/><stop offset="1" stopColor="#093d32"/></linearGradient><filter id="ssn-goo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="13" result="blur"/><feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter></defs>
+      <g filter="url(#ssn-goo)" fill="url(#ssn-fluid)"><ellipse className="blob" cx="175" cy="230" rx="100" ry="145"/><ellipse className="blob" cx="320" cy="245" rx="105" ry="140"/><ellipse className="blob" cx="250" cy="325" rx="140" ry="72"/></g>
+    </svg>
+    <div className="ssn-splash-copy"><img className="ssn-splash-mark" src={import.meta.env.BASE_URL+'brand/logo.svg'} alt=""/><h1 className="ssn-splash-title">SSN World</h1><p className="ssn-splash-tag">Campus reimagined</p></div>
+    <div className="ssn-splash-bottom"><div className="ssn-splash-track"><i/></div>{error?'Unable to load campus':ready?'Entering campus':'Preparing your world'}</div>
+  </div>
+}
+
 export function CampusApp() {
   const [data, setData] = useState<CampusData>()
   const [error, setError] = useState(false)
@@ -197,6 +234,7 @@ export function CampusApp() {
 
   return (
     <div style={{position:'fixed',inset:0,background:'#17231d'}}>
+      <CampusSplash ready={Boolean(data && (driving ? drive.position : zoom > 0))} error={error}/>
       <main style={{width:'100%',height:'100%'}} data-view={view}>
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom}>
