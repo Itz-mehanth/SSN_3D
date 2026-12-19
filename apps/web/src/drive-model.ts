@@ -120,13 +120,19 @@ const moveToward = (value: number, target: number, amount: number) =>
 
 export function stepDrive(state: DriveState, delta: number, throttle: number, steering: number, brake: boolean,
   fits: (pose: DrivePose) => boolean) {
-  const dt = Math.min(0.05, delta)
-  const target = brake ? 0 : throttle > 0 ? 9.5 : throttle < 0 ? -3.5 : 0
-  const rate = brake ? 17 : !throttle ? 3.4 : Math.sign(state.speed) !== Math.sign(target) ? 12 : throttle > 0 ? 10.4 : 5.2
+  const dt = Math.min(0.05, Math.max(0, delta))
+  const pedal = Math.max(-1, Math.min(1, throttle))
+  const target = brake ? 0 : pedal >= 0 ? 9.5 * pedal : 3.5 * pedal
+  const reversing = state.speed * target < 0
+  const accelerating = Math.abs(target) > Math.abs(state.speed)
+  const rate = brake ? 17 : reversing ? 12 : !accelerating ? 3.4 : pedal > 0 ? 10.4 - 4 * Math.min(1, Math.abs(state.speed) / 9.5) : 5.2
   state.speed = moveToward(state.speed, target, rate * dt)
   const travel = state.speed * dt
   if (Math.abs(travel) < 0.00001) return
-  const yaw = state.yaw + steering * Math.sign(travel) * dt * Math.min(Math.abs(state.speed) * 0.43, 1.7)
+  const steer = Math.max(-1, Math.min(1, steering))
+  const speed = Math.abs(state.speed)
+  const steeringRate = Math.min(speed * 0.43, 1.7) / (1 + 0.85 * (speed / 9.5) ** 2)
+  const yaw = state.yaw + steer * Math.sign(travel) * dt * steeringRate
   const heading = (state.yaw + yaw) / 2
   const pose = { yaw, x: state.x + Math.sin(heading) * travel, z: state.z + Math.cos(heading) * travel }
   if (!fits(pose)) {
