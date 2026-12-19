@@ -303,7 +303,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
             night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} />
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
-      <color attach="background" args={[night ? '#101c38' : sunset ? '#d99a7d' : driving ? '#dcecff' : '#ffffff']} />
+      <color attach="background" args={[!driving ? '#ffffff' : night ? '#101c38' : sunset ? '#d99a7d' : '#dcecff']} />
       {driving && !night && !sunset && <MorningSky/>}
       {driving && sunset && <><SunsetSky/><fogExp2 attach="fog" args={['#e6c6a0',0.0011]}/></>}
       <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#d3e1ff','#a99b78',1.35] : driving ? ['#d9e9ff', '#82916a', 1.55]
