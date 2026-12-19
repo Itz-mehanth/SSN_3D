@@ -379,7 +379,7 @@ export function Planting({ plants, compact = false, dense = false }: { plants: P
 
 
 /** Provisional street furniture sampled on existing lawn boundaries, never on road surfaces. */
-function CampusFurniture({ data }: { data: LandscapeData }) {
+function CampusFurniture({ data, night = false }: { data: LandscapeData; night?: boolean }) {
   const geometry = useMemo(() => {
     const lawns = data.surfaces.filter(s => s.kind === 'lawn').flatMap(s => s.polygons)
     const paving = data.surfaces.filter(s => s.kind === 'paving').flatMap(s => s.polygons)
@@ -460,12 +460,12 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
         if(carry<0) carry+=2.8
       }
     }
-    return [stones,poles,lamps,red,green,concrete,slats].map(parts=>parts.length ? mergeParts(parts) : null)
+    return {meshes:[stones,poles,lamps,red,green,concrete,slats].map(parts=>parts.length ? mergeParts(parts) : null),lightPoints}
   },[data])
-  useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
-  return <>{geometry.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
-    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#c52f29','#185c40','#c9cbc7','#ce3933'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55}/>
-  </mesh>)}</>
+  useEffect(()=>()=>geometry.meshes.forEach(g=>g?.dispose()),[geometry])
+  return <>{geometry.meshes.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
+    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#c52f29','#185c40','#c9cbc7','#ce3933'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55} emissive={night&&i===2?'#ffe0a0':'#000000'} emissiveIntensity={night&&i===2?2.5:0}/>
+  </mesh>)}{night&&geometry.lightPoints.map(([x,z],i)=><mesh key={`pool-${i}`} position={[x+.58,.49,z]} rotation-x={-Math.PI/2}><circleGeometry args={[3.5,24]}/><meshBasicMaterial color="#ffd28a" transparent opacity={.09} depthWrite={false}/></mesh>)}</>
 }
 
 
@@ -552,7 +552,7 @@ function ParkPathEdging({ data }: { data: LandscapeData }) {
   </mesh> : null
 }
 
-export function PilotLandscape({ data, street }: { data: LandscapeData; street: boolean }) {
+export function PilotLandscape({ data, street, night = false }: { data: LandscapeData; street: boolean; night?: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
   })), [data])
@@ -572,7 +572,7 @@ export function PilotLandscape({ data, street }: { data: LandscapeData; street: 
         </mesh>
       ))}
       <Planting plants={data.vegetation} />
-      <CampusFurniture data={data} />
+      <CampusFurniture data={data} night={night} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />
       {street && <LandscapeGrass polygons={data.grassPolygons} />}

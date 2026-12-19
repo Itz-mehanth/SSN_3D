@@ -283,7 +283,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {driving ? (
         <Suspense fallback={null}>
           <CampusDrive data={data} destination={driveDestination} controls={driveControls}
-            reset={reset} onReport={onDriveReport} onZoom={onZoom} />
+            night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} />
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
       <color attach="background" args={[night ? '#101c38' : sunset ? '#d99a7d' : landscape ? '#e3eacb' : '#e8ece2']} />
@@ -340,7 +340,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       <mesh geometry={geometry.boundary} position-y={0.62}>
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
-      {landscape && <PilotLandscape data={data.landscape} street={driving} />}
+      {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
       {view !== 'plan' && <ParkedCollegeBuses data={data} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}

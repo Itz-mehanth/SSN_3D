@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
-import { Box3, Group, Mesh, PerspectiveCamera, Vector3 } from 'three'
+import { Box3, Group, Mesh, PerspectiveCamera, Vector3, Raycaster, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { PlayerCharacter, type PlayerPose } from './player-character'
@@ -37,8 +37,9 @@ export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, y
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
 const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 
-export function CampusDrive({ data, destination, controls, reset, onReport, onZoom }: {
+export function CampusDrive({ data, destination, controls, reset, onReport, onZoom, night = false }: {
   data: CampusData
+  night?: boolean
   destination?: Point
   controls: RefObject<DriveControls>
   reset: number
@@ -46,7 +47,14 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   onZoom: (zoom: number) => void
 }) {
   const { scene } = useLoader(GLTFLoader, carUrl)
-  const { camera, size } = useThree()
+  const { camera, size, scene: world } = useThree()
+  const cameraRay = useMemo(()=>new Raycaster(),[])
+  const cameraOrigin = useMemo(()=>new Vector3(),[])
+  const cameraDesired = useMemo(()=>new Vector3(),[])
+  const cameraDirection = useMemo(()=>new Vector3(),[])
+  const cameraSafeDistance = useRef(Infinity)
+  const playerGroup = useRef<Group>(null)
+  const headlightTarget = useMemo(()=>{const o=new Object3D();o.position.set(0,.1,18);return o},[])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
     ...data.buildings.flatMap(({ polygons, model }) => model ? [...polygons, [model.envelope]] : polygons),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
@@ -251,8 +259,25 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const cameraYaw = heading - view.orbit
     const planarDistance = Math.cos(view.pitch) * view.distance
     const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * 7 * Math.cos(view.pitch) ** 4
-    camera.position.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance),
+    cameraDesired.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance),
       pz - Math.cos(cameraYaw) * planarDistance)
+    cameraOrigin.set(px, onFoot ? walkHeight(px,pz)+1.45 : rideHeight(px,pz)+1.15, pz)
+    cameraDirection.copy(cameraDesired).sub(cameraOrigin)
+    const desiredDistance=cameraDirection.length()
+    cameraDirection.normalize()
+    cameraRay.set(cameraOrigin,cameraDirection)
+    cameraRay.far=desiredDistance
+    const obstacles=world.children.filter(o=>o!==model && o!==playerGroup.current)
+    const hits=cameraRay.intersectObjects(obstacles,true)
+    const hit=hits.find(h=>{
+      let o:Object3D|null=h.object
+      while(o){if(!o.visible||o===model||o===playerGroup.current)return false;o=o.parent}
+      return h.object instanceof Mesh && h.distance>.08
+    })
+    const safe=hit?Math.max(.12,hit.distance-.28):desiredDistance
+    cameraSafeDistance.current=Number.isFinite(cameraSafeDistance.current)?Math.min(safe, cameraSafeDistance.current+(safe-cameraSafeDistance.current)*Math.min(1,dt*8)):safe
+    if(!Number.isFinite(cameraSafeDistance.current))cameraSafeDistance.current=safe
+    camera.position.copy(cameraOrigin).addScaledVector(cameraDirection,cameraSafeDistance.current)
     camera.lookAt(target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : 1.25, pz + Math.cos(heading) * lead))
     reportClock.current += delta
     if (reportClock.current >= 0.12) {
@@ -279,5 +304,5 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     }
   })
 
-  return spawn ? <><primitive object={model} /><PlayerCharacter pose={pose} /></> : null
+  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose}/></group></> : null
 }
