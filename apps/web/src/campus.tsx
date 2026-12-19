@@ -62,7 +62,7 @@ export function CampusApp() {
   const [error, setError] = useState(false)
   const [view, setView] = useState<MapView>(() => {
     const requested = new URLSearchParams(window.location.search).get('view')
-    return requested === 'drive' || requested === 'landscape' ? requested : 'aerial'
+    return requested === 'drive' || requested === 'aerial' || requested === 'plan' ? requested : 'landscape'
   })
   const [selected, setSelected] = useState(() => new URLSearchParams(window.location.search).get('place') ?? undefined)
   const [reset, setReset] = useState(0)
@@ -276,6 +276,7 @@ export function CampusApp() {
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
+            {!driving && !settingsOpen && <button type="button" aria-label="Explore campus on foot" onClick={()=>{setDrive(idleDrive);setView('drive');setSettingsOpen(false)}} style={{position:'absolute',right:16,bottom:'max(20px, env(safe-area-inset-bottom))',zIndex:30,display:'flex',alignItems:'center',gap:12,padding:'10px 18px 10px 10px',border:'1px solid #fff',borderRadius:24,background:'#fff',color:'#252333',boxShadow:'0 8px 30px #30204430',font:'700 16px system-ui'}}><span style={{width:42,height:42,display:'grid',placeItems:'center',background:'#d9cdf9',borderRadius:15}}><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m12 8-3 6 5 3 2 5M9 14l-3 7M12 8l4 5h4M12 8l-6 3"/></svg></span>Explore <span aria-hidden="true">↗</span></button>}
             <button type="button" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(v=>!v);driveControls.current.keys.clear();driveControls.current.touches.clear();driveControls.current.stick=undefined}} style={{position:'absolute',top:12,right:12,zIndex:30,width:46,height:46,borderRadius:14,background:'#ffffffed',color:'#35264e',border:'1px solid #fff',boxShadow:'0 4px 18px #30204426',fontSize:25}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#d9cdf9"/><circle cx="15" cy="17" r="3" fill="#c8edcf"/></svg></button>
             {settingsOpen && <>
               <div onClick={()=>setSettingsOpen(false)} style={{position:'absolute',inset:0,background:'#0005',zIndex:31}}/>
@@ -321,7 +322,7 @@ export function CampusApp() {
                 <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button></div>
                 {settingsTab==='general'?<>
                   <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
-                  {(['aerial','plan','landscape','drive'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{if(mode==='drive'&&!driving)setDrive(idleDrive);setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode==='drive'?'Explore':mode[0].toUpperCase()+mode.slice(1)}</button>)}
+                  {(['aerial','plan','landscape'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
                   </div></div>
                   {driving && <><div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time[0].toUpperCase()+time.slice(1)}</button>)}</div>
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button>
