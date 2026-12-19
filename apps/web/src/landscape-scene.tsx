@@ -446,9 +446,9 @@ function AssetPlants({plants,file}:{plants:Plant[];file:string}){
 
 export function Planting({ plants, compact = false, dense = false }: { plants: Plant[]; compact?: boolean; dense?: boolean }) {
   const groups = useMemo(() => plantKinds.map((kind) => ({
-    kind, plants: plants.filter((plant) => plant.kind === kind && plant.species !== 'Cycas' && !plant.id.startsWith('cdc-photo-palm-') && !plant.id.startsWith('fountain-date-palm-')),
+    kind, plants: plants.filter((plant) => plant.kind === kind && plant.species !== 'Cycas' && !plant.id.startsWith('cdc-photo-palm-') && !plant.id.startsWith('fountain-date-palm-') && !plant.id.startsWith('median-date-palm-')),
   })), [plants])
-  const datePalms=useMemo(()=>plants.filter(p=>p.id.startsWith('cdc-photo-palm-')||p.id.startsWith('fountain-date-palm-')),[plants])
+  const datePalms=useMemo(()=>plants.filter(p=>p.id.startsWith('cdc-photo-palm-')||p.id.startsWith('fountain-date-palm-')||p.id.startsWith('median-date-palm-')),[plants])
   const cycads=useMemo(()=>plants.filter(p=>p.species==='Cycas'),[plants])
   return <>{groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense> : <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />))}{cycads.length>0&&<Suspense fallback={<PlantKindGroups kind="shrub" plants={cycads} compact={compact} dense={dense}/>}><AssetPlants plants={cycads} file="cycad.glb"/></Suspense>}{datePalms.length>0&&<Suspense fallback={<PlantKindGroups kind="palm" plants={datePalms} compact={compact} dense={dense}/>}><AssetPlants plants={datePalms} file="date-palm.glb"/></Suspense>}</>
 }
