@@ -95,7 +95,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const combat = useRef(createCombatState())
   const lastPunch = useRef(0)
   const practicePose = useRef<PlayerPose>({x:0,y:-100,z:0,yaw:0,speed:0})
-  const practice = useRef({health:100,recovery:0,dx:0,dz:0})
+  const practice = useRef({health:100,recovery:0,dx:0,dz:0,vehicleContact:false})
   const walkHeading = useRef(0)
   const walked = useRef(0)
   const jump = useRef({height:0,velocity:0,held:false})
@@ -181,7 +181,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
     combat.current = createCombatState()
-    practice.current = {health:100,recovery:0,dx:0,dz:0}
+    practice.current = {health:100,recovery:0,dx:0,dz:0,vehicleContact:false}
     practicePose.current.y = -100
     for (let i=0;i<16;i++) {
       const a=i*Math.PI/8, x=spawn.x+Math.sin(a)*5,z=spawn.z+Math.cos(a)*5
@@ -216,6 +216,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const actions = new Set([...input.keys.values(), ...input.touches.values()])
     const axis = (plus: DriveAction, minus: DriveAction) => Number(actions.has(plus)) - Number(actions.has(minus))
     const dt = Math.min(delta, 0.2)
+    const previousX = car.x, previousZ = car.z
     const previousSpeed = car.speed
     const previousYaw = car.yaw
     const steps = Math.max(1, Math.ceil(dt / 0.04))
@@ -328,6 +329,19 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const hitWindow = stepCombat(combat.current, dt)
     const npc = practicePose.current, reaction = practice.current
     if (npc.y > -20) {
+      // Swept arcade contact proxy; only the local fictional practice NPC reacts.
+      const mx=x-previousX,mz=z-previousZ
+      const travelSq=mx*mx+mz*mz
+      const t=travelSq>1e-8?Math.max(0,Math.min(1,((npc.x-previousX)*mx+(npc.z-previousZ)*mz)/travelSq)):0
+      const contact=Math.hypot(npc.x-previousX-mx*t,npc.z-previousZ-mz*t)<1.6
+      if (!onFoot && !transition.current && contact && !reaction.vehicleContact && reaction.recovery<=0 && travelSq>1e-8) {
+        const strength=Math.min(1,Math.abs(car.speed)/9.5)
+        reaction.health=Math.max(0,reaction.health-Math.round(10+30*strength))
+        reaction.recovery=reaction.health===0?2:.35
+        const distance=Math.sqrt(travelSq)
+        reaction.dx=mx/distance*(1+2*strength);reaction.dz=mz/distance*(1+2*strength)
+      }
+      reaction.vehicleContact=contact
       if (hitWindow && onFoot && punchTargets(combat.current,w,[{id:'practice',x:npc.x,z:npc.z,enabled:reaction.recovery<=0}],target=>{
         for(let i=1;i<=5;i++) if(!walkFits(w.x+(target.x-w.x)*i/5,w.z+(target.z-w.z)*i/5)) return false
         return true
