@@ -275,3 +275,16 @@ h1 span { display: block; }
 .hotspot-picker button:focus-visible,.hotspot-picker input:focus-visible { outline:2px solid #7298d5; outline-offset:2px; }
 .hotspot-results p { padding:8px; font-size:13px; }
 @media(max-width:740px){ .map-spot-controls.hotspot-picker { width:min(260px,calc(100% - 18px)); } .hotspot-trigger { min-height:48px; } }
+
+/* Keep map controls in separate lanes, including on narrow phones. */
+.map-spot-controls.hotspot-picker { right:64px; width: min(200px, calc(100% - 80px)); }
+.hotspot-picker .hotspot-trigger { min-height:40px; padding:7px 9px; gap:7px; border-radius:9px; }
+.hotspot-trigger small { display:none; }
+.hotspot-trigger strong { font-size:12px; }
+.hotspot-pin { width:22px; height:22px; font-size:16px; border-radius:6px; flex-shrink:0; }
+.hotspot-panel { position:absolute; right:0; top:100%; width:min(260px, calc(100vw - 85px)); box-sizing:border-box; }
+@media(max-width:740px) {
+  .map-spot-controls.hotspot-picker { top:105px; right:10px; width:min(172px, calc(100% - 20px)); }
+  .hotspot-picker .hotspot-trigger { min-height:36px; padding:6px 8px; }
+  .hotspot-panel { width:min(250px, calc(100vw - 55px)); }
+}
