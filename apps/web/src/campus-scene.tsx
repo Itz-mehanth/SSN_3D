@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
-  PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
+  CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
   MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -318,6 +318,48 @@ function CampusNightLights({data}:{data:CampusData}){
   return <>{Array.from({length:8},(_,i)=><pointLight key={i} ref={light=>{lights.current[i]=light}} intensity={0} decay={2}/>)}{fixtures.map((f,i)=><mesh key={i} position={[f.x,f.y,f.z]}><sphereGeometry args={[.12,6,4]}/><meshBasicMaterial color={f.color}/></mesh>)}</>
 }
 
+function WorldLocationLabels({data}:{data:CampusData}){
+  const labels=useMemo(()=>{
+    const places=Array.from(new Map([...data.landmarks,...data.scenicSpots].map(p=>[p.id,p])).values())
+    return places.map(p=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=768;canvas.height=128
+      const ctx=canvas.getContext('2d')!
+      ctx.font='600 38px system-ui'
+      const w=Math.min(744,Math.ceil(ctx.measureText(p.name).width)+72)
+      ctx.fillStyle='rgba(255,255,255,.94)'
+      ctx.beginPath();ctx.roundRect((768-w)/2,12,w,92,28);ctx.fill()
+      ctx.fillStyle='#7661a4';ctx.beginPath();ctx.arc((768-w)/2+27,58,7,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#252333';ctx.textAlign='center';ctx.textBaseline='middle'
+      ctx.fillText(p.name,396,58,w-64)
+      const texture=new CanvasTexture(canvas);texture.colorSpace=SRGBColorSpace
+      const building=data.buildings.find(b=>b.id===p.id)
+      const y=building?Math.max(4,building.height.metres+2):p.id==='clock-tower'?19:5
+      return {p,texture,y}
+    })
+  },[data])
+  const sprites=useRef<(Sprite|null)[]>([])
+  const tick=useRef(0)
+  useEffect(()=>()=>labels.forEach(l=>l.texture.dispose()),[labels])
+  useFrame(({camera},dt)=>{
+    tick.current+=dt
+    if(tick.current<.15)return
+    tick.current=0
+    const candidates=labels.map((l,i)=>({i,d:Math.hypot(camera.position.x-l.p.position[0],camera.position.z-l.p.position[1])})).filter(l=>l.d<95).sort((a,b)=>a.d-b.d).slice(0,4)
+    const visible=new Set(candidates.map(c=>c.i))
+    sprites.current.forEach((sprite,i)=>{
+      if(!sprite)return
+      sprite.visible=visible.has(i)
+      if(sprite.visible){
+        const d=candidates.find(c=>c.i===i)!.d
+        const width=Math.max(5,Math.min(15,d*.15))
+        sprite.scale.set(width,width/6,1)
+      }
+    })
+  })
+  return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
+}
+
 export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day', quality = 'balanced' }: {
   data: CampusData
   view: MapView
@@ -460,6 +502,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
       </mesh>
       {night && <CampusNightLights data={data} />}
+      {driving && <WorldLocationLabels data={data}/>}
       {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
       {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
       {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
