@@ -114,6 +114,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   }, [data, destination, fits])
   const state = useRef<DriveState>(null)
   const suspensionHeight = useRef(0)
+  const suspensionVelocity = useRef(0)
+  const bodyPitch = useRef(0)
+  const bodyRoll = useRef(0)
   const cameraView = useRef({ ...defaultView })
   const reportClock = useRef(0)
   const lastReport = useRef(idleDrive)
@@ -163,6 +166,9 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
     suspensionHeight.current = rideHeight(spawn.x, spawn.z)
+    suspensionVelocity.current = 0
+    bodyPitch.current = 0
+    bodyRoll.current = 0
     cameraView.current = { ...defaultView }
     cameraInitialized.current = false
     cameraSafeDistance.current = Infinity
@@ -186,6 +192,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const actions = new Set([...input.keys.values(), ...input.touches.values()])
     const axis = (plus: DriveAction, minus: DriveAction) => Number(actions.has(plus)) - Number(actions.has(minus))
     const dt = Math.min(delta, 0.2)
+    const previousSpeed = car.speed
+    const previousYaw = car.yaw
     const steps = Math.max(1, Math.ceil(dt / 0.04))
     const throttle = input.stick?.forward ?? axis('forward', 'reverse')
     const steering = input.stick?.lateral ?? axis('left', 'right')
@@ -238,9 +246,26 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       for (let step=0;step<steps;step++) stepDrive(car,dt/steps,throttle,steering,actions.has('brake'),fits,actions.has('handbrake'))
     }
     const { x, z, yaw } = car
-    suspensionHeight.current += (rideHeight(x, z) - suspensionHeight.current) * (1 - Math.exp(-dt * 15))
+    const ground = rideHeight(x, z)
+    const suspensionSteps = Math.max(1, Math.ceil(dt / 0.01))
+    const h = dt / suspensionSteps
+    for (let i = 0; i < suspensionSteps; i++) {
+      suspensionVelocity.current += (180 * (ground - suspensionHeight.current) - 24 * suspensionVelocity.current) * h
+      suspensionHeight.current += suspensionVelocity.current * h
+    }
+    if (suspensionHeight.current < ground - 0.035) {
+      suspensionHeight.current = ground - 0.035
+      suspensionVelocity.current = Math.max(0, suspensionVelocity.current)
+    }
+    const acceleration = (car.speed - previousSpeed) / Math.max(dt, 0.001)
+    const yawRate = Math.atan2(Math.sin(yaw - previousYaw), Math.cos(yaw - previousYaw)) / Math.max(dt, 0.001)
+    const pitchTarget = Math.max(-0.055, Math.min(0.055, -acceleration * 0.004))
+    const rollTarget = Math.max(-0.075, Math.min(0.075, yawRate * car.speed * 0.007))
+    const blend = 1 - Math.exp(-dt * 9)
+    bodyPitch.current += (pitchTarget - bodyPitch.current) * blend
+    bodyRoll.current += (rollTarget - bodyRoll.current) * blend
     model.position.set(x, suspensionHeight.current + 0.002, z)
-    model.rotation.y = yaw
+    model.rotation.set(bodyPitch.current, yaw, bodyRoll.current, 'YXZ')
     for (const wheel of wheels) wheel.rotation.x += car.speed * dt / 0.34
 
     const view = cameraView.current
