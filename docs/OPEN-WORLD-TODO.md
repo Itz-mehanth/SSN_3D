@@ -1,0 +1,42 @@
+# SSN World — Open World v0.3 tracker
+
+Working branch: feat/open-world-camera-v03. Draft PR #2.
+Update this tracker after every implementation or validation session. Distinguish committed code from verified behavior. Preserve existing campus coordinates, mobile controls, social features and production deployment.
+
+## Sprint 1 — camera and movement
+- [x] Audit existing drive scene and social implementation.
+- [x] Commit delta-time chase camera and target smoothing, reset handling, speed FOV (53e4582).
+- [ ] Add collision-aware camera using existing walk collision geometry, excluding decorative meshes.
+- [ ] Fix directional sprint input and validate keyboard/touch behavior.
+- [ ] Review acceleration, braking, jump and animation transitions.
+- [ ] Validate vehicle entry/exit and camera transitions.
+- [ ] Run typecheck, build:demo, unit and browser tests; capture desktop/mobile evidence.
+- [ ] Resolve PR mergeability and review before merging.
+
+## Sprint 2 — vehicles and HUD
+- [ ] Audit existing vehicle physics and minimap.
+- [ ] Tune steering, traction, braking, suspension and drift.
+- [ ] Complete shared passenger seats and disconnect cleanup.
+- [ ] Improve HUD, GPS routing, interaction prompts and mobile controls.
+
+## Sprint 3 — living campus
+- [ ] Audit existing night mode, audio and lighting.
+- [ ] Add bounded pedestrian simulation with collision-aware paths and LOD.
+- [ ] Add traffic simulation with spawn/despawn budgets.
+- [ ] Improve ambient audio, time-of-day and weather within device budgets.
+
+## Sprint 4 — gameplay and expansion
+- [ ] Mission framework, checkpoint racing and validated leaderboard.
+- [ ] Progression and rewards; avoid trusting client scores.
+- [ ] Enterable interiors with licensed/reference-grounded assets.
+- [ ] Multi-campus data schema and contributor toolkit.
+
+## Release gates
+- [ ] Verify live Supabase auth, RLS, two-player sync, chat and reconnect.
+- [ ] Profile actual desktop and mobile FPS, memory and network traffic.
+- [ ] Check accessibility, input conflicts and offline fallback.
+- [ ] Audit asset licenses and update README.
+- [ ] Verify preview deployment before production promotion.
+
+## Current blockers
+Live browser/build QA not yet performed for this branch. PR #2 previously reported not mergeable; investigate before merge. No production changes authorized by this tracker alone.
