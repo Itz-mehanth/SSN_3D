@@ -354,13 +354,15 @@ function KenneyCharacter({
       }
     })
     const mixer = new AnimationMixer(cloned)
-    const findClip = (src: typeof idleGltf) => src.animations[0] ?? null
+    const findClip = (src: typeof idleGltf, name: string) =>
+      src.animations.find((clip) => clip.name.toLowerCase() === name.toLowerCase()) ??
+      src.animations.find((clip) => !/targeting|bind.?pose|rest.?pose|t.?pose/i.test(clip.name)) ?? null
     const map = {
-      idle: findClip(idleGltf),
-      walk: findClip(walkGltf),
-      run: findClip(runGltf),
-      jump: findClip(jumpGltf),
-      crouch: findClip(crouchGltf),
+      idle: findClip(idleGltf, 'idle'),
+      walk: findClip(walkGltf, 'walk'),
+      run: findClip(runGltf, 'run'),
+      jump: findClip(jumpGltf, 'jump'),
+      crouch: findClip(crouchGltf, 'crouch'),
     }
     return { model: cloned, material: mat, mixer, actions: map }
   }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture])
