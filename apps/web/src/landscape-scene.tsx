@@ -394,7 +394,8 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
     const inPoly = (x: number,z: number,p: Polygon) => insideRing(x,z,p[0]) && !p.slice(1).some(r => insideRing(x,z,r))
     const stones: BufferGeometry[] = [], poles: BufferGeometry[] = [], lamps: BufferGeometry[] = []
     const accepted: Point[] = [], lightPoints: Point[] = [], binPoints: Point[] = []
-    const bins: BufferGeometry[] = [], binLids: BufferGeometry[] = []
+    const red: BufferGeometry[] = [], green: BufferGeometry[] = [], concrete: BufferGeometry[] = [], slats: BufferGeometry[] = []
+    const benchPoints: Point[] = []
     for (const polygon of paving) {
       const ring = polygon[0]
       let carry = 0
@@ -420,8 +421,37 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
             }
             if (Math.hypot(px-data.park.position[0],pz-data.park.position[1]) < 65 && !binPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<32) && !lightPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<1.2)) {
               binPoints.push([px,pz])
-              bins.push(new CylinderGeometry(0.23,0.19,0.65,16).translate(px,0.515,pz))
-              binLids.push(new CylinderGeometry(0.245,0.245,0.055,16).translate(px,0.865,pz))
+              const parts = binPoints.length % 2 ? red : green
+              const angle = -Math.atan2(dz,dx)
+              const place = (g: BufferGeometry) => parts.push(g.rotateY(angle).translate(px,0.19,pz))
+              const body = new BoxGeometry(.43,.67,.43)
+              const pos=body.attributes.position
+              for(let k=0;k<pos.count;k++) if(pos.getY(k)<0){pos.setX(k,pos.getX(k)*.82);pos.setZ(k,pos.getZ(k)*.82)}
+              body.computeVertexNormals()
+              place(body.translate(0,.335,0))
+              place(new BoxGeometry(.48,.055,.48).translate(0,.69,0))
+              const arch = new Shape()
+              arch.absarc(0,0,.235,0,Math.PI,false)
+              arch.absarc(0,0,.195,Math.PI,0,true)
+              arch.closePath()
+              place(new ExtrudeGeometry(arch,{depth:.43,bevelEnabled:false,curveSegments:16}).translate(0,.715,-.215))
+            }
+            if (Math.hypot(px-data.park.position[0],pz-data.park.position[1])<65 && !benchPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<14) && !binPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<2) && !lightPoints.some(([u,v])=>Math.hypot(u-px,v-pz)<2)) {
+              const bx=px-sign*dz/len*.65,bz=pz+sign*dx/len*.65
+              if(!lawns.some(p=>inPoly(bx,bz,p))) continue
+              if([...data.vegetation,...data.park.vegetation].some(p=>Math.hypot(p.position[0]-bx,p.position[1]-bz)<1.3))continue
+              benchPoints.push([bx,bz])
+              const angle=-Math.atan2(dz,dx)+(sign===1?0:Math.PI)
+              const put=(g:BufferGeometry,parts:BufferGeometry[])=>parts.push(g.rotateY(angle).translate(bx,.19,bz))
+              for(const side of [-1,1]){
+                const profile=new Shape()
+                profile.moveTo(-.29,0);profile.lineTo(-.12,0);profile.quadraticCurveTo(0,.23,.12,0);profile.lineTo(.29,0);profile.lineTo(.25,.4);profile.lineTo(.29,.9);profile.quadraticCurveTo(.23,.99,.15,.9);profile.lineTo(.09,.43);profile.lineTo(-.29,.43);profile.closePath()
+                put(new ExtrudeGeometry(profile,{depth:.12,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:2}).rotateY(Math.PI/2).translate(side*.59-.06,0,0),concrete)
+              }
+              for(let k=0;k<3;k++){
+                put(new BoxGeometry(1.5,.055,.145).translate(0,.46,-.16+k*.16),slats)
+                put(new BoxGeometry(1.5,.145,.055).translate(0,.58+k*.155,.23),slats)
+              }
             }
             break
           }
@@ -430,11 +460,11 @@ function CampusFurniture({ data }: { data: LandscapeData }) {
         if(carry<0) carry+=2.8
       }
     }
-    return [stones,poles,lamps,bins,binLids].map(parts=>parts.length ? mergeParts(parts) : null)
+    return [stones,poles,lamps,red,green,concrete,slats].map(parts=>parts.length ? mergeParts(parts) : null)
   },[data])
   useEffect(()=>()=>geometry.forEach(g=>g?.dispose()),[geometry])
   return <>{geometry.map((g,i)=>g && <mesh key={i} geometry={g} castShadow receiveShadow>
-    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#245c9b','#24415e'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55}/>
+    <meshStandardMaterial color={['#d5d4ce','#e5e5df','#c4c9c7','#c52f29','#185c40','#c9cbc7','#ce3933'][i]} roughness={i===0?0.94:i>=3?0.72:0.48} metalness={i===0||i>=3?0:0.55}/>
   </mesh>)}</>
 }
 
