@@ -78,7 +78,7 @@ export function CampusApp() {
   const stageRef = useRef<HTMLDivElement>(null)
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0 })
   const [drive, setDrive] = useState(idleDrive)
-  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('day')
+  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('sunset')
   const [sprintEnabled, setSprintEnabled] = useState(false)
   const sprintLock = useRef(false)
   const [destination, setDestination] = useState<Place>()
