@@ -4,6 +4,7 @@ import { Box3, Group, Mesh, PerspectiveCamera, Vector3, Raycaster, Object3D } fr
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, stepCombat, punchTargets } from './combat-model'
+import { PracticeRagdoll } from './practice-ragdoll'
 import { PlayerCharacter, type PlayerPose } from './player-character'
 import type { CampusData, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
@@ -94,6 +95,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const lastInteract = useRef(0)
   const combat = useRef(createCombatState())
   const lastPunch = useRef(0)
+  const practiceAvatarGroup = useRef<Group>(null)
   const practicePose = useRef<PlayerPose>({x:0,y:-100,z:0,yaw:0,speed:0})
   const practice = useRef({health:100,recovery:0,dx:0,dz:0,vehicleContact:false})
   const walkHeading = useRef(0)
@@ -367,6 +369,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       npc.speed=remaining>0 ? 0 : Math.hypot(reaction.dx,reaction.dz)
       npc.yaw=Math.atan2(w.x-npc.x,w.z-npc.z)
     }
+    if(practiceAvatarGroup.current) practiceAvatarGroup.current.visible = !(reaction.health===0 && reaction.recovery>.55)
     pose.current.punchPhase = combat.current.phase
     if (active && transition.current) {
       const t = Math.min(1,active.elapsed/1.5)
@@ -487,5 +490,5 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   })
 
   const localAppearance = multiplayer?.getAppearance()
-  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group><PlayerCharacter pose={practicePose} avatar="kenney-medium" /></> : null
+  return spawn ? <><primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive><group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group><group ref={practiceAvatarGroup}><PlayerCharacter pose={practicePose} avatar="kenney-medium" /></group><PracticeRagdoll pose={practicePose} reaction={practice} /></> : null
 }
