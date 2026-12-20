@@ -142,3 +142,9 @@ New named facilities must not receive invented exterior geometry. Require identi
 | Open-air theatre | Exterior and footprint not yet verified | Hold |
 
 [2023 campus brochure, p.44](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=44) provides campus context, not sufficient identification of individual missing structures.
+
+
+## SSN Capture (field survey PWA)
+
+Standalone `/capture/` app with local IndexedDB photos and measurements, permission-based GPS/attitude, map outlines derived from the pinned OSM snapshot, optional Mapbox satellite, view checklist, and private ZIP/JSON/GeoJSON export. No uploads. Unit checks (3/3) and JavaScript syntax passed. Mobile Playwright test authored; local execution blocked by absent Chromium executable, so actual browser/hardware and deployment validation remain pending. [Capture instructions](CAPTURE.md).
+
