@@ -1,6 +1,6 @@
 # SSN World
 
-Read `SSN-WORLD-CODEX-MASTER-PLAN.md`, `docs/STATUS.md`, and `docs/TOOLCHAIN.md` before implementing a phase. Preserve existing work and follow the phase gates.
+Read [`TODO.md`](TODO.md) first for the current prioritized contributor/Codex backlog and acceptance criteria. Also read `SSN-WORLD-CODEX-MASTER-PLAN.md`, `docs/STATUS.md`, and `docs/TOOLCHAIN.md` before implementing a phase. Preserve existing work and follow the phase gates.
 
 - Use Sculta for architectural and prop geometry and Three.js for browser rendering. The project does not require Blender, Unity, or Unreal.
 - Ground campus work in verified coordinates, footprints, authorized references, and documented dimensions. Label estimates, unknowns, and synthetic fixtures visibly.
