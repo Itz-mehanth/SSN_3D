@@ -51,6 +51,7 @@ Open the URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script exe
 - Aerial / Plan: pan, zoom and select landmarks.
 - Landscape: orbit the CDC, fountain and Clock Tower environments.
 - Drive: W/S accelerate/reverse, A/D steer, Space brake, R reset. Drag to orbit; scroll or pinch to zoom. Touch pedals and hotspot navigation are available in the controls overlay.
+- Ride: Walk up to the bicycle or motorcycle on the paved area beside the starting road. Press E or tap the interaction button to mount. Use W to pedal or accelerate, A/D to steer, and Space to brake. Stop before dismounting. Press I or tap the ignition button to toggle the motorcycle engine.
 - Direct driving URL: [/?view=drive](https://ssn-3d.vercel.app/?view=drive).
 
 ## Technology and architecture

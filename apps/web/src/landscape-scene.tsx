@@ -344,19 +344,21 @@ function grownCrown(kind: 'broadleaf' | 'shrub', compact: boolean, dense: boolea
   return { trunk, crown }
 }
 
-function palmCrown() {
+function palmCrown(low = false) {
   const foot = new Vector3(0, 0, 0)
   const knee = new Vector3(0.035, 0.49, 0.02)
   const top = new Vector3(0, 0.82, 0)
   const collar = new Vector3(0, 0.85, 0)
   const trunk = mergeParts([
-    twig(foot, knee, 0.046, 0.029, 24), twig(knee, top, 0.029, 0.027, 18),
+    twig(foot, knee, 0.046, 0.029, low ? 4 : 24), twig(knee, top, 0.029, 0.027, low ? 4 : 18),
     twig(top, collar, 0.044, 0.03),
   ])
   const positions: number[] = []
   const colors: number[] = []
-  for (let frond = 0; frond < 20; frond++) {
-    const angle = frond * Math.PI * 2 / 20 + (frond % 3) * 0.13
+  const fronds = low ? 12 : 20
+  const segments = low ? 7 : 16
+  for (let frond = 0; frond < fronds; frond++) {
+    const angle = frond * Math.PI * 2 / fronds + (frond % 3) * 0.13
     const length = 0.32 + scatterSample(frond, 29) * 0.17
     const lift = 0.10 + scatterSample(frond, 31) * 0.23
     const spine = (t: number, side = 0, drop = 0) => [
@@ -369,9 +371,9 @@ function palmCrown() {
       positions.push(...a, ...b, ...c)
       for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b)
     }
-    for (let segment = 0; segment < 16; segment++) {
-      const a = segment / 16
-      const b = (segment + 1) / 16
+    for (let segment = 0; segment < segments; segment++) {
+      const a = segment / segments
+      const b = (segment + 1) / segments
       const widthA = 0.005 + Math.sin(a * Math.PI) * 0.027
       const widthB = 0.005 + Math.sin(b * Math.PI) * 0.027
       triangle(spine(a, -widthA), spine(a, widthA), spine(b, widthB))
@@ -462,13 +464,17 @@ function BroadleafTile({plants,model,farModel}:{plants:Plant[];model:PlantMesh;f
   })
   return <><group ref={near}><PlantGroup plants={plants} kind="broadleaf" model={model} wind/></group><group ref={far} visible={false}><PlantGroup plants={plants} kind="broadleaf" model={farModel}/></group></>
 }
-function simplifiedBroadleaf():PlantMesh {
-  const trunk=new CylinderGeometry(.025,.045,.65,5).translate(0,.325,0)
+function simplifiedCanopy(shrub = false):PlantMesh {
+  const height = shrub ? 0.3 : 0.65
+  const trunk=new CylinderGeometry(.025,.045,height,5).translate(0,height/2,0)
   const parts:BufferGeometry[]=[]
   const colors=['#527b35','#64883e','#42682e']
-  for(let i=0;i<5;i++){
-    const a=i*Math.PI*2/5
-    const g=new SphereGeometry(1,7,5).scale(.25,.19,.25).translate(Math.cos(a)*.19,.77+(i%2)*.035,Math.sin(a)*.19)
+  const clusters = shrub ? 4 : 5
+  for(let i=0;i<clusters;i++){
+    const a=i*Math.PI*2/clusters
+    const g=new SphereGeometry(1,shrub?5:7,shrub?4:5)
+      .scale(shrub?.30:.25,shrub?.31:.19,shrub?.30:.25)
+      .translate(Math.cos(a)*.19,(shrub?.62:.77)+(i%2)*.035,Math.sin(a)*.19)
     const c=new Color(colors[i%3]),rgb=[]
     for(let j=0;j<g.getAttribute('position').count;j++)rgb.push(c.r,c.g,c.b)
     g.setAttribute('color',new Float32BufferAttribute(rgb,3))
@@ -478,11 +484,12 @@ function simplifiedBroadleaf():PlantMesh {
   return {trunk,crown}
 }
 
-function PlantKindGroups({ plants, kind, compact, dense }: {
-  plants: Plant[]; kind: PlantKind; compact: boolean; dense: boolean
+function PlantKindGroups({ plants, kind, compact, dense, low = false }: {
+  plants: Plant[]; kind: PlantKind; compact: boolean; dense: boolean; low?: boolean
 }) {
-  const model = useMemo(() => kind === 'palm' ? palmCrown() : grownCrown(kind, compact, dense), [kind, compact, dense])
-  const farModel=useMemo(()=>kind==='broadleaf'?simplifiedBroadleaf():null,[kind])
+  const model = useMemo(() => kind === 'palm' ? palmCrown(low)
+    : low ? simplifiedCanopy(kind === 'shrub') : grownCrown(kind, compact, dense), [kind, compact, dense, low])
+  const farModel=useMemo(()=>kind==='broadleaf'&&!low?simplifiedCanopy():null,[kind,low])
   useEffect(()=>()=>{farModel?.trunk.dispose();farModel?.crown.dispose()},[farModel])
   const groups = useMemo(() => {
     const byTile = new Map<string, Plant[]>()
@@ -567,13 +574,23 @@ function AssetPlants({plants,file}:{plants:Plant[];file:string}){
   return <>{batches.map((b,i)=><primitive key={i} object={b}/>)}</>
 }
 
-export function Planting({ plants, compact = false, dense = false }: { plants: Plant[]; compact?: boolean; dense?: boolean }) {
+export function Planting({ plants, compact = false, dense = false, low = false }: { plants: Plant[]; compact?: boolean; dense?: boolean; low?: boolean }) {
   const groups = useMemo(() => plantKinds.map((kind) => ({
     kind, plants: plants.filter((plant) => plant.kind === kind && plant.species !== 'Cycas' && !plant.id.startsWith('cdc-photo-palm-') && !plant.id.startsWith('fountain-date-palm-') && !plant.id.startsWith('median-date-palm-')),
   })), [plants])
   const datePalms=useMemo(()=>plants.filter(p=>p.id.startsWith('cdc-photo-palm-')||p.id.startsWith('fountain-date-palm-')||p.id.startsWith('median-date-palm-')),[plants])
   const cycads=useMemo(()=>plants.filter(p=>p.species==='Cycas'),[plants])
-  return <>{groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense> : <PlantKindGroups key={kind} {...{ kind, plants, compact, dense }} />))}{cycads.length>0&&<Suspense fallback={<PlantKindGroups kind="shrub" plants={cycads} compact={compact} dense={dense}/>}><AssetPlants plants={cycads} file="cycad.glb"/></Suspense>}{datePalms.length>0&&<Suspense fallback={<PlantKindGroups kind="palm" plants={datePalms} compact={compact} dense={dense}/>}><AssetPlants plants={datePalms} file="date-palm.glb"/></Suspense>}</>
+  return <>
+    {groups.map(({ kind, plants }) => plants.length > 0 && (kind==='palm'&&dense&&!low
+      ? <Suspense key={kind} fallback={<PlantKindGroups {...{kind,plants,compact,dense}}/>}><FanPalms plants={plants}/></Suspense>
+      : <PlantKindGroups key={kind} {...{kind,plants,compact,dense,low}} />))}
+    {cycads.length>0&&<Suspense fallback={<PlantKindGroups kind="shrub" plants={cycads} compact={compact} dense={dense}/>}>
+      {low ? <PlantKindGroups kind="shrub" plants={cycads} compact={compact} dense={false} low/> : <AssetPlants plants={cycads} file="cycad.glb"/>}
+    </Suspense>}
+    {datePalms.length>0&&<Suspense fallback={<PlantKindGroups kind="palm" plants={datePalms} compact={compact} dense={dense}/>}>
+      {low ? <PlantKindGroups kind="palm" plants={datePalms} compact={compact} dense={false} low/> : <AssetPlants plants={datePalms} file="date-palm.glb"/>}
+    </Suspense>}
+  </>
 }
 
 
@@ -903,7 +920,7 @@ function CorridorProps({ data }: { data: LandscapeData }) {
   )
 }
 
-export function PilotLandscape({ data, street, night = false }: { data: LandscapeData; street: boolean; night?: boolean }) {
+export function PilotLandscape({ data, street, night = false, low = false }: { data: LandscapeData; street: boolean; night?: boolean; low?: boolean }) {
   const surfaces = useMemo(() => data.surfaces.filter(({ polygons }) => polygons.length).map(({ kind, polygons }) => ({
     kind, geometry: surfaceGeometry(polygons, kind), textures: terrainTextures(kind),
   })), [data])
@@ -925,7 +942,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
         </mesh>
       ))}
       <mesh geometry={parkSurface.geometry} position-y={.463} receiveShadow><meshStandardMaterial {...parkSurface.textures} bumpScale={.012} roughness={1}/></mesh>
-      <Planting plants={data.vegetation} />
+      <Planting plants={data.vegetation} low={low} />
       <CdcFlowerBorders data={data} />
       <FountainApproachDetails data={data} night={night} />
       <DatePalmBeds data={data} />
@@ -934,7 +951,7 @@ export function PilotLandscape({ data, street, night = false }: { data: Landscap
       <CorridorProps data={data} />
       <ParkMedianDetails data={data} />
       <ParkPathEdging data={data} />
-      {street && <LandscapeGrass polygons={data.grassPolygons} />}
+      {street && <LandscapeGrass polygons={data.grassPolygons} low={low} />}
     </>
   )
 }

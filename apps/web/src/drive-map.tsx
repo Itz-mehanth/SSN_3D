@@ -58,6 +58,18 @@ export function DriveMap({ data, drive, places }: { data: CampusData; drive: Dri
       context.lineWidth = 1.2
       context.stroke()
     }
+    for (const vehicle of drive.rideables ?? []) {
+      if (drive.vehicle === vehicle.id) continue
+      const [x,y] = screen(vehicle.position)
+      if (overview) continue
+      context.fillStyle = vehicle.id === 'bicycle' ? '#167c85' : '#a73d56'
+      context.strokeStyle = '#fffdf7'
+      context.lineWidth = 1.5
+      context.beginPath()
+      context.roundRect(x-4,y-4,8,8,2)
+      context.fill()
+      context.stroke()
+    }
     if (drive.position) {
       const [x, y] = screen(drive.position)
       context.save()
@@ -85,16 +97,16 @@ export function DriveMap({ data, drive, places }: { data: CampusData; drive: Dri
     context.fillRect(11, height - 12, metres * scale, 2)
     context.textAlign = 'left'
     context.fillText(`${metres} m`, 11, height - 17)
-  }, [data, drive.position, drive.yaw, follow, places])
+  }, [data, drive.position, drive.rideables, drive.vehicle, drive.yaw, follow, places])
 
   return <section className="drive-map" aria-labelledby="drive-map-title">
     <header>
       <h2 id="drive-map-title">Live map</h2>
-      <button type="button" aria-label={follow ? 'Show full campus on minimap' : 'Follow the car on minimap'}
-        onClick={() => setFollow(!follow)}>{follow ? 'Full campus' : 'Follow car'}</button>
+      <button type="button" aria-label={follow ? 'Show full campus on minimap' : 'Follow player on minimap'}
+        onClick={() => setFollow(!follow)}>{follow ? 'Full campus' : 'Follow player'}</button>
     </header>
     <canvas ref={canvas} width={width} height={height} role="img"
-      aria-label="North-up minimap showing the car’s location and heading"
+      aria-label="North-up minimap showing your location and heading"
       data-position={drive.position?.join(',')} />
   </section>
 }

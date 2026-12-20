@@ -17,6 +17,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ActiveEmote, AvatarId, KenneySkinId } from './multiplayer/types'
+import { createRiderRig, type RiderPose } from './rider-pose'
 
 export interface PlayerPose {
   x: number
@@ -28,6 +29,7 @@ export interface PlayerPose {
   punchPhase?: import('./combat-model').CombatPhase
   reactionTilt?: number
   seated?: boolean
+  ride?: RiderPose
   emote?: ActiveEmote | null
 }
 
@@ -258,6 +260,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     })
     return { model, mixer, clips }
   }, [source, shirtColor])
+  const rider = useMemo(() => createRiderRig(model), [model])
   const current = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
   const running = useRef(false)
   useEffect(() => () => {
@@ -268,7 +271,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     const p = pose.current
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
+    root.current.rotation.set(p.ride?.pitch ?? p.reactionTilt ?? 0, p.yaw, p.ride?.lean ?? 0, 'YXZ')
     const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
@@ -318,7 +321,9 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       current.current = null
       mixer.setTime(0)
     }
+    rider.restore()
     mixer.update(Math.min(dt, 0.1))
+    if (p.ride) rider.apply(root.current, p.ride)
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }
@@ -389,6 +394,7 @@ function KenneyCharacter({
     return { model: cloned, material: mat, mixer, actions: map }
   }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture])
 
+  const rider = useMemo(() => createRiderRig(model), [model])
   const currentAction = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
   const running = useRef(false)
   useEffect(() => () => {
@@ -401,7 +407,7 @@ function KenneyCharacter({
     const p = pose.current
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
-    root.current.rotation.set(p.reactionTilt ?? 0, p.yaw, 0, 'YXZ')
+    root.current.rotation.set(p.ride?.pitch ?? p.reactionTilt ?? 0, p.yaw, p.ride?.lean ?? 0, 'YXZ')
     const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
@@ -440,7 +446,9 @@ function KenneyCharacter({
       const rate = nominal && !p.airborne && !p.seated ? Math.max(0.45, Math.min(1.6, Math.abs(p.speed) / nominal)) : 1
       currentAction.current.setEffectiveTimeScale(currentAction.current.timeScale + (rate - currentAction.current.timeScale) * (1 - Math.exp(-dt * 10)))
     }
+    rider.restore()
     mixer.update(Math.min(dt, 0.1))
+    if (p.ride) rider.apply(root.current, p.ride)
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }

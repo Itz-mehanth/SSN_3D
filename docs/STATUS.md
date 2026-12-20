@@ -2,6 +2,16 @@
 
 The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
 
+## Local browser baseline
+
+`npm.cmd run dev -- --port 5173 --strictPort` rebuilt the local assets and served the campus. The rebuild reported 52 mapped footprints, 21 fitted exteriors, and 3,534 inventory-guided estimated trees. The first 1440 × 900 Chrome capture hit Playwright's screenshot timeout under SwiftShader. Follow-up captures used the Low graphics preset, so this review does not measure hardware rendering performance. `npm.cmd test` passed 15 of 16 checks. The campus integration test's `normalize-campus.mjs --check` subprocess exceeded its 120-second limit during the concurrent rebuild.
+
+## Local car, bicycle and motorcycle walkthrough
+
+The street scene now keeps independent positions for the original car and the two Sculta rideables while switching. A Chrome walkthrough drove the bicycle, parked it, then mounted the motorcycle and verified ignition and simultaneous touch steering and acceleration at 390 × 844. Strict asset export, the web demo build, standalone world verification and all 20 integration checks passed after the cold normalization timeout was increased. The approved-dataset requirement still gates the public build.
+
+Simpler shrub and palm meshes reduced the sampled Low street view at 1440 × 900 from 7.61 million to 1.21 million triangles per frame on Intel Iris Xe. Frame rate rose from 4–6 to 18–21 FPS and remains below the desktop target. The [performance budget](PERFORMANCE-BUDGET.md) and [visual QA log](VISUAL-QA.md) record the sample conditions and captures. Persistent shared vehicles and measurements on a physical phone remain open.
+
 ## Phase 2 Social Multiplayer v0.2
 
 - **Identity & Wardrobe (`apps/web/src/multiplayer/profiles.ts`, `wardrobe-modal.tsx`, `player-character.tsx`)**: Extended `public.player_profiles` migration (`supabase/migrations/20261219_social_phase2.sql`) with `avatar`, `skin`, `car_color`, `bio`, `created_at`, and display-name validation. Added onboarding/wardrobe modal with live rotatable 3D preview across Kenney models (`kenney-medium`, `kenney-feminine`, `kenney-large`, `kenney-small`), Kenney skins (`skater-masculine`, `skater-feminine`, `adventurer`, `cyborg-feminine`, `criminal-masculine`), and `casual-hoodie`.

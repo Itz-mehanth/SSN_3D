@@ -44,6 +44,26 @@ function nearEdge(x: number, z: number, ring: Point[], margin = radius) {
   return false
 }
 
+function indexTrunks(trunks: Point[], clearance: number) {
+  const cellSize = 8
+  const cells = new Map<string, Point[]>()
+  for (const trunk of trunks) {
+    const [x,z] = trunk
+    const key = `${Math.floor(x/cellSize)},${Math.floor(z/cellSize)}`
+    const cell = cells.get(key)
+    if (cell) cell.push(trunk)
+    else cells.set(key, [trunk])
+  }
+  return (x: number, z: number) => {
+    for (let cx = Math.floor((x-clearance)/cellSize); cx <= Math.floor((x+clearance)/cellSize); cx++) {
+      for (let cz = Math.floor((z-clearance)/cellSize); cz <= Math.floor((z+clearance)/cellSize); cz++) {
+        if (cells.get(`${cx},${cz}`)?.some(([tx,tz]) => (x-tx)**2 + (z-tz)**2 < clearance**2)) return true
+      }
+    }
+    return false
+  }
+}
+
 export function makeRideHeight(
   layers: { height: number; polygons: Polygon[] }[],
   roads: { lines: Point[][]; widthM: number; height: number }[],
@@ -68,6 +88,7 @@ export function makeRideHeight(
 }
 
 export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
+  const hitsTrunk = indexTrunks(trunks, 1.04)
   const buildings = footprints.map(([outline, ...holes]) => ({
     outline, holes,
     bounds: [Math.min(...outline.map(([x]) => x)) - radius, Math.min(...outline.map(([, z]) => z)) - radius,
@@ -80,7 +101,7 @@ export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: 
       const px = x + offset * dx
       const pz = z + offset * dz
       if (!insideRing(px, pz, boundary) || nearEdge(px, pz, boundary)) return false
-      if (trunks.some(([tx, tz]) => (px - tx) ** 2 + (pz - tz) ** 2 < 1.04 ** 2)) return false
+      if (hitsTrunk(px, pz)) return false
       if (buildings.some(({ outline, holes, bounds: [minX, minZ, maxX, maxZ] }) =>
         px >= minX && px <= maxX && pz >= minZ && pz <= maxZ
         && (nearEdge(px, pz, outline) || (insideRing(px, pz, outline)
@@ -157,9 +178,10 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
 /** Pedestrian clearance uses a single circular footprint rather than the car's three probes. */
 export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
   const margin = 0.32
+  const hitsTrunk = indexTrunks(trunks, 0.55)
   return (x: number, z: number) => insideRing(x, z, boundary)
     && !nearEdge(x, z, boundary, margin)
-    && !trunks.some(([tx, tz]) => (x - tx) ** 2 + (z - tz) ** 2 < 0.55 ** 2)
+    && !hitsTrunk(x, z)
     && !footprints.some(([outline, ...holes]) => nearEdge(x, z, outline, margin)
       || (insideRing(x, z, outline) && !holes.some(hole => insideRing(x, z, hole) && !nearEdge(x, z, hole, margin))))
 }

@@ -44,7 +44,8 @@ test('campus geometry clipping preserves holes and separate line segments', () =
 
 test('the pinned map builds with scale-consistent anchors, inventory and a contained 100 m pilot', async () => {
   const command = 'scripts/normalize-campus.mjs'
-  const buildTimeout = { timeout: 120_000 }
+  // Each invocation compiles the cold Sculta exteriors and landmarks before checking output.
+  const buildTimeout = { timeout: 240_000 }
   requireSuccess(runCli(command, [], buildTimeout), command)
   requireSuccess(runCli(command, ['--check'], buildTimeout), `${command} --check`)
   const geojson = JSON.parse(await readFile(join(root, 'data/normalized/campus-boundary.geojson'), 'utf8'))

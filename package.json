@@ -16,7 +16,7 @@
     "data:fetch": "node scripts/fetch-campus.mjs",
     "data:normalize": "node scripts/normalize-campus.mjs",
     "world:verify": "node scripts/normalize-campus.mjs --check",
-    "assets:build": "node scripts/build-assets.mjs",
+    "assets:build": "node scripts/build-assets.mjs && node scripts/build-rideables.mjs",
     "assets:validate": "node scripts/build-assets.mjs --validate",
     "predev": "npm run data:normalize && npm run assets:build && npm run brand:build",
     "dev": "npm run dev --workspace @ssn-world/web --",

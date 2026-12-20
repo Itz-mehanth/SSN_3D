@@ -3,6 +3,8 @@
 Working branch: feat/open-world-camera-v03. Draft PR #2.
 Update this tracker after every implementation or validation session. Distinguish committed code from verified behavior. Preserve existing campus coordinates, mobile controls, social features and production deployment.
 
+The [game roadmap](MASTER-GAME-ROADMAP.md) and [implementation status](IMPLEMENTATION-STATUS.md) track the subsequent transformation branch.
+
 ## Sprint 1 — camera and movement
 - [x] Audit existing drive scene and social implementation.
 - [x] Commit delta-time chase camera and target smoothing, reset handling, speed FOV (53e4582).

@@ -68,13 +68,16 @@ class CampusAudio {
     const walking=r.mode==='walk',speed=r.speed/3.6,t=this.ctx.currentTime
     const load = Math.max(0, Math.min(1, r.throttle ?? 0))
     const moving = !walking && !!r.position
-    const rpm = 32 + speed * 7 + load * 18
+    const bicycle = r.vehicle === 'bicycle'
+    const motorcycle = r.vehicle === 'motorcycle'
+    const rpm = motorcycle ? Math.max(20, (r.rpm ?? 1100) / 30) : bicycle ? 32 + speed * 18 : 32 + speed * 7 + load * 18
     this.engine.frequency.setTargetAtTime(rpm,t,.13)
     this.engine2.frequency.setTargetAtTime(rpm*2,t,.13)
-    this.engineFilter.frequency.setTargetAtTime(180+load*420+speed*18,t,.15)
-    this.level(this.motor,moving?.035+Math.min(speed*.004,.04)+load*.035:0)
+    this.engineFilter.frequency.setTargetAtTime(bicycle ? 1400+speed*80 : 180+load*420+speed*18,t,.15)
+    this.level(this.motor,moving ? bicycle ? Math.min(speed*.0035+load*.005,.023) :
+      motorcycle && !r.ignition ? 0 : .035+Math.min(speed*.004,.04)+load*.035 : 0)
     this.level(this.wind,.045+Math.min(speed*.004,.04))
-    this.level(this.tyre,moving?Math.min(speed*.009,.09):0)
+    this.level(this.tyre,moving?Math.min(speed*(bicycle ? .004 : .009),.09):0)
     const slip = Math.max(0, (r.slipAngle ?? 0) - .06)
     this.level(this.skid,moving?Math.min(.14, slip * speed * .065 + (r.braking ? speed * .004 : 0)):0)
     const fountain=data?.scenicSpots.find(s=>s.id==='water-fountain')

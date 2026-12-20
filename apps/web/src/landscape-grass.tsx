@@ -6,9 +6,6 @@ import {
 import type { Point } from './campus-scene'
 
 type Polygon = Point[][]
-const spacing = 0.24
-const radius = 34
-const capacity = 16_000
 
 export function scatterSample(x: number, z: number, salt = 0) {
   const n = Math.imul(x + 83, 0x1b873593) ^ Math.imul(z + 379, 0xcc9e2d51) ^ Math.imul(salt + 3, 0x85ebca77)
@@ -55,7 +52,10 @@ function grassGeometry() {
   return geometry
 }
 
-export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
+export function LandscapeGrass({ polygons, low = false }: { polygons: Polygon[]; low?: boolean }) {
+  const spacing = low ? 0.48 : 0.24
+  const radius = low ? 24 : 34
+  const capacity = low ? 4_000 : 16_000
   const group = useRef<InstancedMesh>(null)
   const previous = useRef('')
   const wind = useMemo(() => ({ value: 0 }), [])
@@ -71,7 +71,7 @@ export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
     }
   }), [polygons])
   useEffect(() => () => geometry.dispose(), [geometry])
-  useEffect(() => { previous.current = '' }, [areas])
+  useEffect(() => { previous.current = '' }, [areas, low])
 
   useFrame(({ camera, clock }) => {
     wind.value = clock.elapsedTime
@@ -114,7 +114,7 @@ export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
   })
 
   return <instancedMesh ref={group} args={[geometry, undefined, capacity]} count={0} frustumCulled receiveShadow>
-    <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.96} onBeforeCompile={(shader) => {
+    {low ? <meshBasicMaterial vertexColors side={DoubleSide} /> : <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.96} onBeforeCompile={(shader) => {
       shader.uniforms.grassTime = wind
       shader.vertexShader = 'uniform float grassTime;\n' + shader.vertexShader
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -125,6 +125,6 @@ export function LandscapeGrass({ polygons }: { polygons: Polygon[] }) {
         vec3 localWind = transpose(mat3(instanceMatrix)) * vec3(1.0, 0.0, 0.45);
         transformed += normalize(localWind) * bend * (0.018 + gust * 0.013 + flutter * 0.004);
       `)
-    }} />
+    }} />}
   </instancedMesh>
 }

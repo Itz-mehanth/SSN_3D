@@ -99,3 +99,14 @@ Modeled tree counts depend on the selected lengths and available clearance. The 
 The user-provided aerial reference identifies the Clock Tower grounds as Vama Sundari Park and shows dense canopy, a west path fork, and two planted islands in the east promenade. The [park layout](../data/campus/park-landscape.json) uses OSM green area `way/765659608` as a candidate planting envelope. The real inventory boundary remains unverified. The mapped walk around the plaza and the two east approach features anchor the paving. The east medians and west path fork are reference-guided estimates. The normalized landscape clips paving to the mapped park, protects the Clock Tower plaza and nearby roads, and keeps trunks and median planting off the walks.
 
 The 2023 species inventory informs the mix of palms, shade trees and underplanting. A seeded layout fills openings between the mapped paths and the existing reference-guided pilot planting. Tree positions, canopy sizes and the circulation dimensions are estimates.
+
+## Gameplay vehicle parking
+
+The initial bicycle and motorcycle are original gameplay props. Their estimated parking positions are selected from the existing paved surface polygons near the starting road, `way/384463571`. The placement checks the expanded vehicle footprint against paving holes, road clearance, building collision, tree trunks, and the adjacent vehicle. The road tangent sets the initial heading.
+
+| Vehicle ID | Initial local X, Z in metres |
+| --- | ---: |
+| `bicycle` | −46.98, −16.23 |
+| `motorcycle` | −43.49, −14.04 |
+
+Players can move either vehicle during a session. These positions describe deterministic gameplay starts. The presence of real campus racks, parking bays, and vehicles remains unverified.

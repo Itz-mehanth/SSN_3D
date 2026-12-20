@@ -296,6 +296,13 @@ h1 span { display: block; }
 .game-stage .hotspot-panel { left:0; right:auto; width:min(260px,calc(100vw - 30px)); }
 .game-stage .drive-map-overlay { top:60px; right:12px; width:clamp(125px,24%,220px); }
 .game-stage .drive-hud { position:absolute; left:12px; bottom:12px; display:grid; grid-template-columns:auto auto; align-items:center; gap:4px 12px; padding:9px 12px; border:1px solid var(--hud-edge); border-radius:14px; background:var(--hud-bg); color:var(--hud-ink); backdrop-filter:blur(8px); z-index:4; }
+.game-stage .drive-hud { top:12px; bottom:auto; grid-template-columns:1fr; font-variant-numeric:tabular-nums; }
+.game-stage .drive-hud[hidden] { display:none; }
+@media(max-width:480px) {
+  .game-stage .drive-hud { top:68px; }
+}
+.drive-ignition { display:flex; align-items:center; justify-content:flex-start; gap:6px; color:inherit; font:inherit; background:transparent; border:1px solid currentColor; border-radius:6px; padding:4px 7px; cursor:pointer; touch-action:manipulation; pointer-events:auto; }
+.drive-ignition[aria-pressed="true"] { color:#9aefb2; }
 .game-stage .drive-speed { gap:5px; }
 .game-stage .drive-speed strong { font-size:30px; font-weight:700; }
 .game-stage .drive-speed span,.game-stage [data-testid="drive-distance"] { font-size:10px; color:#d3dfce; }

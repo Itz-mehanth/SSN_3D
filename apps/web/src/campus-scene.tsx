@@ -573,9 +573,9 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {night && <CampusNightLights data={data} />}
       {driving && quality!=='low' && <WorldLocationLabels data={data}/>}
       {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality}/></Suspense>}
-      {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} />}
-      {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact />}
-      {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense />}
+      {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} low={quality==='low'} />}
+      {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact low={quality==='low'} />}
+      {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense low={quality==='low'} />}
       {view === 'aerial' && <mesh geometry={geometry.parkPaths} position-y={0.46}>
         <meshBasicMaterial color={mapColors.roads} />
       </mesh>}
