@@ -565,7 +565,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         )
         return model && view !== 'plan' ? (
           <ExteriorFallback key={id} fallback={massing}>
-            <Suspense fallback={massing}><CampusExterior placement={model} /></Suspense>
+            <Suspense fallback={massing}><CampusExterior placement={model} night={night} /></Suspense>
           </ExteriorFallback>
         ) : massing
       })}

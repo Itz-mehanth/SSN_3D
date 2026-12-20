@@ -407,6 +407,10 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     if((end-start)*direction>1){
       const path=rect(start,end,-1.2,1.2)
       landscape.cdcPergola={start:point(start,0),end:point(end,0),widthM:2.4}
+      fountain.walkEntry = {
+        position: rounded(point(start + direction * 5, 0)),
+        yaw: axis === 0 ? -direction * Math.PI / 2 : direction > 0 ? Math.PI : 0,
+      }
       const paving=landscape.surfaces.find(s=>s.kind==='paving')
       const radius=Math.min(4.5,Math.abs(end-start)*.3)
       const arc=Array.from({length:33},(_,i)=>{const angle=Math.PI*i/32;return point(end-direction*radius*Math.sin(angle),radius*Math.cos(angle))})
@@ -707,6 +711,33 @@ const hardSurfaces = merge([
 ])
 lawn.polygons = roundPolygons(polygonClipping.difference(lawn.polygons,hardSurfaces))
 landscape.grassPolygons = lawn.polygons
+// R006 and R054 show palms and low planting at the glazed entrance. Limit
+// the estimated cluster to soft ground on either side of the open landing.
+if (landscape.cdcPergola) {
+  const {start,end} = landscape.cdcPergola
+  const length = Math.hypot(end[0]-start[0],end[1]-start[1])
+  const ux = (end[0]-start[0])/length, uz = (end[1]-start[1])/length
+  const occupants = [...landscape.vegetation,...landscape.campusVegetation]
+  const exclusion = [...hardSurfaces,...buildings.flatMap(({ polygons }) => polygons)]
+  for (const side of [-1,1]) {
+    const beds = [
+      {kind:'palm', setback:2.5, offset:6.1, heightM:3.6, crownM:3.15},
+      {kind:'palm', setback:5.3, offset:5.0, heightM:2.8, crownM:2.6},
+      {kind:'shrub', setback:3.7, offset:4.4, heightM:1.12, crownM:1.22},
+      {kind:'shrub', setback:4.6, offset:3.9, heightM:0.79, crownM:1.06},
+      {kind:'shrub', setback:2.5, offset:7.25, heightM:0.84, crownM:1.12},
+    ]
+    beds.forEach(({ kind, setback, offset, heightM, crownM }, index) => {
+      const position = rounded([end[0]-ux*setback-uz*offset*side,end[1]-uz*setback+ux*offset*side])
+      if (!pointInRing(position,boundaryRing) || exclusion.some(polygon => contains(position,polygon))) return
+      if (occupants.some(plant => Math.hypot(plant.position[0]-position[0],plant.position[1]-position[1]) < 0.75)) return
+      const plant = { id:`cdc-entry-${side}-${index}`, area:'cdc-entry', kind, position, heightM, crownM,
+        yaw:37*index*side, confidence:'ground-reference-estimate' }
+      occupants.push(plant)
+      landscape.vegetation.push(plant)
+    })
+  }
+}
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),

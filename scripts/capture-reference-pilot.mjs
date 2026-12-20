@@ -1,14 +1,19 @@
 import { chromium } from 'playwright'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const output = 'test-results/reference-kit'
 const stage = process.env.SSN_CAPTURE_STAGE ?? 'current'
 const url = process.env.SSN_CAPTURE_URL ?? 'http://127.0.0.1:5173'
+const hero = process.env.SSN_CAPTURE_ZONE === 'hero'
+const lighting = process.env.SSN_CAPTURE_LIGHTING ?? 'Sunset'
 const poses = {
   corridor: { position: [7, 2.18, 133.6], target: [38, 2, 133.46] },
   plan: { position: [73, 390, 133], target: [73, 0, 133] },
   cdc: { position: [-22, 2.3, 53], target: [23, 4.5, 53] },
   library: { position: [10, 2.3, 134.8], target: [10, 2.6, 108] },
+  'cdc-entry': { position: [-2, 2.2, 58.925], target: [13, 4.8, 58.925] },
+  'fountain-entry': { position: [-10, 2.15, 58.925], target: [-28.715, 2.1, 58.925] },
+  'fountain-oblique': { position: [-55, 38, 43], target: [-17, 0, 60] },
 }
 
 async function main() {
@@ -16,6 +21,11 @@ async function main() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     const page = await browser.newPage({ viewport: { width: 1100, height: 720 }, serviceWorkers: 'block' })
+    const datasetPath = process.env.SSN_CAPTURE_DATASET
+    if (datasetPath) {
+      const body = await readFile(datasetPath, 'utf8')
+      await page.route('**/phase-1/campus.json', route => route.fulfill({ contentType: 'application/json', body }))
+    }
     await page.addInitScript(() => {
       localStorage.setItem('ssn-graphics', 'low')
       localStorage.setItem('ssn-world-onboarded-v2', '1')
@@ -30,13 +40,24 @@ async function main() {
     await page.goto(`${url}/?view=drive`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     const snapshot = await (await dataset).json()
     await page.locator('.map-stage[data-ready=true] canvas').first().waitFor({ timeout: 90_000 })
+    await page.locator('.ssn-ink-splash').waitFor({ state: 'detached', timeout: 30_000 })
+    if (lighting !== 'Sunset') {
+      const settings = page.getByRole('button', { name: 'Settings', exact: true })
+      await settings.click()
+      await page.getByRole('button', { name: lighting, exact: true }).click()
+      await page.getByRole('button', { name: 'Close settings', exact: true }).click()
+    }
     await page.waitForLoadState('networkidle')
     const cdp = await page.context().newCDPSession(page)
 
-    for (const [shot, width, height] of [
+    const shots = hero ? [
+      ['cdc-entry', 1100, 720], ['fountain-entry', 1100, 720], ['fountain-oblique', 1100, 720],
+      ['cdc-entry', 390, 844],
+    ] : [
       ['corridor', 1100, 720], ['plan', 1100, 720], ['cdc', 1100, 720],
       ['library', 1100, 720], ['corridor', 390, 844],
-    ]) {
+    ]
+    for (const [shot, width, height] of shots) {
       await page.setViewportSize({ width, height })
       const stats = await page.evaluate(async ({ shot, width, height, pose }) => {
         const resources = performance.getEntriesByType('resource').map(entry => entry.name)

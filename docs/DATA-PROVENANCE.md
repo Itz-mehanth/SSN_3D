@@ -88,6 +88,14 @@ The [Clock Tower pack](../assets/source/sculta/landmarks/clock-tower/) was distr
 
 The build removes overlapping demo ground and standalone Clock Tower approach slabs, thins repeated vine and blossom geometry, compiles each asset in strict batches, and joins and compresses the meshes for browser rendering. The normalized campus JSON records both content hashes.
 
+## CDC frontage and fountain entry
+
+R006 shows blue glazing with sky reflections and planting beside the CDC entrance. R042 and R043 identify the fountain-facing frontage. R040 and R054 show lower planting and palms in the surrounding lawn. The mapped CDC footprint remains `way/1435780748`. In the provisional fit, the CDC model center and fountain center share local Z `58.925 m`. The transformed front axis is about 0.72° from due west toward the fountain.
+
+The supplied CDC shell remains the same asset. The [placement registry](../data/campus/model-placements.json) identifies its five glazing materials `g0`–`g4` and the importer checks those names in the actual GLB. The browser supplies an offline, procedurally generated reflection for those materials. The 299,996-byte source GLB has SHA-256 `1b0637de74ce93c05c50ad468c3d367c3b4d9dd37869a26e18a2174bc79c4ee7`. Two palms and one low shrub were placed from the entrance photographs and cleared against the generated paving and mapped building outlines. Their positions and dimensions are estimates.
+
+The Fountain Explore entry uses the CDC-side approach. Its pedestrian collider follows the 3.86 m outer coping radius in the [Sculta fountain source](../assets/source/sculta/landmarks/water-fountain/architecture.sculta), with the standard 0.32 m player clearance. Both the basin and rim are authored dimensions. Field measurements and present-day entrance grades remain unverified.
+
 ## Roadside planting
 
 The [2023 species rows](../data/campus/geo-evidence/species-selected-zones.csv) inform the weighted mix of palms and broadleaf trees along the [selected road corridors](../data/campus/roadside-planting.json). The main-road and CSE/IT species totals are checked against their inventory zones before sampling. The mapped centerlines anchor estimated setbacks and spacing. A fixed seed controls species selection, size, and placement. Climbing Bougainvillea is excluded from the roadside tree sample.

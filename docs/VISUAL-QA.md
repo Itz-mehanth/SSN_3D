@@ -36,6 +36,25 @@ npx.cmd --no-install playwright test apps/web/tests/reference-corridor.spec.mjs 
 
 For the fixed-camera captures, leave `npm.cmd run dev -- --port 5173 --strictPort` running and execute `node scripts/capture-reference-pilot.mjs` in a second terminal. For the playable view, open `http://127.0.0.1:5173/?place=central-library` and choose **Explore**.
 
+## CDC and fountain approach
+
+The fixed-camera review used R006 for the blue glass and entrance planting, R042–R043 for the fountain-facing orientation, and R054 for the relationship between the open approach and the pergola. The glazed entrance now reads blue against the pale facade and the new palms frame the landing. The Low render still simplifies the foliage and entrance framing compared with the photographs.
+
+- [CDC baseline](../reports/visual-qa/hero-area/cdc-before.png) and [CDC at sunset](../reports/visual-qa/hero-area/cdc-sunset.png)
+- [CDC in the morning](../reports/visual-qa/hero-area/cdc-morning.png) and [CDC at night](../reports/visual-qa/hero-area/cdc-night.png)
+- [Portrait capture](../reports/visual-qa/hero-area/cdc-mobile.png), [fountain approach](../reports/visual-qa/hero-area/fountain-entry.png) and [courtyard oblique](../reports/visual-qa/hero-area/fountain-oblique.png)
+
+The matching Low sunset camera recorded 351 draw calls at 1100 × 720 and 227 at 390 × 844 both before and after. Triangle counts rose from 839,075 to 840,559 and from 670,635 to 672,119 respectively. These are fixed-frame Chrome draw statistics. A production-build browser test walked from 18 m out, passed under the pergola, reached the basin clearance boundary, then walked back to the approach. The Library touch and keyboard regression also passed.
+
+Run the local demo as above, then use the hero camera presets. Choose Water Fountain in the campus view and select **Explore** for the playable entry.
+
+```powershell
+$env:SSN_CAPTURE_ZONE = 'hero'
+$env:SSN_CAPTURE_LIGHTING = 'Sunset' # Morning and Night also work
+node scripts/capture-reference-pilot.mjs
+npx.cmd --no-install playwright test apps/web/tests/fountain-approach.spec.mjs apps/web/tests/reference-corridor.spec.mjs
+```
+
 ## Browser walkthrough
 
 The final Chrome run used the actual demo build. It exited the original car, mounted and rode the bicycle, braked, dismounted, and mounted the motorcycle. It verified that the parked bicycle kept its position. At 390 × 844, the run checked ignition, simultaneous acceleration and steering, no text selection, and no horizontal overflow.

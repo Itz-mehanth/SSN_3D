@@ -1,5 +1,5 @@
 [
-  { "feature": "way/1435780748", "file": "ssn-cdc-building.glb", "label": "Career Development Centre", "omit": ["paver"] },
+  { "feature": "way/1435780748", "file": "ssn-cdc-building.glb", "label": "Career Development Centre", "omit": ["paver"], "glassMaterials": ["g0", "g1", "g2", "g3", "g4"] },
   { "feature": "way/765612844", "file": "ssn-admin-block.glb", "label": "Administration Block", "prefix": "architecture__", "omit": ["architecture__paving"] },
   { "feature": "way/765612841", "file": "ssn-mechanical.glb", "label": "Mechanical Block", "omit": ["base", "paving"] },
   { "feature": "way/765612856", "file": "ssn-auditorium-exterior.glb", "label": "Main Auditorium", "omit": ["lawn", "pave", "road", "bark", "leaf0", "leaf1", "leaf2"] },

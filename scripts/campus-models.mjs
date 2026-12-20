@@ -68,7 +68,7 @@ export async function buildCampusModels(buildings, routes, identities) {
   const config = JSON.parse(await readFile(join(root, 'data/campus/model-placements.json'), 'utf8'))
   const features = new Set()
   const files = []
-  for (const { feature, file, label, prefix, omit, evidence } of config) {
+  for (const { feature, file, label, prefix, omit, evidence, glassMaterials } of config) {
     assert.match(file, /^[a-z0-9-]+\.glb$/)
     if (evidence) assert.equal(identities.get(evidence), feature, `Geographic identity mismatch for ${label}`)
     assert.ok(!features.has(feature), `Duplicate model for ${feature}`)
@@ -79,11 +79,14 @@ export async function buildCampusModels(buildings, routes, identities) {
     const scene = await validateCampusMesh(bytes, file)
     scene.updateMatrixWorld(true)
     const box = new Box3()
+    const materialNames = new Set()
     scene.traverse((node) => {
       if (node instanceof Mesh && (!prefix || node.name.startsWith(prefix)) && !omit.includes(node.name)) {
         box.union(new Box3().setFromObject(node, true))
+        for (const material of [node.material].flat()) materialNames.add(material.name)
       }
     })
+    for (const name of glassMaterials ?? []) assert.ok(materialNames.has(name), `Missing glass material ${name} in ${file}`)
     const size = box.getSize(new Vector3())
     assert.ok(size.toArray().every((value) => Number.isFinite(value) && value > 0), file)
     const { center, fit, yaw: initialYaw } = frameFootprint(building.polygons, size)
@@ -110,7 +113,7 @@ export async function buildCampusModels(buildings, routes, identities) {
       .map((point) => rotate(point, yaw).map((value, axis) => value + center[axis]))
     const output = publishCampusMesh(bytes, file)
     building.model = { label, file: output.file, center, yaw, pivot: pivot.toArray(),
-      scale: [horizontal, vertical, horizontal], envelope, prefix, omit, confidence: 'provisional-fit' }
+      scale: [horizontal, vertical, horizontal], envelope, prefix, omit, glassMaterials, confidence: 'provisional-fit' }
     files.push(output.artifact)
   }
   return files
