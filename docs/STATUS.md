@@ -148,3 +148,8 @@ New named facilities must not receive invented exterior geometry. Require identi
 
 Standalone `/capture/` app with local IndexedDB photos and measurements, permission-based GPS/attitude, map outlines derived from the pinned OSM snapshot, optional Mapbox satellite, view checklist, and private ZIP/JSON/GeoJSON export. No uploads. Unit checks (3/3) and JavaScript syntax passed. Mobile Playwright test authored; local execution blocked by absent Chromium executable, so actual browser/hardware and deployment validation remain pending. [Capture instructions](CAPTURE.md).
 
+
+
+### Capture field guide and UI refresh
+
+Reworked the standalone survey app with high-contrast mobile-first styling, compact sensor/camera controls, a live contextual hint overlay, subject-specific missing-view suggestions, and a dedicated field guide with a copyable external live-assistant prompt. Updated the scoped service-worker cache to v2; IndexedDB name and schema unchanged. Five capture unit tests and static element-ID/cache-asset checks passed. Actual mobile browser visual QA remains pending because the selected executor has no working local Chromium executable.

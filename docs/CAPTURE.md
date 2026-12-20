@@ -13,3 +13,10 @@ manifest.json lists WGS84 pose samples, photo paths, subject IDs, capture sessio
 
 ## QA
 Run node --test tests/integration/capture.test.mjs and npm run qa:capture. Actual hardware camera, compass, iOS and live satellite still require device acceptance. The local implementation has no upload endpoints, analytics, external JavaScript or database integration.
+
+
+## Guided survey interface
+
+Use the Survey tab for the camera and live sensors. The next-view card recommends the first missing category for the selected subject; Road and Landscape use different checklists. Selecting "Set next view" changes the label for subsequent captures. The camera's Guide button toggles contextual advice without stopping the stream. View-category completion is not actual image-overlap or reconstruction-quality validation.
+
+The Guide tab contains a capture walkthrough, example viewpoint diagram, scale-measurement instructions, privacy reminders, and a copyable prompt for a separate Gemini Live (or other live assistant) session. SSN Capture does not integrate with Gemini, send screen contents itself, or automatically evaluate images. Screen sharing is an explicit choice in the assistant and may expose any visible content to that provider. Do not share unapproved imagery, private notes or notifications.
