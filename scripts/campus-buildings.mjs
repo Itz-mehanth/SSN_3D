@@ -28,6 +28,9 @@ function solarArrayLines(prefix, x0, x1, y0, y1, zBase, rows, cols, tiltDeg = 12
   return lines
 }
 
+// Coordinates relative to the provisional library placement, in metres.
+export const libraryLanding = { x: -11, south: 10.5, north: 5.1, width: 20.4, top: 0.22, approachWidth: 3.4 }
+
 export function generateCentralLibrarySculta() {
   // Local Sculta coords: X east, Y north (-Z in Three.js), Z up (+Y in Three.js).
   // Origin at (21, 100) in campus world coordinates, facing South (-Y in Sculta, +Z in Three.js).
@@ -80,9 +83,8 @@ export function generateCentralLibrarySculta() {
 
   // Raised accessibility ramp & entry steps
   lines.push(
-    'lib_plinth = box(20.4,5.4,0.22,z0=0) | move(-11.0,-7.8,0) | mat("stone_paving",color=(0.76,0.74,0.69),roughness=0.9)',
+    `lib_plinth = box(${libraryLanding.width},${libraryLanding.south-libraryLanding.north},${libraryLanding.top},z0=0) | move(${libraryLanding.x},${-(libraryLanding.south+libraryLanding.north)/2},0) | mat("stone_paving",color=(0.76,0.74,0.69),roughness=0.9)`,
     'lib_ramp = box(1.5,5.5,0.2,z0=0.02) | rot(-2.2,0,0) | move(-4.0,-12.8,0) | mat("stone_paving",color=(0.8,0.78,0.73),roughness=0.9)',
-    'lib_walk_stub = box(3.4,11.0,0.06,z0=0) | move(-11.0,-15.8,0) | mat("stone_paving",color=(0.58,0.55,0.5),roughness=0.92)',
   )
 
   // Black LIBRARY lettering on the curved fascia

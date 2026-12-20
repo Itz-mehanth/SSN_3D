@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { buildPilotLandscape, clearLandmarkPlanting, extendRoadsideLandscape } from './pilot-landscape.mjs'
+import { bufferLines, buildPilotLandscape, clearLandmarkPlanting, contains, distanceToLine, extendRoadsideLandscape, merge, roundPolygons } from './pilot-landscape.mjs'
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
-import { compileScultaBuilding, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta } from './campus-buildings.mjs'
+import { compileScultaBuilding, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, libraryLanding } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -525,9 +525,6 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     }
   }
 }
-const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
-landscape.grassPolygons = polygonClipping.difference(lawn.polygons, ...scenicSpots.map(({ outline }) => outline))
-  .map((polygon) => polygon.map((ring) => ring.map(rounded)))
 // User-confirmed cross section: 0.61 m median, 1 m south verge, 1.5 m sidewalk.
 const dividedRoad = { median: [], verge: [], sidewalk: [], trees: [] }
 const mainIds = new Set(['way/384463571','way/1220469457'])
@@ -617,7 +614,32 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
 {
   const route=routes.find(r=>r.id==='way/384463572')
   if(route){
-    const strips=[], shoulders=[]
+    const library = scenicSpots.find(({ id }) => id === 'central-library')
+    assert.ok(library, 'Missing library placement for its corridor approach')
+    const [libraryX,libraryZ] = library.position
+    const turnoutX = libraryX + libraryLanding.x
+    const libraryFront = libraryZ + libraryLanding.south
+    const west = libraryX + libraryLanding.x - libraryLanding.width/2
+    const east = west + libraryLanding.width
+    const landing = [[west,libraryFront],[east,libraryFront],[east,libraryZ+libraryLanding.north],
+      [west,libraryZ+libraryLanding.north],[west,libraryFront]].map(rounded)
+    landscape.walkLandings = [{ id:'central-library-entry', height:0.17+libraryLanding.top, polygons:[[landing]] }]
+    const corridor = bufferLines(route.lines, route.widthM/2)
+    const crossings = route.lines.flatMap(line => line.slice(1).flatMap(([bx,bz], index) => {
+      const [ax,az] = line[index]
+      return (ax <= turnoutX && turnoutX <= bx || bx <= turnoutX && turnoutX <= ax) && bx !== ax
+        ? [az + (bz-az)*(turnoutX-ax)/(bx-ax)] : []
+    })).filter(z => z > libraryFront)
+    assert.ok(crossings.length, 'Library entrance should connect to the mapped CSE corridor')
+    const junctionZ = Math.min(...crossings)
+    library.walkEntry = { position: rounded([turnoutX,junctionZ]), yaw: Math.PI }
+    const halfWidth = libraryLanding.approachWidth/2
+    const turnout = [[[turnoutX-halfWidth,libraryFront],[turnoutX+halfWidth,libraryFront],
+      [turnoutX+halfWidth,junctionZ],[turnoutX-halfWidth,junctionZ],[turnoutX-halfWidth,libraryFront]].map(rounded)]
+    const walk = roundPolygons(polygonClipping.difference(
+      polygonClipping.intersection(merge([corridor,[turnout]]),boundary),
+      ...buildings.map(({ polygons }) => polygons),
+    ))
     const pavingPolys=landscape.surfaces.find(s=>s.kind==='paving')?.polygons??[]
     const inAny=(pos,polys)=>polys.some(([outer,...holes])=>pointInRing(pos,outer)&&!holes.some(h=>pointInRing(pos,h)))
     const nearOtherRoute=(pos,pad)=>routes.some(r=>r.id!==route.id&&r.lines.some(l=>l.slice(1).some((v,j)=>{const u=l[j],x=v[0]-u[0],z=v[1]-u[1],f=Math.max(0,Math.min(1,((pos[0]-u[0])*x+(pos[1]-u[1])*z)/(x*x+z*z||1)));return Math.hypot(pos[0]-u[0]-f*x,pos[1]-u[1]-f*z)<r.widthM/2+pad})))
@@ -625,8 +647,6 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
       const p=line[i-1],q=line[i],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
       if(len<.01)continue
       const point=(t,o)=>[p[0]+dx*t/len-dz*o/len,p[1]+dz*t/len+dx*o/len]
-      const strip=w=>[[point(0,-w),point(len,-w),point(len,w),point(0,w),point(0,-w)]]
-      strips.push(strip(2)); shoulders.push(strip(2.35))
       for(let t=4;t<len-4;t+=.65)for(const side of [-1,1]){
         const pos=point(t,side*2.65)
         if(!pointInRing(pos,boundaryRing)||buildings.some(b=>inAny(pos,b.polygons))||scenicSpots.some(s=>inAny(pos,s.outline)))continue
@@ -644,11 +664,24 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
         landscape.campusVegetation.push({id:'cse-walk-tree-'+i+'-'+t.toFixed(1)+'-'+side,kind:'broadleaf',area:'cse-walk',position:rounded(pos),heightM:9.5+(Math.floor(t*3+side)%4),crownM:7.2+(Math.floor(t+side)%3)*.9,yaw:(Math.round(t*37+side*90)%360+360)%360,confidence:'aerial-pattern-estimate'})
       }
     }
-    if(strips.length){
-      const walk=polygonClipping.difference(polygonClipping.intersection(polygonClipping.union(...strips),boundary),...buildings.map(b=>b.polygons))
-      const edges=polygonClipping.union(...shoulders)
-      for(const surface of landscape.surfaces)if(surface.kind==='kerb'||surface.kind==='asphalt'||surface.kind==='paving')surface.polygons=polygonClipping.difference(surface.polygons,edges)
-      landscape.surfaces.push({kind:'grooved',polygons:walk})
+    for(const surface of landscape.surfaces) surface.polygons=polygonClipping.difference(surface.polygons,walk)
+    landscape.surfaces.push({kind:'grooved',polygons:walk})
+    const roadCrossings = merge(routes.filter(({kind}) => kind === 'road')
+      .map(({lines,widthM}) => bufferLines(lines,widthM/2)))
+    landscape.pedestrianOnly = roundPolygons(polygonClipping.difference(walk,roadCrossings))
+    for (const key of ['vegetation','campusVegetation']) {
+      landscape[key] = landscape[key].filter(plant => !walk.some(polygon =>
+        contains(plant.position,polygon) || polygon.some(ring => distanceToLine(plant.position,ring) <
+          (plant.kind === 'shrub' ? plant.crownM/2 : 0.4))))
+    }
+    const neighbors = [...landscape.vegetation,...landscape.campusVegetation]
+    for (const side of [-1,1]) {
+      for (let i=0, z=libraryFront+1.2; z<junctionZ-3.1; i++, z=libraryFront+1.2+i*0.72) {
+        const position = rounded([turnoutX+side*(halfWidth+0.55),z])
+        if (neighbors.some(plant => Math.hypot(plant.position[0]-position[0],plant.position[1]-position[1]) < 0.7)) continue
+        landscape.vegetation.push({ id:`library-approach-hedge-${side}-${i}`, kind:'shrub', area:'central-library',
+          position, heightM:0.43, crownM:0.86, yaw:side*12, confidence:'ground-reference-estimate' })
+      }
     }
     const [p0,p1]=route.lines[0]
     const dx=p1[0]-p0[0],dz=p1[1]-p0[1],len=Math.hypot(dx,dz)||1
@@ -656,7 +689,7 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     const yaw=-Math.atan2(dz,dx)
     landscape.corridorProps={
       signs:[
-        {id:'sign-library',label:'LIBRARY',position:pt(108,-3.15),yaw},
+        {id:'sign-library',label:'LIBRARY',position:rounded([turnoutX+2.45,junctionZ-2.85]),yaw},
         {id:'sign-seminar-hall',label:'CENTRAL SEMINAR HALL',position:pt(122,3.25),yaw:yaw+Math.PI},
       ],
       benches:[
@@ -666,6 +699,14 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     }
   }
 }
+const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
+const hardSurfaces = merge([
+  ...landscape.surfaces.filter(({kind}) => kind !== 'lawn').map(({polygons}) => polygons),
+  ...scenicSpots.map(({outline}) => outline), landscape.park.paths, landscape.park.medians,
+  dividedRoad.sidewalk, dividedRoad.median, ...areas.filter(({category}) => category !== 'green').map(({polygons}) => polygons),
+])
+lawn.polygons = roundPolygons(polygonClipping.difference(lawn.polygons,hardSurfaces))
+landscape.grassPolygons = lawn.polygons
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
   id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),

@@ -13,6 +13,29 @@ The asset previews show an upright 1.80 m bicycle and 2.10 m motorcycle, distinc
 
 Rebuild the asset previews with `node scripts/build-rideables.mjs`. The script writes four-view previews under `reports/asset-builds/phase-0/` and reports the actual hashes.
 
+## Reference kit geography pilot
+
+The fixed-camera Low preset review compared the corridor to R061, its extent and adjacent buildings to annotated R063, and the Library approach to R068. The revised renders show smaller grooves, alternating paver orientation, and continuous paving and hedges leading to the Library landing. Low preset foliage still has visibly simplified crowns and repeating trunk silhouettes compared with the photo. The Library facade and approach grade still need field dimensions. The path surface and modeled landing use display heights of 0.475 m and 0.39 m respectively.
+
+- [Corridor before](../reports/visual-qa/reference-kit/before-corridor.png) and [corridor after](../reports/visual-qa/reference-kit/final-corridor.png)
+- [North-up plan before](../reports/visual-qa/reference-kit/before-plan.png) and [north-up plan after](../reports/visual-qa/reference-kit/final-plan.png)
+- [Library approach](../reports/visual-qa/reference-kit/final-library.png) and [portrait corridor](../reports/visual-qa/reference-kit/final-corridor-mobile.png)
+- [Library walk in the production demo](../reports/visual-qa/reference-kit/library-playable-desktop.png) and [portrait touch controls](../reports/visual-qa/reference-kit/library-playable-mobile.png)
+
+The fixed Chrome cameras sampled 319 draw calls and 744,211 triangles at 1100 × 720, and 202 draw calls and 577,095 triangles at 390 × 844. The original views sampled 317/617,655 and 203/463,035 respectively. These measurements are draw statistics for the rendered frame. The extra visible hedge and branch detail adds geometry. The portrait capture and browser checks used desktop Chrome, with physical phone speed and memory still unmeasured.
+
+Sculta 0.4.7 exported `ssn-central-library-sculta-4a0aa8458585.glb` at 107,992 bytes. The normalized snapshot reports SHA-256 `4a0aa845858519e99da64617fa84e951d95af641fb116a57738b37fd92f33081`. The browser loads the content-addressed GLB through the normal asset loader. The fixed-camera review loaded 26 model files and 33 mapped routes.
+
+The production demo built and all 20 integration tests passed. Chrome verified the Library spawn, keyboard approach, portrait joystick movement and touch cancellation. In a separate live walkthrough, the avatar sprinted west from the Library junction, turned near the Brew Lounge junction at `[-94.26, 133.56]`, and followed the corridor east through the junction to `[240.06, 133.03]`. The fixture viewer passed. The broader non-capture run found failures in the overview heading assertion and multiplayer status assertion. The motorcycle touch run timed out on displacement in that batch and passed on an isolated rerun. Its separate 640 × 440 Low street sample on Iris Xe reached 20 FPS over six frame intervals.
+
+```powershell
+npm.cmd run build:demo
+npm.cmd test
+npx.cmd --no-install playwright test apps/web/tests/reference-corridor.spec.mjs apps/web/tests/rideables.spec.mjs
+```
+
+For the fixed-camera captures, leave `npm.cmd run dev -- --port 5173 --strictPort` running and execute `node scripts/capture-reference-pilot.mjs` in a second terminal. For the playable view, open `http://127.0.0.1:5173/?place=central-library` and choose **Explore**.
+
 ## Browser walkthrough
 
 The final Chrome run used the actual demo build. It exited the original car, mounted and rode the bicycle, braked, dismounted, and mounted the motorcycle. It verified that the parked bicycle kept its position. At 390 × 844, the run checked ignition, simultaneous acceleration and steering, no text selection, and no horizontal overflow.

@@ -5,11 +5,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, stepCombat, punchTargets } from './combat-model'
 import { RideableModel } from './rideable-models'
+import { dividedRoadSurfaceY } from './landscape-scene'
 import { findRideableParking, followMotorcycleGround, rideableProfiles, setRideableOccupied, stepRideable, vehicleContains, vehicleFootprint, type RideableState, type RideableKind, type VehicleId } from './rideables'
 import { CampusPedestrians } from './campus-pedestrians'
 import { PracticeRagdoll } from './practice-ragdoll'
 import { PlayerCharacter, type PlayerPose } from './player-character'
-import type { CampusData, Point } from './campus-scene'
+import type { CampusData, Place, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
 import type { MovementState } from './multiplayer/types'
 
@@ -64,10 +65,11 @@ export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, y
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
 const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 
-export function CampusDrive({ data, destination, controls, reset, onReport, onZoom, night = false, multiplayer }: {
+export function CampusDrive({ data, destination, walkEntry, controls, reset, onReport, onZoom, night = false, multiplayer }: {
   data: CampusData
   night?: boolean
   destination?: Point
+  walkEntry?: Place['walkEntry']
   controls: RefObject<DriveControls>
   reset: number
   onReport: (report: DriveReport) => void
@@ -87,6 +89,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
   const headlightTarget = useMemo(()=>{const o=new Object3D();o.position.set(0,.1,18);return o},[])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
+    ...(data.landscape.pedestrianOnly ?? []),
     ...data.buildings.flatMap(({ polygons, model }) => model ? (model.collisions ? [...polygons, ...model.collisions.map(ring => [ring])] : [...polygons, [model.envelope]]) : polygons),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
   ],
@@ -108,6 +111,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
         : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation].filter(p => p.kind !== 'shrub').map(p => p.position)), [data])
+  const bikeAccess = useMemo(() => makeWalkArea(data.boundary.ring,data.landscape.pedestrianOnly ?? []),
+    [data.boundary.ring,data.landscape.pedestrianOnly])
   const walker = useRef<WalkState>({ x:0,z:0,yaw:0,speed:0 })
   const pose = useRef<PlayerPose>({ x:0,y:-100,z:0,yaw:0,speed:0 })
   const walking = useRef(false)
@@ -127,19 +132,23 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     return makeRideHeight([
       ...data.landscape.surfaces.map(({ kind, polygons }) => ({ height: elevations[kind], polygons })),
       ...data.areas.map(({ polygons }) => ({ height: 0.16, polygons })),
+      { height: 0.463, polygons: data.landscape.park.paths },
+      ...(['verge','sidewalk','median'] as const).map(kind =>
+        ({ height: dividedRoadSurfaceY[kind], polygons: data.dividedRoad?.[kind] ?? [] })),
     ], data.routes.map(({ kind, ...route }) => ({ ...route, height: kind === 'road' ? 0.435 : 0.38 })))
   }, [data])
   // Clock tower terraces are walkable stairs, not a single solid footprint.
   const walkHeight = useMemo(() => {
     const tower=data.scenicSpots.find(s=>s.id==='clock-tower')
     const radii=[27,26.35,25.7,25.05,24.4,23.75,20.8,20.15,19.5,18.85,18.2,17.55,14.5,13.85,13.2,12.55,11.9,11.25]
+    const landingHeight = makeRideHeight(data.landscape.walkLandings ?? [], [])
     return (x:number,z:number) => {
       const radius=tower?Math.hypot(x-tower.position[0],z-tower.position[1]):Infinity
-      let height=rideHeight(x,z)
+      let height=Math.max(rideHeight(x,z),landingHeight(x,z))
       radii.forEach((r,i)=>{if(radius<=r)height=Math.max(height,.17+(i===0?.18:.34+(i-1)*.16))})
       return height
     }
-  }, [data.scenicSpots,rideHeight])
+  }, [data.scenicSpots,data.landscape.walkLandings,rideHeight])
   const parkingAnchor = useMemo(() => {
     const [x, z] = data.pilot.center
     return findDriveSpawn(data.driveRoads, [x - 65, z - 73], fits, 'way/384463571')
@@ -214,7 +223,12 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     walking.current = false
     occupied.current = 'car'
     vehicles.current.forEach(vehicle => setRideableOccupied(vehicle, false))
-    if (controls.current.startOnFoot) {
+    if (walkEntry && walkFits(...walkEntry.position)) {
+      const [x,z] = walkEntry.position
+      walking.current = true
+      walker.current = {x,z,yaw:walkEntry.yaw,speed:0}
+      walkHeading.current = walkEntry.yaw
+    } else if (controls.current.startOnFoot) {
       const preferredSide = parkingSide(spawn, vehicles.current)
       for (const side of [preferredSide, -preferredSide]) {
         const x = spawn.x + Math.cos(spawn.yaw) * 1.7 * side
@@ -244,7 +258,7 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     suspensionVelocity.current = 0
     bodyPitch.current = 0
     bodyRoll.current = 0
-    cameraView.current = { ...defaultView }
+    cameraView.current = walkEntry && walking.current ? { orbit:0, pitch:0.24, distance:4.7 } : { ...defaultView }
     cameraInitialized.current = false
     cameraSafeDistance.current = Infinity
     wheelSteering.current = 0
@@ -252,11 +266,11 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
     const initialPosition = walking.current ? walker.current : spawn
     const initial: DriveReport = {
       ...idleDrive, mode: walking.current ? 'walk' : 'drive', vehicle: 'car',
-      position: displayPoint(initialPosition.x, initialPosition.z), yaw: displayHeading(spawn.yaw),
+      position: displayPoint(initialPosition.x, initialPosition.z), yaw: displayHeading(initialPosition.yaw),
     }
     lastReport.current = initial
     onReport(initial)
-  }, [spawn, reset, onReport, wheels, doors, rideHeight, walkFits, controls])
+  }, [spawn, walkEntry, reset, onReport, wheels, doors, rideHeight, walkFits, controls])
 
   useLayoutEffect(() => {
     if (!spawn || !(camera instanceof PerspectiveCamera)) return
@@ -378,7 +392,8 @@ export function CampusDrive({ data, destination, controls, reset, onReport, onZo
       const previous = rideable.speed
       for (let step=0;step<steps;step++) stepRideable(rideable,dt/steps,throttle,steering,actions.has('brake') || actions.has('handbrake'),
         pose => vehicleFootprint(pose, profile.width, profile.length,
-          (x,z) => walkFits(x,z) && outsideVehicles(x,z,rideable.id) && Math.abs(rideHeight(x,z) - rideHeight(rideable.x,rideable.z)) < 0.48))
+          (x,z) => walkFits(x,z) && bikeAccess(x,z) && outsideVehicles(x,z,rideable.id) &&
+            Math.abs(rideHeight(x,z) - rideHeight(rideable.x,rideable.z)) < 0.48))
       if (rideable.id === 'motorcycle') followMotorcycleGround(rideable,dt,rideHeight)
       if (rideable.blocked && previous > 1.5) feedback('collision')
     } else {

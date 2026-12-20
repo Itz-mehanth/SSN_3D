@@ -94,6 +94,14 @@ The [2023 species rows](../data/campus/geo-evidence/species-selected-zones.csv) 
 
 Modeled tree counts depend on the selected lengths and available clearance. The importer checks the campus boundary, other plants, building footprints, model envelopes, scenic plazas, pitches, water, roads, and paths. The runtime uses lower-detail instanced tree geometry and adds the generated trunks to driving collision.
 
+## CSE corridor and Central Library approach
+
+The private reference kit's annotated R063 image identifies the corridor between the Brew Lounge junction and the junction east of the IT block. The world uses all 325.35 m of pinned OSM `way/384463572` in the existing EPSG:32644 frame. Its local endpoints are `[-89.738, 134.073]` and `[235.608, 132.503]` in X/Z metres. The continuous route uses this centerline as its geographic anchor. Vehicle access at intersecting mapped roads is preserved by subtracting the crossings from the pedestrian-only mask.
+
+R061 shows alternating concrete grooves, clipped hedges and branching trees. R068 shows a continuous paved approach from the corridor to the Central Library entrance, with low planting on both sides. The 4 m corridor, 0.6 m paver modules, 3.4 m library approach, landing dimensions and planting positions are reference-guided estimates. The extension runs north from its calculated junction at approximately `[10, 133.59]` to the Sculta landing. Its direction follows the modeled entrance. The photographs establish the relationships and appearance. Present-day entrance dimensions, grades, material reflectance and individual plant positions remain unverified.
+
+The [Sculta library source](../assets/source/sculta/buildings/central-library.sculta) contains the landing and entrance assembly. The [world normalizer](../scripts/normalize-campus.mjs) generates the continuous pavement, crossing mask and planting around the fixed centerline. The original photo and map files remain in the ignored local reference kit. Browser captures use generated world geometry and materials.
+
 ## Vama Sundari Park
 
 The user-provided aerial reference identifies the Clock Tower grounds as Vama Sundari Park and shows dense canopy, a west path fork, and two planted islands in the east promenade. The [park layout](../data/campus/park-landscape.json) uses OSM green area `way/765659608` as a candidate planting envelope. The real inventory boundary remains unverified. The mapped walk around the plaza and the two east approach features anchor the paving. The east medians and west path fork are reference-guided estimates. The normalized landscape clips paving to the mapped park, protects the Clock Tower plaza and nearby roads, and keeps trunks and median planting off the walks.

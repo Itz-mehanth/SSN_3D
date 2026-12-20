@@ -7,7 +7,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { asphaltRelief, asphaltTileM, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
+import { asphaltRelief, asphaltTileM, dividedRoadSurfaceY, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
 import type { DriveRoad } from './drive-model'
 import { StreetLight } from './street-light'
@@ -143,6 +143,7 @@ export interface Place {
   name: string
   position: Point
   reference: string
+  walkEntry?: { position: Point; yaw: number }
 }
 export interface CampusData {
   source: { attribution: string; licenseUrl: string; capturedAt: string; boundary: string }
@@ -416,7 +417,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -425,6 +426,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   driveControls: RefObject<DriveControls>
   onDriveReport: (report: DriveReport) => void
   driveDestination?: Point
+  walkEntry?: Place['walkEntry']
   lighting?: 'day' | 'sunset' | 'night'
   quality?: 'low' | 'balanced' | 'ultra'
   multiplayer?: MultiplayerManager
@@ -502,7 +504,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     <>
       {driving ? (
         <Suspense fallback={null}>
-          <CampusDrive data={data} destination={driveDestination} controls={driveControls}
+          <CampusDrive data={data} destination={driveDestination} walkEntry={walkEntry} controls={driveControls}
             night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
       ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
@@ -553,7 +555,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
             : <meshBasicMaterial color={night ? '#39424b' : kind === 'path' ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
         </mesh>
       ))}
-      {geometry.divided?.map(({kind,mesh})=><mesh key={kind} geometry={mesh} position-y={kind==='median'?.59:kind==='sidewalk'?.47:.45} receiveShadow><meshStandardMaterial color={kind==='sidewalk'?'#bdb8ad':kind==='median'?'#56733c':'#71964e'} roughness={.95} side={DoubleSide}/></mesh>)}
+      {geometry.divided?.map(({kind,mesh})=><mesh key={kind} geometry={mesh} position-y={dividedRoadSurfaceY[kind]} receiveShadow><meshStandardMaterial color={kind==='sidewalk'?'#bdb8ad':kind==='median'?'#56733c':'#71964e'} roughness={.95} side={DoubleSide}/></mesh>)}
 
       {geometry.buildings.map(({ id, mesh, confidence, model }) => {
         const massing = (

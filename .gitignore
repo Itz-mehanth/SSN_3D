@@ -20,5 +20,6 @@ reports/visual-qa/*
 data/raw/
 references/architecture/
 references/landscape/
+docs/local-reference-kit/
 
 apps/web/public/brand/social-preview.png

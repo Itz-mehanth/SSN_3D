@@ -30,6 +30,9 @@ Simpler shrub and palm meshes reduced the sampled Low street view at 1440 × 900
 
 ## Reference-grounded Sculta reconstructions & CSE pedestrian corridor
 
+- **Reference kit geography pilot** — matched the R063 corridor scope to the pinned 325.35 m centerline, used R061 to refine the alternating concrete grooves and canopy, and extended the path to the Sculta library landing with the hedge rows visible in R068. The Library's Explore button starts a walk at the junction. The ground masks, estimated surface heights and vehicle crossing checks share the generated geography. [Placement evidence](DATA-PROVENANCE.md#cse-corridor-and-central-library-approach) · [Browser comparison and commands](VISUAL-QA.md#reference-kit-geography-pilot)
+- **Open gates** — the corridor and Library approach are a local pilot. The separate vehicle-road dimensions and final junction layout need corroboration. The CDC entrance alignment, day/evening/night hero views, full campus exteriors and physical-device measurements still need phase review. `npm.cmd run build` remains gated on approval of a public dataset. The production-optimized local demo builds with `npm.cmd run build:demo`.
+
 - **CSE pedestrian corridor (`way/384463572`)**: Reclassified to pedestrian `path` (`4 m` width, `access: foot`), excluded from `driveRoads` so vehicles do not route on it, with continuous alternating grooved concrete paving, clipped low hedges, shade canopy trees, localized `LIBRARY` / `CENTRAL SEMINAR HALL` cyan-blue signs, and concrete benches.
 - **Water Fountain collision**: Preserved walking access to the concentric fountain ring while adding collision polygons for the 24 pergola columns and inner hedge arcs.
 - **Central Library & Metro Cafe**: Modeled in Sculta (`scripts/campus-buildings.mjs`) from the May 2018 entrance photo, ground-level Metro Cafe photo, and satellite pin/roof references, compiled in `--strict --scene` mode, and validated with `gltf-validator`.

@@ -117,6 +117,34 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   assert.ok(Math.abs(waterFountain.position[1] - data.pilot.center[1]) < 12)
   const contains = (point, [outer, ...holes]) =>
     pointInRing(point, outer) && !holes.some((hole) => pointInRing(point, hole))
+  const corridor = data.routes.find(({ id }) => id === 'way/384463572')
+  const grooved = landscape.surfaces.find(({ kind }) => kind === 'grooved').polygons
+  for (const line of corridor.lines) {
+    for (let i=1; i<line.length; i++) {
+      const [ax,az] = line[i-1], [bx,bz] = line[i]
+      const steps = Math.ceil(Math.hypot(bx-ax,bz-az))
+      for (let j=1; j<steps; j++) {
+        const point = [ax + (bx-ax)*j/steps, az + (bz-az)*j/steps]
+        assert.ok(grooved.some(polygon => contains(point,polygon)), `Corridor gap at ${point}`)
+        assert.ok(!landscape.grassPolygons.some(polygon => contains(point,polygon)), `Grass on corridor at ${point}`)
+      }
+    }
+  }
+  const libraryLanding = landscape.walkLandings.find(({ id }) => id === 'central-library-entry')
+  const library = data.scenicSpots.find(({ id }) => id === 'central-library')
+  const [west,east] = libraryLanding.polygons[0][0].slice(0,2)
+  const centerX = (west[0]+east[0])/2
+  const [entryX,entryZ] = library.walkEntry.position
+  assert.ok(Math.abs(entryX-centerX) < 0.001)
+  for (let z=west[1]+0.01; z<entryZ; z+=0.5) {
+    assert.ok(grooved.some(polygon => contains([centerX,z],polygon)), `Library approach gap at ${z}`)
+  }
+  assert.ok(landscape.pedestrianOnly.some(polygon => contains([centerX,(west[1]+entryZ)/2],polygon)))
+  const libraryHedges = landscape.vegetation.filter(({ id }) => id.startsWith('library-approach-hedge-'))
+  assert.ok(libraryHedges.some(({ position }) => position[0] < centerX))
+  assert.ok(libraryHedges.some(({ position }) => position[0] > centerX))
+  assert.ok(![...landscape.vegetation,...landscape.campusVegetation].some(({position}) =>
+    grooved.some(polygon => contains(position,polygon))))
   const { park } = landscape
   const parkOutline = data.areas.find(({ id }) => id === park.areaId).polygons
   assert.equal(park.zoneId, 45)

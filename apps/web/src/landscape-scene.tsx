@@ -40,6 +40,8 @@ export interface LandscapeData {
   }
   park: Place & { paths: Polygon[]; medians: Polygon[]; vegetation: Plant[] }
   grassPolygons: Polygon[]
+  walkLandings?: { id: string; height: number; polygons: Polygon[] }[]
+  pedestrianOnly?: Polygon[]
   routeIds: string[]
 }
 
@@ -52,6 +54,7 @@ const tone: Record<SurfaceKind | 'soil', string> = {
   soil: '#b47d52',
 }
 const surfaceLevel: Record<SurfaceKind, number> = { grooved: 0.475, asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
+export const dividedRoadSurfaceY = { median: 0.59, sidewalk: 0.47, verge: 0.45 }
 const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
 const surfaceTileM: Record<SurfaceKind, number> = { grooved: 1.2, asphalt: 4.2, paving: 2.4, kerb: 3.6, lawn: 41 }
 export const asphaltTileM = surfaceTileM.asphalt
@@ -86,7 +89,7 @@ function surfaceTexture(texels: Uint8Array, size: number, color: boolean) {
 }
 
 export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
-  const size = kind === 'asphalt' || park ? 384 : kind === 'lawn' || kind === 'soil' ? 256 : 128
+  const size = kind === 'asphalt' || park ? 384 : kind === 'lawn' || kind === 'soil' || kind === 'grooved' ? 256 : 128
   const texels = new Uint8Array(size * size * 4)
   const heights = new Uint8Array(texels.length)
   const roughness = new Uint8Array(texels.length)
@@ -105,11 +108,18 @@ export function terrainTextures(kind: SurfaceKind | 'soil', park = false) {
       let relief = 0.5
       let rough = 0.87
       if (kind === 'grooved') {
-        const tx=Math.floor(x/64),tz=Math.floor(z/64),u=x%64,v=z%64
-        const seam=u<2||v<2||u>61||v>61
-        const groove=( (tx+tz)%2===0?u:v )%6<2
-        pixel.copy(background).multiplyScalar(seam?.56:groove?.77:.96+grain*.09)
-        relief=seam?.2:groove?.38:.72
+        const tile = size/2
+        const tx = Math.floor(x/tile), tz = Math.floor(z/tile)
+        const u = x%tile, v = z%tile
+        const edge = Math.min(u,v,tile-1-u,tile-1-v)
+        const seam = edge < 1
+        const rib = (tx+tz)%2===0 ? u : v
+        const groove = edge > 2 && rib%6 < 2
+        const wear = tileNoise(x*8/size,z*8/size,8)
+        const tone = 0.91 + wear*0.08 + grain*0.06 + (tx-tz)*0.021
+        pixel.copy(background).multiplyScalar(tone * (seam ? 0.64 : groove ? 0.83 : 1))
+        relief = seam ? 0.27 : groove ? 0.43 : 0.60 + grain*0.08
+        rough = 0.83 + wear*0.1
       } else if (kind === 'asphalt') {
         const patch = tileNoise(x * 6 / size, z * 6 / size, 6)
         const aggregate = tileNoise(x * 131 / size, z * 131 / size, 131)
@@ -216,9 +226,9 @@ function surfaceGeometry(polygons: Polygon[], kind: SurfaceKind) {
   return geometry
 }
 
-function twig(start: Vector3, end: Vector3, base: number, tip: number, segments = 1) {
+function twig(start: Vector3, end: Vector3, base: number, tip: number, segments = 1, sides = 9) {
   const delta = end.clone().sub(start)
-  const mesh = new CylinderGeometry(tip, base, delta.length(), 9, segments)
+  const mesh = new CylinderGeometry(tip, base, delta.length(), sides, segments)
   mesh.applyQuaternion(new Object3D().quaternion.setFromUnitVectors(new Vector3(0, 1, 0), delta.normalize()))
   return mesh.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2)
 }
@@ -466,7 +476,13 @@ function BroadleafTile({plants,model,farModel}:{plants:Plant[];model:PlantMesh;f
 }
 function simplifiedCanopy(shrub = false):PlantMesh {
   const height = shrub ? 0.3 : 0.65
-  const trunk=new CylinderGeometry(.025,.045,height,5).translate(0,height/2,0)
+  const stem = new CylinderGeometry(.025,.045,height,5).translate(0,height/2,0)
+  const trunk = shrub ? stem : mergeParts([
+    stem.toNonIndexed(),
+    ...[0.2,2.3,4.4].map((angle,i) =>
+      twig(new Vector3(0,.43+i*.025,0),new Vector3(Math.cos(angle)*.24,.76,Math.sin(angle)*.24),.018,.007,1,5)),
+  ])
+  if (!shrub) stem.dispose()
   const parts:BufferGeometry[]=[]
   const colors=['#527b35','#64883e','#42682e']
   const clusters = shrub ? 4 : 5
@@ -474,7 +490,7 @@ function simplifiedCanopy(shrub = false):PlantMesh {
     const a=i*Math.PI*2/clusters
     const g=new SphereGeometry(1,shrub?5:7,shrub?4:5)
       .scale(shrub?.30:.25,shrub?.31:.19,shrub?.30:.25)
-      .translate(Math.cos(a)*.19,(shrub?.62:.77)+(i%2)*.035,Math.sin(a)*.19)
+      .translate(Math.cos(a)*.19,(shrub ? .56 : .77)+(i%2)*.035,Math.sin(a)*.19)
     const c=new Color(colors[i%3]),rgb=[]
     for(let j=0;j<g.getAttribute('position').count;j++)rgb.push(c.r,c.g,c.b)
     g.setAttribute('color',new Float32BufferAttribute(rgb,3))
