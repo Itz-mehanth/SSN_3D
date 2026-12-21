@@ -7,36 +7,20 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { dedup, join as joinMeshes, mergeDocuments, meshopt, prune, unpartition } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 import { requireSuccess, root, runCli, scultaCli } from './sculta.mjs'
+import { refineFountainPlanting } from './fountain-planting.mjs'
 
 export async function compileScenicModel(id) {
   const clock = id === 'clock-tower'
   const source = join(root, 'assets/source/sculta/landmarks', id)
   const architecture = (await readFile(join(source, 'architecture.sculta'), 'utf8'))
     .split(/\r?\n/).filter((line) => !/^(ground|site_lawn|approach_\d+) = /.test(line))
-  const landscape = (await readFile(join(source, 'landscape.sculta'), 'utf8'))
+  const originalPlanting = (await readFile(join(source, 'landscape.sculta'), 'utf8'))
     .split(/\r?\n/).filter((line) => {
       if (!line.includes(' = ')) return false
       const cluster = /^(?:bougainvillea|drape|vine)_.*_(\d+) = /.exec(line)
-      return !cluster || Number(cluster[1]) % 2 === 0 || (!clock && /^(bougainvillea|drape)_/.test(line) && Number(cluster[1]) % 4 === 1)
+      return !cluster || Number(cluster[1]) % 2 === 0
     })
-
-  // Reference: thick, uneven bougainvillea masses over the circular pergola.
-  if (!clock) {
-    for (let i=0;i<landscape.length;i++) {
-      const line=landscape[i]
-      if (!/^(bougainvillea|drape|vine_leaf)_/.test(line)) continue
-      const match=/move\(([-\d.]+),([-\d.]+),([-\d.]+)\)/.exec(line)
-      if(!match)continue
-      const [x,y,z]=match.slice(1).map(Number),radius=Math.hypot(x,y)
-      if(radius<9||radius>14||z<2.5)continue
-      const angle=Math.atan2(y,x)
-      const swell=.35*Math.sin(angle*9)+.22*Math.cos(angle*17)
-      const newRadius=11.55+(radius-11.55)*1.27+swell
-      const newZ=z+.14*Math.sin(angle*13)-Math.max(0,newRadius-12.3)*.3
-      landscape[i]=line.replace(match[0],`move(${(Math.cos(angle)*newRadius).toFixed(5)},${(Math.sin(angle)*newRadius).toFixed(5)},${newZ.toFixed(5)})`)
-        .replace(/scale\(([-\d.]+),([-\d.]+),([-\d.]+)\)/,(_,a,b,c)=>`scale(${(+a*1.3).toFixed(5)},${(+b*1.3).toFixed(5)},${(+c*1.2).toFixed(5)})`)
-    }
-  }
+  const landscape = clock ? originalPlanting : refineFountainPlanting(originalPlanting)
 
   const temp = await mkdtemp(join(tmpdir(), 'ssn-fountain-'))
   await MeshoptEncoder.ready

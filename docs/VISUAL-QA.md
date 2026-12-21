@@ -55,6 +55,18 @@ node scripts/capture-reference-pilot.mjs
 npx.cmd --no-install playwright test apps/web/tests/fountain-approach.spec.mjs apps/web/tests/reference-corridor.spec.mjs
 ```
 
+## Fountain garden planting
+
+R054 was the reference for the continuous bougainvillea crown, hanging bracts, and low hedges around open lawn. The two browser iterations refined the larger clumps with a generated leaf pattern and brought the groundcover lower into the inner bed. The match is clearest from the path and inner walkway. Individual planting and the canopy profile remain estimates, and the low-detail foliage masses are still visible at close range.
+
+- [Entrance before](../reports/visual-qa/fountain-planting/entry-before.png) and [entrance after](../reports/visual-qa/fountain-planting/entry-after.png)
+- [Inner hedge before](../reports/visual-qa/fountain-planting/beds-before.png) and [inner hedge after](../reports/visual-qa/fountain-planting/beds-after.png)
+- [Courtyard oblique](../reports/visual-qa/fountain-planting/oblique.png) and [portrait entrance](../reports/visual-qa/fountain-planting/entry-mobile.png)
+
+On the Low preset the matched entrance drew 273 calls on desktop and 188 in portrait both before and after. Triangles rose from 851,366 to 881,146 at 1100 × 720 and from 713,042 to 742,822 at 390 × 844. The fountain GLB shrank from 7,317,320 to 7,186,332 bytes. The new SHA-256 is `cb6b58f9cee6175eef2520fb926bc31dd28982b6887e237efe81733cd96e5a4c`. The render checks used Chrome on desktop with a resized viewport for portrait. Phone GPU performance remains unmeasured.
+
+With the dev server running, set `$env:SSN_CAPTURE_ZONE = 'fountain'` and run `node scripts/capture-reference-pilot.mjs`. The production browser smoke test loads the fountain GLB and checks entry, clearance at the basin, and return through the pergola.
+
 ## Browser walkthrough
 
 The final Chrome run used the actual demo build. It exited the original car, mounted and rode the bicycle, braked, dismounted, and mounted the motorcycle. It verified that the parked bicycle kept its position. At 390 × 844, the run checked ignition, simultaneous acceleration and steering, no text selection, and no horizontal overflow.

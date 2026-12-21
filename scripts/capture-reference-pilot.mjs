@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 const output = 'test-results/reference-kit'
 const stage = process.env.SSN_CAPTURE_STAGE ?? 'current'
 const url = process.env.SSN_CAPTURE_URL ?? 'http://127.0.0.1:5173'
-const hero = process.env.SSN_CAPTURE_ZONE === 'hero'
+const zone = process.env.SSN_CAPTURE_ZONE
 const lighting = process.env.SSN_CAPTURE_LIGHTING ?? 'Sunset'
 const poses = {
   corridor: { position: [7, 2.18, 133.6], target: [38, 2, 133.46] },
@@ -14,6 +14,7 @@ const poses = {
   'cdc-entry': { position: [-2, 2.2, 58.925], target: [13, 4.8, 58.925] },
   'fountain-entry': { position: [-10, 2.15, 58.925], target: [-28.715, 2.1, 58.925] },
   'fountain-oblique': { position: [-55, 38, 43], target: [-17, 0, 60] },
+  'fountain-beds': { position: [-20, 2.18, 58.925], target: [-30, 1.44, 65.6] },
 }
 
 async function main() {
@@ -31,10 +32,15 @@ async function main() {
       localStorage.setItem('ssn-world-onboarded-v2', '1')
     })
     const loaded = new Set()
+    const modules = new Set()
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error' && /WebGLProgram|shader error/i.test(message.text())) errors.push(message.text())
+    })
     page.on('response', response => {
       if (response.ok() && response.url().includes('/campus-models/')) loaded.add(response.url())
+      if (response.ok() && response.url().includes('/node_modules/')) modules.add(response.url())
     })
     const dataset = page.waitForResponse(response => response.ok() && response.url().endsWith('/phase-1/campus.json'))
     await page.goto(`${url}/?view=drive`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
@@ -49,8 +55,14 @@ async function main() {
     }
     await page.waitForLoadState('networkidle')
     const cdp = await page.context().newCDPSession(page)
+    const fiberUrl = [...modules].find(url => /\/[^/]*react-three_fiber\.js\?/.test(url))
+    const threeUrl = [...modules].find(url => /\/three\.js\?/.test(url))
+    if (!fiberUrl || !threeUrl) throw new Error('Open the capture against the Vite development server')
 
-    const shots = hero ? [
+    const shots = zone === 'fountain' ? [
+      ['fountain-entry', 1100, 720], ['fountain-oblique', 1100, 720], ['fountain-beds', 1100, 720],
+      ['fountain-entry', 390, 844],
+    ] : zone === 'hero' ? [
       ['cdc-entry', 1100, 720], ['fountain-entry', 1100, 720], ['fountain-oblique', 1100, 720],
       ['cdc-entry', 390, 844],
     ] : [
@@ -59,11 +71,10 @@ async function main() {
     ]
     for (const [shot, width, height] of shots) {
       await page.setViewportSize({ width, height })
-      const stats = await page.evaluate(async ({ shot, width, height, pose }) => {
-        const resources = performance.getEntriesByType('resource').map(entry => entry.name)
+      const stats = await page.evaluate(async ({ shot, width, height, pose, fiberUrl, threeUrl }) => {
         // Use the existing dev canvas and scene, including the runtime terrain and streamed GLBs.
-        const fiber = await import(resources.find(url => url.includes('react-three_fiber.js')))
-        const THREE = await import(resources.find(url => /\/three\.js\?/.test(url)))
+        const fiber = await import(fiberUrl)
+        const THREE = await import(threeUrl)
         const canvas = document.querySelector('.map-stage canvas')
         const root = fiber._roots?.get(canvas)
         if (!root) throw new Error('Running canvas root not found')
@@ -78,7 +89,7 @@ async function main() {
         camera.lookAt(...pose.target)
         state.gl.render(state.scene, camera)
         return { calls: state.gl.info.render.calls, triangles: state.gl.info.render.triangles }
-      }, { shot, width, height, pose: poses[shot] })
+      }, { shot, width, height, pose: poses[shot], fiberUrl, threeUrl })
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
       const suffix = width < 500 ? '-mobile' : ''
       await writeFile(`${output}/${stage}-${shot}${suffix}.png`, Buffer.from(data, 'base64'))

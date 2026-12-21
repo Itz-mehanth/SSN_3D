@@ -96,6 +96,12 @@ The supplied CDC shell remains the same asset. The [placement registry](../data/
 
 The Fountain Explore entry uses the CDC-side approach. Its pedestrian collider follows the 3.86 m outer coping radius in the [Sculta fountain source](../assets/source/sculta/landmarks/water-fountain/architecture.sculta), with the standard 0.32 m player clearance. Both the basin and rim are authored dimensions. Field measurements and present-day entrance grades remain unverified.
 
+## Fountain garden planting
+
+R054 shows a continuous flowering ring with uneven edges, short trailing growth and clipped beds around open lawn. The [planting generator](../scripts/fountain-planting.mjs) uses that pattern with four overlapping canopy rows, smaller pink bracts, short vine trails, hedge leaf tips and low groundcover behind the inner hedge. It builds in the supplied fountain model's metre frame and uses deterministic sampling. Individual plant placement and size are estimates.
+
+The fountain and Clock Tower remain independent Sculta exports. Three.js applies a small generated leaf pattern to the fountain's leaf and flower materials to give the larger surfaces visible detail at walking distance. The texture uses drawn shapes and the published model uses generated geometry. The supplied photographs remain private.
+
 ## Roadside planting
 
 The [2023 species rows](../data/campus/geo-evidence/species-selected-zones.csv) inform the weighted mix of palms and broadleaf trees along the [selected road corridors](../data/campus/roadside-planting.json). The main-road and CSE/IT species totals are checked against their inventory zones before sampling. The mapped centerlines anchor estimated setbacks and spacing. A fixed seed controls species selection, size, and placement. Climbing Bougainvillea is excluded from the roadside tree sample.

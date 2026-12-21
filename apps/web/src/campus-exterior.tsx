@@ -4,6 +4,7 @@ import { Color, DataTexture, EquirectangularReflectionMapping, Mesh, MeshStandar
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { Point } from './campus-scene'
+import { applyFountainFoliage, fountainFoliageTexture } from './fountain-foliage'
 
 export interface BuildingModel {
   file: string
@@ -62,7 +63,7 @@ export class ExteriorFallback extends Component<{ fallback: ReactNode; children:
 export function CampusExterior({ placement, night = false }: { placement: BuildingModel; night?: boolean }) {
   const { scene } = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}world/campus-models/${placement.file}`,
     (loader) => loader.setMeshoptDecoder(MeshoptDecoder))
-  const {model,ownedMaterials,glazing,environment} = useMemo(() => {
+  const {model,ownedMaterials,glazing,environment,foliageDetail} = useMemo(() => {
     const copy = scene.clone()
     const ownedMaterials: Material[] = []
     const cache = new Map<Material, Map<string, Material>>()
@@ -70,6 +71,7 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
     const glassTint = new Color('#7395ad')
     const glazing: MeshStandardMaterial[] = []
     const environment = placement.glassMaterials?.length ? campusGlassEnvironment() : undefined
+    const foliageDetail = placement.file.startsWith('ssn-water-fountain-sculta-') ? fountainFoliageTexture() : undefined
     const blueTint = new Color('#536591')
     copy.traverse((node) => {
       if (!(node instanceof Mesh)) return
@@ -77,10 +79,11 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
       const tune = (material: Material) => {
         if (!(material instanceof MeshStandardMaterial)) return material
         const coatedGlass = placement.glassMaterials?.includes(material.name)
+        const fountainPlant = foliageDetail && /^(leaf|flower)[1-4]$/.test(material.name)
         const name = (node.name + ' ' + material.name).toLowerCase()
         // Avoid modifying foliage, signage, solar panels, water or unknown materials.
         const protectedSurface = /leaf|foliage|flower|vine|bougainvillea|grass|lawn|water|solar|sign|logo|text/.test(name)
-        const role = coatedGlass ? 'coatedGlass' : protectedSurface ? '' : /glass|glazing|window/.test(name) && !/frame|mullion/.test(name) ? 'glass'
+        const role = fountainPlant ? 'fountainPlant' : coatedGlass ? 'coatedGlass' : protectedSurface ? '' : /glass|glazing|window/.test(name) && !/frame|mullion/.test(name) ? 'glass'
           : /concrete|plaster|stucco|stone|cement/.test(name) ? 'stone'
           : /asphalt|paving|pavement/.test(name) ? 'paving' : ''
         if (!role) return material
@@ -89,7 +92,9 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
         const existing = variants.get(role)
         if (existing) return existing
         const tuned = material.clone()
-        if (role === 'coatedGlass' && environment) {
+        if (role === 'fountainPlant' && foliageDetail) {
+          applyFountainFoliage(tuned, foliageDetail)
+        } else if (role === 'coatedGlass' && environment) {
           tuned.color.multiply(blueTint)
           tuned.roughness = .23
           tuned.metalness = .52
@@ -112,7 +117,7 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
       node.castShadow = node.visible
       node.receiveShadow = node.visible
     })
-    return {model:copy,ownedMaterials,glazing,environment}
+    return {model:copy,ownedMaterials,glazing,environment,foliageDetail}
   }, [scene, placement])
   useEffect(() => {
     for (const material of glazing) material.envMapIntensity = night ? .16 : 1.1
@@ -120,7 +125,8 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
   useEffect(() => () => {
     for (const material of ownedMaterials) material.dispose()
     environment?.dispose()
-  }, [ownedMaterials, environment])
+    foliageDetail?.dispose()
+  }, [ownedMaterials, environment, foliageDetail])
   return (
     <group name={placement.label} position={[placement.center[0], 0.17, placement.center[1]]}
       rotation-y={placement.yaw} scale={placement.scale}>

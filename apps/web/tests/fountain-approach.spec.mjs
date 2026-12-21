@@ -5,7 +5,11 @@ test.use({ serviceWorkers: 'block', viewport: { width: 880, height: 620 } })
 test('the fountain walk enters the pergola and stops at the basin', async ({ page }) => {
   test.setTimeout(100_000)
   const errors = []
+  const modelFiles = new Set()
   page.on('pageerror', error => errors.push(error.message))
+  page.on('response', result => {
+    if (result.ok() && result.url().includes('/campus-models/')) modelFiles.add(result.url().split('/').at(-1))
+  })
   await page.addInitScript(() => {
     localStorage.setItem('ssn-graphics', 'low')
     localStorage.setItem('ssn-world-onboarded-v2', '1')
@@ -16,6 +20,7 @@ test('the fountain walk enters the pergola and stops at the basin', async ({ pag
   const fountain = scenicSpots.find(place => place.id === 'water-fountain')
   const cdc = buildings.find(building => building.id === 'way/1435780748').model
   expect(cdc.glassMaterials).toEqual(['g0', 'g1', 'g2', 'g3', 'g4'])
+  await expect.poll(() => modelFiles.has(fountain.model.file), { timeout: 20_000 }).toBe(true)
   await page.getByRole('button', { name: 'Explore campus on foot' }).click({ timeout: 40_000 })
   const stage = page.locator('.map-stage')
   await expect(stage).toHaveAttribute('data-mode', 'walk', { timeout: 40_000 })
