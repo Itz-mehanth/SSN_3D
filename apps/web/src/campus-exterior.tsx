@@ -71,7 +71,7 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
     const glassTint = new Color('#7395ad')
     const glazing: MeshStandardMaterial[] = []
     const environment = placement.glassMaterials?.length ? campusGlassEnvironment() : undefined
-    const foliageDetail = placement.file.startsWith('ssn-water-fountain-sculta-') ? fountainFoliageTexture() : undefined
+    const foliageDetail = /^ssn-(water-fountain|clock-tower)-sculta-/.test(placement.file) ? fountainFoliageTexture() : undefined
     const blueTint = new Color('#536591')
     copy.traverse((node) => {
       if (!(node instanceof Mesh)) return
@@ -79,7 +79,7 @@ export function CampusExterior({ placement, night = false }: { placement: Buildi
       const tune = (material: Material) => {
         if (!(material instanceof MeshStandardMaterial)) return material
         const coatedGlass = placement.glassMaterials?.includes(material.name)
-        const fountainPlant = foliageDetail && /^(leaf|flower)[1-4]$/.test(material.name)
+        const fountainPlant = foliageDetail && /^(leaf[1-4]|flower[1-4]?)$/.test(material.name)
         const name = (node.name + ' ' + material.name).toLowerCase()
         // Avoid modifying foliage, signage, solar panels, water or unknown materials.
         const protectedSurface = /leaf|foliage|flower|vine|bougainvillea|grass|lawn|water|solar|sign|logo|text/.test(name)

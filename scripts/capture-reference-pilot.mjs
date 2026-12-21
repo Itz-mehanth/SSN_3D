@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
-const output = 'test-results/reference-kit'
+const output = process.env.SSN_CAPTURE_OUTPUT ?? 'test-results/reference-kit'
 const stage = process.env.SSN_CAPTURE_STAGE ?? 'current'
 const url = process.env.SSN_CAPTURE_URL ?? 'http://127.0.0.1:5173'
 const zone = process.env.SSN_CAPTURE_ZONE
@@ -15,6 +15,9 @@ const poses = {
   'fountain-entry': { position: [-10, 2.15, 58.925], target: [-28.715, 2.1, 58.925] },
   'fountain-oblique': { position: [-55, 38, 43], target: [-17, 0, 60] },
   'fountain-beds': { position: [-20, 2.18, 58.925], target: [-30, 1.44, 65.6] },
+  'fountain-water': { position: [-23, 2.9, 61], target: [-28.715, 1.4, 58.925] },
+  'clock-beds': { position: [60, 6, -53], target: [33.681, 5, -59.908] },
+  'clock-flowers': { position: [66, 2.8, -69], target: [60, 1.8, -67] },
 }
 
 async function main() {
@@ -59,7 +62,10 @@ async function main() {
     const threeUrl = [...modules].find(url => /\/three\.js\?/.test(url))
     if (!fiberUrl || !threeUrl) throw new Error('Open the capture against the Vite development server')
 
-    const shots = zone === 'fountain' ? [
+    const shots = zone === 'landmark-detail' ? [
+      ['fountain-water', 1100, 720], ['fountain-entry', 1100, 720], ['clock-beds', 1100, 720],
+      ['clock-flowers', 1100, 720], ['fountain-water', 390, 844],
+    ] : zone === 'fountain' ? [
       ['fountain-entry', 1100, 720], ['fountain-oblique', 1100, 720], ['fountain-beds', 1100, 720],
       ['fountain-entry', 390, 844],
     ] : zone === 'hero' ? [
@@ -79,6 +85,22 @@ async function main() {
         const root = fiber._roots?.get(canvas)
         if (!root) throw new Error('Running canvas root not found')
         const state = root.store.getState()
+        if (shot === 'fountain-water' && width >= 500) {
+          const clocks = []
+          state.scene.traverse(node => {
+            const uniforms = node.material?.uniforms
+            if (uniforms?.waterTint || (node.isPoints && uniforms?.pixelRatio && uniforms?.tint)) clocks.push(uniforms.time)
+          })
+          if (clocks.length !== 2) throw new Error('Fountain water and spray shaders did not load')
+          const start = clocks.map(clock => clock.value)
+          const deadline = performance.now() + 3500
+          const advancing = () => clocks.every((clock, index) => clock.value > start[index])
+          while (!advancing() && performance.now() < deadline) {
+            state.invalidate()
+            await new Promise(resolve => requestAnimationFrame(resolve))
+          }
+          if (!advancing()) throw new Error('Fountain water and spray animation did not both advance')
+        }
         state.setFrameloop('never')
         const aspect = width / height
         const camera = shot === 'plan'

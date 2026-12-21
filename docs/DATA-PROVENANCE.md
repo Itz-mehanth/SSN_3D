@@ -102,6 +102,8 @@ R054 shows a continuous flowering ring with uneven edges, short trailing growth 
 
 The fountain and Clock Tower remain independent Sculta exports. Three.js applies a small generated leaf pattern to the fountain's leaf and flower materials to give the larger surfaces visible detail at walking distance. The texture uses drawn shapes and the published model uses generated geometry. The supplied photographs remain private.
 
+The fountain's thin bracts follow the irregular edges of the planted ring in R054. The Clock Tower reference frames show clipped borders, palms and scattered color in the beds. The update refines the existing bed geometry and uses estimated flower colors and positions. The foliage texture is shared by both landmarks. The fountain's spill starts at the authored bowl rim and lands in the blue basin. Its rate, height and spray radius are visual estimates because the still reference cannot establish flow.
+
 ## Roadside planting
 
 The [2023 species rows](../data/campus/geo-evidence/species-selected-zones.csv) inform the weighted mix of palms and broadleaf trees along the [selected road corridors](../data/campus/roadside-planting.json). The main-road and CSE/IT species totals are checked against their inventory zones before sampling. The mapped centerlines anchor estimated setbacks and spacing. A fixed seed controls species selection, size, and placement. Climbing Bougainvillea is excluded from the roadside tree sample.

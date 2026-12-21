@@ -67,6 +67,29 @@ On the Low preset the matched entrance drew 273 calls on desktop and 188 in port
 
 With the dev server running, set `$env:SSN_CAPTURE_ZONE = 'fountain'` and run `node scripts/capture-reference-pilot.mjs`. The production browser smoke test loads the fountain GLB and checks entry, clearance at the basin, and return through the pergola.
 
+## Fountain water and Clock Tower planting
+
+The fountain garden now has green foliage beneath separate pink bracts and shorter hanging sprays. The Clock Tower keeps its clipped bed shapes and scattered flower color. The bowl spill falls to a narrow ring in the basin and throws up a second, smaller spray. Chrome confirmed that both shader clocks advance in Explore.
+
+- [Fountain bowl and basin](../reports/visual-qa/landmark-detail/landmarks-after-fountain-water.png) and [pergola approach](../reports/visual-qa/landmark-detail/landmarks-after-fountain-entry.png)
+- [Clock Tower beds](../reports/visual-qa/landmark-detail/landmarks-after-clock-beds.png) and [outer flower bed close-up](../reports/visual-qa/landmark-detail/landmarks-after-clock-flowers.png)
+- [Portrait fountain](../reports/visual-qa/landmark-detail/landmarks-after-fountain-water-mobile.png)
+
+The captures use desktop Chrome on Low at 1100 × 720 and 390 × 844. Some outer bracts still read as separated shapes against the sky, and the Clock Tower hedge shoulders and stair seams are visible in the close-up. Physical phone GPU testing remains open. The fountain flow settings and individual plant sizes are estimated.
+
+At the matched basin camera, desktop draw calls dropped from 237 to 235 and triangles rose from 779,730 to 815,430. Portrait calls dropped from 138 to 136 and triangles rose from 646,518 to 682,218. The fountain model shrank from 7,186,332 to 6,304,196 bytes. The Clock Tower model grew from 1,771,704 to 1,927,224 bytes.
+
+- Fountain SHA-256 `39b92667123a03c46786cad62e65436526f478a605b90fcbc8dad62cbcb665c3`
+- Clock Tower SHA-256 `e337f878c013550de5e5e6b117abd4ecf5502b638d12c3a5a820d61bca418030`
+
+```powershell
+$env:SSN_CAPTURE_ZONE = 'landmark-detail'
+node scripts/capture-reference-pilot.mjs
+npm.cmd run world:verify
+npm.cmd run build:demo
+npx.cmd --no-install playwright test apps/web/tests/fountain-approach.spec.mjs
+```
+
 ## P0 backlog verification
 
 - [Capture before the cache fix](../reports/visual-qa/backlog-p0/capture-before.png) and [offline library after reload](../reports/visual-qa/backlog-p0/capture-offline.png)

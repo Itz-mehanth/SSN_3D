@@ -2,7 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject }
 import { useFrame, useThree, useLoader } from '@react-three/fiber'
 import {
   AnimationMixer, Box3, Mesh, MeshStandardMaterial, TextureLoader, Group, CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
-  MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3,
+  MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3, type ShaderMaterial,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
@@ -63,12 +63,17 @@ function SunsetSky({low=false}:{low?:boolean}) {
   </mesh>
 }
 function FountainJets({animated,night}:{animated:boolean;night:boolean}){
-  const uniforms=useMemo(()=>({time:{value:0},tint:{value:new Vector3(.77,.91,1)},pixelRatio:{value:1}}),[])
+  const material=useRef<ShaderMaterial>(null)
+  const uniforms=useMemo(()=>({
+    time:{value:0},
+    tint:{value:night?new Vector3(.45,.67,.88):new Vector3(.77,.91,1)},
+    pixelRatio:{value:1},
+  }),[night])
   const particles=useMemo(()=>{
     const positions:number[]=[],seeds:number[]=[]
-    for(let jet=0;jet<9;jet++)for(let i=0;i<44;i++){
+    for(let jet=0;jet<24;jet++)for(let i=0;i<34;i++){
       positions.push(0,0,0)
-      seeds.push(jet,i/44,((i*37+jet*17)%101)/101)
+      seeds.push(jet,(i+((jet*13)%17)/17)/34,((i*37+jet*17)%101)/101)
     }
     const g=new BufferGeometry()
     g.setAttribute('position',new Float32BufferAttribute(positions,3))
@@ -76,23 +81,33 @@ function FountainJets({animated,night}:{animated:boolean;night:boolean}){
     return g
   },[])
   useEffect(()=>()=>particles.dispose(),[particles])
-  useLayoutEffect(()=>{uniforms.tint.value.set(...(night?[.45,.67,.88]:[.77,.91,1]) as [number,number,number])},[night,uniforms])
-  useFrame(({clock,gl})=>{uniforms.time.value=animated?clock.elapsedTime:0;uniforms.pixelRatio.value=gl.getPixelRatio()})
+  useFrame(({clock,gl})=>{
+    if(!material.current)return
+    material.current.uniforms.time.value=animated?clock.elapsedTime:0
+    material.current.uniforms.pixelRatio.value=gl.getPixelRatio()
+  })
   return <points geometry={particles} frustumCulled={false}>
-    <shaderMaterial transparent depthWrite={false} uniforms={uniforms}
+    <shaderMaterial ref={material} transparent depthWrite={false} uniforms={uniforms}
       vertexShader={`attribute vec3 seed;uniform float time;uniform float pixelRatio;varying float opacity;
       void main(){
         float central=1.-step(.5,seed.x);
-        float angle=(seed.x-1.)*6.283185/8.;
-        float t=fract(seed.y+time*(.72+central*.12));
-        float spread=(seed.z-.5)*.12;
-        float r=mix(.48+1.75*t,.08+.28*t,central)+spread*t;
-        float h=4.*t*(1.-t)*mix(.95,1.85,central);
-        vec3 p=vec3(cos(angle+spread)*r,h+.025,sin(angle+spread)*r);
+        float splash=step(20.5,seed.x);
+        float angle=(seed.x-1.)*6.283185/20.;
+        float t=fract(seed.y+time*(1.28+central*.3+splash*.55));
+        float spread=(seed.z-.5)*.16;
+        angle+=spread*t+splash*seed.z*6.283185;
+        // Start at the modeled bowl lip and accelerate into the basin.
+        float r=.79+.44*t+spread*t;
+        float h=1.59*(1.-t*t)+.04*t;
+        r=mix(r,.08+.17*t+spread,central);
+        h=mix(h,2.15+.45*4.*t*(1.-t),central);
+        r=mix(r,1.23+.32*t+spread,splash);
+        h=mix(h,.019+.19*4.*t*(1.-t)*(0.55+seed.z),splash);
+        vec3 p=vec3(cos(angle)*r,h,sin(angle)*r);
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp(22.*pixelRatio/max(1.,-mv.z),1.,5.);
-        opacity=(.45+.4*seed.z)*smoothstep(0.,.05,t)*(1.-smoothstep(.88,1.,t));
+        gl_PointSize=clamp((10.+9.*seed.z)*pixelRatio/max(1.,-mv.z),1.,4.);
+        opacity=(.41+.54*seed.z)*smoothstep(0.,.042,t)*(1.-smoothstep(.88,1.,t));
       }`}
       fragmentShader={`uniform vec3 tint;varying float opacity;void main(){
         float r=length(gl_PointCoord-.5);
@@ -104,27 +119,33 @@ function FountainJets({animated,night}:{animated:boolean;night:boolean}){
   </points>
 }
 function FountainWater({model,animated,night,sunset}:{model:BuildingModel;animated:boolean;night:boolean;sunset:boolean}) {
-  const uniforms=useMemo(()=>({time:{value:0},skyTint:{value:new Vector3(.48,.68,.83)},waterTint:{value:new Vector3(.035,.32,.35)}}),[])
-  useLayoutEffect(()=>{
-    uniforms.skyTint.value.set(...(night?[.08,.15,.27]:sunset?[.83,.65,.43]:[.48,.68,.83]) as [number,number,number])
-    uniforms.waterTint.value.set(...(night?[.012,.06,.09]:[.035,.32,.35]) as [number,number,number])
-  },[uniforms,night,sunset])
-  useFrame(({clock})=>{if(animated)uniforms.time.value=clock.elapsedTime})
+  const material=useRef<ShaderMaterial>(null)
+  const uniforms=useMemo(()=>({
+    time:{value:0},
+    skyTint:{value:night?new Vector3(.08,.15,.27):sunset?new Vector3(.83,.65,.43):new Vector3(.48,.68,.83)},
+    waterTint:{value:night?new Vector3(.009,.041,.082):new Vector3(.014,.19,.36)},
+  }),[night,sunset])
+  useFrame(({clock})=>{
+    if(material.current)material.current.uniforms.time.value=animated?clock.elapsedTime:0
+  })
   return <group position={[model.center[0],.17,model.center[1]]} rotation-y={model.yaw} scale={model.scale}>
     <mesh position={[-model.pivot[0],.528-model.pivot[1],-model.pivot[2]]} rotation-x={-Math.PI/2}>
       <circleGeometry args={[3.42,96]}/>
-      <shaderMaterial uniforms={uniforms}
+      <shaderMaterial ref={material} uniforms={uniforms}
         vertexShader={`varying vec2 p; varying vec3 world; void main(){p=position.xy;world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`}
         fragmentShader={`uniform float time;uniform vec3 skyTint;uniform vec3 waterTint;varying vec2 p;varying vec3 world;
           void main(){
             float r=length(p);
-            float wave=sin(r*16.-time*3.2)+.4*sin(p.x*11.+p.y*7.+time*1.4)+.25*cos(p.y*19.-time*2.);
-            vec3 n=normalize(vec3(.09*cos(p.x*11.+p.y*7.+time*1.4),1.,.09*sin(r*16.-time*3.2)));
+            float impact=abs(r-1.23);
+            float rings=sin(impact*27.-time*6.)*exp(-impact*1.9);
+            float crossWave=sin(p.x*12.+p.y*7.+time*1.8)+.66*cos(p.y*17.-p.x*3.-time*1.3);
+            vec3 n=normalize(vec3(.024*crossWave+.027*rings,1.,.025*cos(p.y*12.+p.x*7.-time)+.028*rings));
             vec3 v=normalize(cameraPosition-world);
-            float fresnel=.08+.65*pow(1.-max(dot(n,v),0.),3.);
+            float fresnel=.055+.43*pow(1.-max(dot(n,v),0.),3.);
             vec3 c=mix(waterTint,skyTint,fresnel);
-            c+=vec3(.16,.23,.22)*smoothstep(1.05,1.6,wave)*.32;
-            c=mix(c,waterTint*.65,smoothstep(3.2,3.42,r)*.5);
+            c+=vec3(.11,.22,.27)*smoothstep(.74,1.,rings)*.46;
+            c+=vec3(.06,.13,.16)*smoothstep(1.32,1.62,crossWave)*.25;
+            c=mix(c,waterTint*.68,smoothstep(2.85,3.42,r)*.54);
             gl_FragColor=vec4(c,1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>

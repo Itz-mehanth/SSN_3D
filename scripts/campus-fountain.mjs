@@ -7,20 +7,21 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { dedup, join as joinMeshes, mergeDocuments, meshopt, prune, unpartition } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 import { requireSuccess, root, runCli, scultaCli } from './sculta.mjs'
-import { refineFountainPlanting } from './fountain-planting.mjs'
+import { refineClockPlanting, refineFountainPlanting } from './fountain-planting.mjs'
 
 export async function compileScenicModel(id) {
   const clock = id === 'clock-tower'
   const source = join(root, 'assets/source/sculta/landmarks', id)
   const architecture = (await readFile(join(source, 'architecture.sculta'), 'utf8'))
-    .split(/\r?\n/).filter((line) => !/^(ground|site_lawn|approach_\d+) = /.test(line))
+    .split(/\r?\n/).filter((line) => !/^(ground|site_lawn|approach_\d+) = /.test(line) &&
+      (clock || !/^(water_fall|ripple|splash)_/.test(line)))
   const originalPlanting = (await readFile(join(source, 'landscape.sculta'), 'utf8'))
     .split(/\r?\n/).filter((line) => {
       if (!line.includes(' = ')) return false
       const cluster = /^(?:bougainvillea|drape|vine)_.*_(\d+) = /.exec(line)
       return !cluster || Number(cluster[1]) % 2 === 0
     })
-  const landscape = clock ? originalPlanting : refineFountainPlanting(originalPlanting)
+  const landscape = clock ? refineClockPlanting(originalPlanting) : refineFountainPlanting(originalPlanting)
 
   const temp = await mkdtemp(join(tmpdir(), 'ssn-fountain-'))
   await MeshoptEncoder.ready

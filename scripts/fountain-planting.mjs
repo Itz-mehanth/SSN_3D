@@ -13,8 +13,46 @@ function sample(index, salt) {
   return ((hash ^ hash >>> 15) >>> 0) / 0x100000000
 }
 
-function plant(name, position, size, surface, { detail = 0, tilt = 0, yaw = 0 } = {}) {
-  return `${name} = icosphere(1,subdiv=${detail}) | scale(${tuple(size)}) | rot(${tuple([tilt,0,yaw])}) | move(${tuple(position)}) | ${surface}`
+function plant(name, position, size, surface, { detail = 0, tilt = 0, yaw = 0, blade = false } = {}) {
+  const shape = blade ? 'extrude2d([(-1,0),(-0.21,-0.81),(0.47,-0.61),(1,0),(0.47,0.61),(-0.21,0.81)],-0.5,0.5)'
+    : `icosphere(1,subdiv=${detail})`
+  return `${name} = ${shape} | scale(${tuple(size)}) | rot(${tuple([tilt,0,yaw])}) | move(${tuple(position)}) | ${surface}`
+}
+
+function clippedHedge(line, x, y, surface, stretch) {
+  return line.replace(/scale\(([-\d.]+),([-\d.]+),([-\d.]+)\)/, (_, radial, tangent, height) => {
+    const yaw = Math.atan2(y,x)*180/Math.PI
+    return `scale(${tuple([Number(radial),Number(tangent)*stretch,Number(height)])}) | rot(0,0,${yaw.toFixed(5)})`
+  }).replace(/mat\("leaf[1-4]",.*\)$/, surface)
+}
+
+export function refineClockPlanting(source) {
+  const foliageTone = /mat\("leaf([1-4])",.*\)$/
+  return source.flatMap((line, index) => {
+    const center = /move\(([-\d.]+),([-\d.]+),([-\d.]+)\)/.exec(line)
+    if (!center) return [line]
+    const [x,y,z] = center.slice(1).map(Number)
+    if (line.startsWith('flower_')) {
+      return Array.from({length:5}, (_, i) => {
+        const angle = i*2.39996+sample(index,27)
+        const radius = .04 + sample(index,i+77)*.13
+        return plant(`terrace_flower_${index}_${i}`, [x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,z+.15+(sample(index,i+12)-.5)*.08],
+          [.063,.045,.032], material('flower',[.74,.38,.30]), { tilt:20+i*17, yaw:angle*180/Math.PI, blade:true })
+      })
+    }
+    const tone = foliageTone.exec(line)
+    if (!tone) return [line]
+    const color = Number(tone[1])-1
+    const hedge = /^(hedge|outer_hedge)_/.test(line)
+    const base = hedge ? clippedHedge(line, x, y, leaf(1+color%2), 1.27) : line.replace(foliageTone, leaf(color))
+    if (!hedge || index%3 !== 0) return [base]
+    const detail = Array.from({length:4}, (_, i) => {
+      const angle = i*Math.PI/2+sample(index,34)
+      return plant(`terrace_leaf_${index}_${i}`, [x+Math.cos(angle)*.37,y+Math.sin(angle)*.37,z+.22+sample(index,i+18)*.07],
+        [.102,.063,.035], leaf(Math.min(color+1,3)), { tilt:33+i*12, yaw:angle*180/Math.PI, blade:true })
+    })
+    return [base,...detail]
+  })
 }
 
 export function refineFountainPlanting(source) {
@@ -27,10 +65,12 @@ export function refineFountainPlanting(source) {
     lines[i] = lines[i].replace(foliageTone, leaf(index))
     // Interleave leaf tips with the authored clipped hedge clusters. Keep the
     // smaller tips over the crowns so the bordering paving stays clear.
-    if (!/^hedge_\d/.test(lines[i]) || i % 3 !== 0) continue
+    if (!/^hedge_\d/.test(lines[i])) continue
     const center = /move\(([-\d.]+),([-\d.]+),([-\d.]+)\)/.exec(lines[i])
     if (!center) continue
     const [x,y,z] = center.slice(1).map(Number)
+    lines[i] = clippedHedge(lines[i], x, y, leaf(1+index%2), 1.28)
+    if (i % 3 !== 0) continue
     for (let j = 0; j < 3; j++) {
       lines.push(plant(`hedge_tip_${i}_${j}`, [x+(sample(i,j)-.5)*.31,y+(sample(i,j+17)-.5)*.31,z+.20],
         [.068,.041,.02], leaf(2+j%2), { tilt:25+j*17, yaw:sample(i,j+45)*360 }))
@@ -52,23 +92,24 @@ export function refineFountainPlanting(source) {
       const edge = lane === 0 || lane === lanes.length - 1
       const flowerTone = Math.floor(sample(index,4)*pinks.length)
       const blooming = !edge || sample(index,5) > .44
-      const width = .35 + sample(index,6)*.16
-      lines.push(plant(`canopy_${index}`, [x,y,z], [width,.46,.22+sample(index,7)*.10],
-        blooming ? bloom(Math.max(0,flowerTone-1)) : leaf(Math.floor(sample(index,9)*greens.length)),
+      const width = .36 + sample(index,6)*.10
+      lines.push(plant(`canopy_${index}`, [x,y,z], [width,.53,.15+sample(index,7)*.07],
+        leaf(1+Math.floor(sample(index,9)*2)),
         { detail:1, tilt:(sample(index,10)-.5)*34, yaw }))
 
       // Put bracts on the lit crown and side surfaces, with smaller green
       // leaves underneath. The solid core avoids gaps at aerial distance.
-      for (let tip = 0; tip < 4; tip++) {
-        const a = sample(index,tip+21)*Math.PI*2
-        const distance = .20+sample(index,tip+31)*.17
+      for (let tip = 0; tip < 8; tip++) {
+        const a = heading+tip*2.39996+sample(index,tip+21)*.6
+        const distance = .33+sample(index,tip+31)*.15
         const dx = Math.cos(a)*distance, dy = Math.sin(a)*distance
-        const height = z + (tip === 3 ? -.14 : .15+sample(index,tip+41)*.10)
-        const flowers = tip !== 3 && (blooming || sample(index,tip+51) > .54)
-        const scale = .073 + sample(index,tip+61)*.069
+        const lower = tip >= 5
+        const height = z + (lower ? -.14-sample(index,tip+41)*.10 : .17+sample(index,tip+41)*.10)
+        const flowers = blooming || (!lower && sample(index,tip+51) > .54)
+        const scale = .093 + sample(index,tip+61)*.079
         lines.push(plant(`canopy_tip_${index}_${tip}`, [x+dx,y+dy,height], [scale,scale*.68,scale*.29],
           flowers ? bloom((flowerTone+tip)%pinks.length) : leaf(1+tip%3),
-          { tilt:28+sample(index,tip+71)*96, yaw:sample(index,tip+81)*360 }))
+          { tilt:28+sample(index,tip+71)*96, yaw:sample(index,tip+81)*360, blade:true }))
       }
     }
   }
@@ -85,11 +126,11 @@ export function refineFountainPlanting(source) {
       const x = Math.cos(heading)*radius, y = Math.sin(heading)*radius
       const yaw = heading*180/Math.PI
       const flowers = sample(index,94) > .31
-      lines.push(plant(`trail_${index}`, [x,y,z], [.26,.28,.18+drop*.20],
-        flowers ? bloom(Math.floor(sample(index,95)*3)) : leaf(1), { detail:1, tilt:22*side, yaw }))
-      for (let j = 0; j < 3; j++) {
-        lines.push(plant(`trail_tip_${index}_${j}`, [x+(sample(index,j+101)-.5)*.39,y+(sample(index,j+111)-.5)*.39,z+.12-j*.16],
-          [.105,.071,.027], flowers ? bloom(1+j%3) : leaf(1+j%3), { tilt:50+j*28,yaw:yaw+j*79 }))
+      lines.push(plant(`trail_${index}`, [x,y,z], [.09,.16,.17+drop*.17],
+        leaf(1), { tilt:39*side, yaw }))
+      for (let j = 0; j < 5; j++) {
+        lines.push(plant(`trail_tip_${index}_${j}`, [x+(sample(index,j+101)-.5)*.42,y+(sample(index,j+111)-.5)*.42,z+.14-j*.10],
+          [.14,.094,.037], flowers ? bloom(1+j%3) : leaf(1+j%3), { tilt:50+j*28,yaw:yaw+j*79, blade:true }))
       }
     }
   }
