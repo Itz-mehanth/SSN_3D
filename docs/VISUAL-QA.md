@@ -87,6 +87,20 @@ npm.cmd run assets:validate
 npx.cmd --no-install playwright test apps/web/tests/capture.spec.mjs apps/web/tests/graphics-recovery.spec.mjs apps/web/tests/rideables.spec.mjs
 ```
 
+## Social overlays
+
+Chrome in Low graphics verified the Friends → Emotes → Chat flow at the Library, then switched into Settings and back. The test used local multiplayer and synthetic bilingual chat text. The draft survived, typing did not feed movement, Escape restored focus to the chat button, and walking controls became active again. The short-landscape panel sits clear of the right-side walk buttons.
+
+The production web build, all three focused browser tests (overlays, local multiplayer and graphics recovery), and ten focused Capture and multiplayer integration tests passed. The graphics test now waits for the old canvas to detach before judging its replacement. Real phone keyboards and hosted multiplayer remain unverified.
+
+- [844 × 390 landscape chat](../reports/visual-qa/social-overlays/chat-844x390.png)
+- [390 × 844 portrait chat](../reports/visual-qa/social-overlays/chat-390x844.png)
+
+```powershell
+npm.cmd run build:demo --workspace @ssn-world/web
+npx.cmd --no-install playwright test apps/web/tests/social-overlays.spec.mjs apps/web/tests/multiplayer.spec.mjs
+```
+
 ## Browser walkthrough
 
 The final Chrome run used the actual demo build. It exited the original car, mounted and rode the bicycle, braked, dismounted, and mounted the motorcycle. It verified that the parked bicycle kept its position. At 390 × 844, the run checked ignition, simultaneous acceleration and steering, no text selection, and no horizontal overflow.

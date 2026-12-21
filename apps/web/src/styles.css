@@ -410,6 +410,16 @@ h1 span { display: block; }
 .ssn-chat-msg strong{font-size:11px;color:#5a4983}
 .ssn-chat-msg span{font-size:13px;word-break:break-word}
 .ssn-chat-input-row{display:flex;gap:6px}
+@media (orientation:landscape) and (max-height:500px) {
+  .ssn-chat-panel {
+    left:max(12px, env(safe-area-inset-left));
+    right:auto;
+    max-height:calc(100dvh - 192px);
+    gap:6px;
+    padding:10px;
+  }
+  .ssn-chat-panel .ssn-chat-input-row { flex-shrink:0; }
+}
 .ssn-chat-input-row input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid #e2dced;background:#fff;color:#252333;font:500 13px system-ui}
 .ssn-empty{font-size:12px;color:#726b83;margin:4px 0}
 .ssn-list{display:flex;flex-direction:column;gap:6px}

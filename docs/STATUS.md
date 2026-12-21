@@ -10,6 +10,10 @@ The campus viewer includes a drivable compact car, walkable free-roam mode, and 
 
 The merged baseline includes the rideables, reference-guided Library and CDC approaches, and the fountain planting pass. The local work fixed Capture's failed offline module lookup and added rendered-frame checks for orientation changes and graphics restart. Drive controls now use an anchored vehicle action, compact thumb controls and icon-only visible actions. The geometry audit retains prior survey limitations. [Backlog](../TODO.md#local-audit-and-verified-slices) · [Browser evidence](VISUAL-QA.md#p0-backlog-verification)
 
+## Social overlays
+
+Social menus now share a selection, and settings, photo mode and wardrobe dismiss the active social panel while retaining its draft. Short-landscape chat aligns left to keep the right-side walking buttons visible. The local browser check covers panel switches, focused input, Escape and two phone viewports. Hardware keyboard behavior and hosted multiplayer moderation still need testing. [Browser evidence](VISUAL-QA.md#social-overlays)
+
 ## Local car, bicycle and motorcycle walkthrough
 
 The street scene now keeps independent positions for the original car and the two Sculta rideables while switching. A Chrome walkthrough drove the bicycle, parked it, then mounted the motorcycle and verified ignition and simultaneous touch steering and acceleration at 390 × 844. Strict asset export, the web demo build, standalone world verification and all 20 integration checks passed after the cold normalization timeout was increased. The approved-dataset requirement still gates the public build.

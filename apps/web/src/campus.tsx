@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CampusScene, type CampusData, type MapView, type Place } from './campus-scene'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
@@ -7,7 +7,7 @@ import { useCampusAudio } from './campus-audio'
 import { MovementStick } from './movement-stick'
 import { DriveMap } from './drive-map'
 import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
-import { SocialHud } from './multiplayer/social-hud'
+import { SocialHud, type SocialPanel } from './multiplayer/social-hud'
 import { WardrobeModal } from './multiplayer/wardrobe-modal'
 import type { MultiplayerSnapshot } from './multiplayer/types'
 
@@ -165,7 +165,18 @@ export function CampusApp() {
   const [socialSnapshot, setSocialSnapshot] = useState<SocialSnapshot>(() => multiplayer.getSocialSnapshot())
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
-  const chatFocusedRef = useRef(false)
+  const [socialPanel, setSocialPanel] = useState<SocialPanel>(null)
+  const socialSuspended = settingsOpen || photoMode || wardrobeOpen || socialSnapshot.needsOnboarding
+  const inputBlocked = socialSuspended || socialPanel !== null || selectedPlayerId !== null
+  const selectPlayer = useCallback((id: string | null) => {
+    if (id) setSocialPanel(null)
+    setSelectedPlayerId(id)
+  }, [])
+  useEffect(() => {
+    if (!socialSuspended) return
+    setSocialPanel(null)
+    setSelectedPlayerId(null)
+  }, [socialSuspended])
 
   useEffect(() => {
     const unsub = multiplayer.subscribe(setMpSnapshot)
@@ -324,8 +335,11 @@ export function CampusApp() {
   }
 
   useEffect(() => {
+    if (driving) mapRef.current?.focus({ preventScroll: true })
+  }, [driving])
+
+  useEffect(() => {
     if (!driving) return
-    mapRef.current?.focus({ preventScroll: true })
     const input = driveControls.current
     const stage = stageRef.current
     const pointers = new Map<number, [number, number]>()
@@ -340,7 +354,7 @@ export function CampusApp() {
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
-      if (settingsOpen || photoMode || chatFocusedRef.current || wardrobeOpen || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
+      if (inputBlocked || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
       if (event.code === 'KeyF' && !event.repeat) { event.preventDefault(); input.punch = (input.punch ?? 0) + 1; return }
       if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); input.interact = (input.interact ?? 0) + 1; return }
       if (event.code === 'KeyI' && !event.repeat) { event.preventDefault(); input.ignition = (input.ignition ?? 0) + 1; return }
@@ -362,12 +376,12 @@ export function CampusApp() {
     const isDriveCanvas = (target: EventTarget | null): target is HTMLCanvasElement =>
       target instanceof HTMLCanvasElement && !target.closest('.drive-map-overlay')
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey || !isDriveCanvas(event.target)) return
+      if ((inputBlocked && !photoMode) || event.ctrlKey || event.metaKey || !isDriveCanvas(event.target)) return
       event.preventDefault()
       input.zoom += Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * 0.0015, 0.28)
     }
     const startDrag = (event: PointerEvent) => {
-      if (event.button !== 0 || !isDriveCanvas(event.target)) return
+      if ((inputBlocked && !photoMode) || event.button !== 0 || !isDriveCanvas(event.target)) return
       event.target.setPointerCapture(event.pointerId)
       pointers.set(event.pointerId, [event.clientX, event.clientY])
     }
@@ -410,7 +424,7 @@ export function CampusApp() {
       stage?.removeEventListener('lostpointercapture', endDrag)
       clear()
     }
-  }, [driving, settingsOpen, photoMode])
+  }, [driving, inputBlocked, photoMode])
 
   function pedal(label: string, direction: DriveAction, symbol?: ReactNode) {
     return <button type="button" aria-label={label} className={symbol ? "game-pedal" : undefined}
@@ -474,7 +488,7 @@ export function CampusApp() {
                 camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.position} walkEntry={destination?.walkEntry}
-                  multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={setSelectedPlayerId}
+                  multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
                   onZoom={setZoom} onDriveReport={setDrive} />
                 {driving && quality==='auto' && <AutoGraphics onChange={setAutoTier}/>}
                 <PhotoCapture request={photoRequest} onError={setPhotoError}/>
@@ -494,24 +508,18 @@ export function CampusApp() {
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?16:86,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>PERFORMANCE · {effectiveQuality.toUpperCase()}</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:!driving||metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{driving?(metrics.fps===null?'—':metrics.fps+' FPS'):'On demand'}</div><div>Frame: {driving&&metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && !settingsOpen && <button type="button" onClick={()=>{setSettingsTab('about');setSettingsOpen(true)}} style={{position:'absolute',top:16,left:16,zIndex:30,background:'#fff',color:'#252333',border:'1px solid #e8e5ee',borderRadius:16,padding:'10px 13px',boxShadow:'0 4px 18px #30204418',textAlign:'left',font:'600 12px system-ui'}}><span style={{display:'block',fontSize:14}}>SSN World <span style={{color:'#7661a4'}}>↗</span></span><span style={{display:'block',marginTop:4,color:'#726b83'}}>Open source · In development</span></button>}
             {!driving && !settingsOpen && <button type="button" aria-label="Explore campus on foot" onClick={()=>{driveControls.current.startOnFoot=true;setDestination(focus?.walkEntry ? focus : undefined);setDrive(idleDrive);setView('drive');setSettingsOpen(false)}} style={{position:'absolute',right:16,bottom:'max(20px, env(safe-area-inset-bottom))',zIndex:30,display:'flex',alignItems:'center',gap:12,padding:'10px 18px 10px 10px',border:'1px solid #fff',borderRadius:24,background:'#fff',color:'#252333',boxShadow:'0 8px 30px #30204430',font:'700 16px system-ui'}}><span style={{width:42,height:42,display:'grid',placeItems:'center',background:'#d9cdf9',borderRadius:15}}><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m12 8-3 6 5 3 2 5M9 14l-3 7M12 8l4 5h4M12 8l-6 3"/></svg></span>Explore <span aria-hidden="true">↗</span></button>}
-            {!settingsOpen && !photoMode && (
               <SocialHud
                 manager={multiplayer}
                 mpSnapshot={mpSnapshot}
                 social={socialSnapshot}
                 selectedPlayerId={selectedPlayerId}
-                onSelectPlayer={setSelectedPlayerId}
+                onSelectPlayer={selectPlayer}
                 onOpenWardrobe={() => setWardrobeOpen(true)}
-                onChatFocusChange={(focused) => {
-                  chatFocusedRef.current = focused
-                  if (focused) {
-                    driveControls.current.keys.clear()
-                    driveControls.current.touches.clear()
-                  }
-                }}
+                panel={socialPanel}
+                onPanelChange={setSocialPanel}
+                suspended={socialSuspended}
                 driving={driving}
               />
-            )}
             {(wardrobeOpen || socialSnapshot.needsOnboarding) && (
               <WardrobeModal
                 initial={multiplayer.getAppearance()}
@@ -554,6 +562,7 @@ export function CampusApp() {
                   .ssn-settings .ssn-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
                   .ssn-settings .ssn-close{width:40px;min-height:40px;padding:0;text-align:center;font-size:22px}
                   .ssn-settings .ssn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+                  .ssn-settings .ssn-view-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
                   .ssn-settings .ssn-grid button{text-align:center}
                   .ssn-settings .ssn-section{margin-top:20px}
                   .ssn-settings .ssn-label{display:block;color:#726b83;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:9px}
@@ -571,14 +580,14 @@ export function CampusApp() {
                 <div className="ssn-hero"><div><strong>Your campus.<br/>Your adventure.</strong><small>Explore beyond the classroom.</small></div><div className="ssn-hero-art"><CampusArt/></div></div>
                 <div className="ssn-grid"><button aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General</button><button aria-pressed={settingsTab==='places'} onClick={()=>setSettingsTab('places')}>Destinations</button><button aria-pressed={settingsTab==='challenges'} onClick={()=>setSettingsTab('challenges')} style={{gridColumn:'1 / -1'}}>Challenges · {completedChallenges}/{challenges.length}</button><button aria-pressed={settingsTab==='about'} onClick={()=>setSettingsTab('about')} style={{gridColumn:'1 / -1'}}>About &amp; Contribute</button></div>
                 {settingsTab==='general'?<>
-                  <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid">
+                  <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid ssn-view-grid">
                   {(['aerial','plan','landscape'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
                   </div></div>
                   <div className="ssn-section"><span className="ssn-label">Graphics quality</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>{(['auto','low','balanced','ultra'] as const).map(level=><button key={level} aria-pressed={quality===level} onClick={()=>{setAutoTier('low');setQuality(level)}}>{level[0].toUpperCase()+level.slice(1)}</button>)}</div><p style={{fontSize:12,color:'#726b83',margin:'8px 0 0'}}>{quality==='auto'?('Automatically adjusts during Explore. Current: '+effectiveQuality):quality==='low'?'Reduced resolution and no dynamic shadows.':quality==='ultra'?'Sharper rendering and high-resolution shadows.':'Balanced resolution and shadows for everyday devices.'}</p></div>
                   <div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time==='day'?'Morning':time[0].toUpperCase()+time.slice(1)}</button>)}</div></div>
                   {driving && <><div className="ssn-section">
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>setHaptics(v=>!v)} aria-pressed={haptics}>Vibration <span>{haptics?'On':'Off'}</span></button>
-                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{const input=driveControls.current;input.keys.clear();input.touches.clear();input.stick=undefined;input.sprint=false;setSettingsOpen(false);setPhotoMode(true)}}>Photography mode <span>↗</span></button><button className="ssn-row" onClick={()=>{recoverGraphics();setSettingsOpen(false)}}>Restart graphics <span>Low mode</span></button></div>
+                  <button className="ssn-row" onClick={()=>setShowMinimap(v=>!v)} aria-pressed={showMinimap}>Minimap <span>{showMinimap?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{setMetrics(null);setShowPerformance(v=>!v)}} aria-pressed={showPerformance}>Performance overlay <span>{showPerformance?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>{const input=driveControls.current;input.keys.clear();input.touches.clear();input.stick=undefined;input.sprint=false;setSettingsOpen(false);setPhotoMode(true)}}>Photography mode <span>↗</span></button><button className="ssn-row" onClick={()=>{recoverGraphics();setSettingsOpen(false)}}>Restart in Low mode</button></div>
                   <div className="ssn-section"><span className="ssn-label">Camera & vehicle</span><div className="ssn-grid"><button onClick={()=>{driveControls.current.zoom-=.24}}>Zoom +</button><button onClick={()=>{driveControls.current.zoom+=.24}}>Zoom −</button></div><button className="ssn-row" onClick={()=>{goTo();setSettingsOpen(false)}}>Reset vehicle <span>↻</span></button></div></>}
                   <div className="ssn-section"><span className="ssn-label">Display</span><button className="ssn-row" onClick={()=>{setView('aerial');setSelected(undefined);setReset(v=>v+1);setSettingsOpen(false)}}>Whole campus <span>↗</span></button><button className="ssn-row" onClick={()=>void toggleFullscreen()}>{expanded?'Exit fullscreen':'Fullscreen'} <span>⛶</span></button></div>
                 </>:settingsTab==='challenges'?<div className="ssn-section"><span className="ssn-label">Campus challenges</span><h2>{completedChallenges} / {challenges.length} completed</h2><p>Explore at your own pace. Your progress is saved on this device.</p>{challenges.map(c=><div key={c.id} style={{border:'1px solid #e8e5ee',borderRadius:16,padding:12,marginBottom:8,background:c.value>=c.target?'#edf4e8':'#fff'}}><strong>{c.name}</strong><p style={{fontSize:12,margin:'5px 0',color:'#726b83'}}>{c.description}</p><progress aria-label={c.name} value={Math.min(c.value,c.target)} max={c.target} style={{width:'100%',accentColor:c.value>=c.target?'#64883e':'#9683d4'}}/><span style={{fontSize:12,color:'#527b35'}}>{c.value>=c.target?'Completed':Math.floor(c.value)+' / '+c.target}</span></div>)}</div>:settingsTab==='about'?<div className="ssn-section">
@@ -600,7 +609,7 @@ export function CampusApp() {
               </aside>
             </>}
             {data && driving && (
-              <div className={`drive-hud${drive.rpm === undefined ? ' drive-hud-telemetry-only' : ''}`} hidden={drive.mode === "walk"}>
+              <div className={`drive-hud${drive.rpm === undefined ? ' drive-hud-telemetry-only' : ''}`} hidden={drive.mode === "walk"} inert={inputBlocked}>
                 <div className="drive-telemetry">
                   <div><strong data-testid="drive-speed">{drive.speed}</strong><span> km/h · {drive.vehicle ?? 'car'}</span></div>
                   <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
@@ -615,8 +624,8 @@ export function CampusApp() {
                   </svg><span className="drive-telemetry" data-testid="motorcycle-rpm">{drive.ignition ? drive.rpm.toLocaleString()+' rpm' : 'Off'}</span></button>}
               </div>
             )}
-            {data && driving && (drive.mode!=='walk'||drive.canEnter===true) && <button className="game-vehicle-action" style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}} type="button" disabled={drive.doorMoving||drive.canEnter===false} aria-label={drive.mode==='walk'?(drive.interactionVehicle&&drive.interactionVehicle!=='car'?'Mount '+drive.interactionVehicle:'Enter car'):(drive.vehicle&&drive.vehicle!=='car'?'Dismount '+drive.vehicle:'Exit car')} onClick={()=>{const input=driveControls.current;input.interact=(input.interact??0)+1;mapRef.current?.focus({preventScroll:true})}}><span className="game-action-disc"><svg viewBox="0 0 32 32" aria-hidden="true">{drive.mode==='walk'?<><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M5 13h22M16 16v12M5 13l11 5 11-5" fill="none" stroke="currentColor" strokeWidth="3"/></>:<><path d="M5 4h15v24H5z" fill="none" stroke="currentColor" strokeWidth="2.5"/><path d="M14 16h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="3"/></>}</svg></span></button>}
-            {data && driving && <div className="drive-touch-controls" aria-label="On-screen movement controls">
+            {data && driving && (drive.mode!=='walk'||drive.canEnter===true) && <button className="game-vehicle-action" inert={inputBlocked} style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}} type="button" disabled={drive.doorMoving||drive.canEnter===false} aria-label={drive.mode==='walk'?(drive.interactionVehicle&&drive.interactionVehicle!=='car'?'Mount '+drive.interactionVehicle:'Enter car'):(drive.vehicle&&drive.vehicle!=='car'?'Dismount '+drive.vehicle:'Exit car')} onClick={()=>{const input=driveControls.current;input.interact=(input.interact??0)+1;mapRef.current?.focus({preventScroll:true})}}><span className="game-action-disc"><svg viewBox="0 0 32 32" aria-hidden="true">{drive.mode==='walk'?<><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M5 13h22M16 16v12M5 13l11 5 11-5" fill="none" stroke="currentColor" strokeWidth="3"/></>:<><path d="M5 4h15v24H5z" fill="none" stroke="currentColor" strokeWidth="2.5"/><path d="M14 16h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="3"/></>}</svg></span></button>}
+            {data && driving && <div className="drive-touch-controls" inert={inputBlocked} aria-label="On-screen movement controls">
               {drive.mode==='walk'?<MovementStick controls={driveControls}/>:<><div className="game-steering">{pedal('Turn left','left',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 7 10 16l12 9M13 7 3 16l10 9"/></svg>)}{pedal('Turn right','right',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m10 7 12 9-12 9M19 7l10 9-10 9"/></svg>)}</div>
               <div className="game-pedals">{(!drive.vehicle || drive.vehicle==='car')&&pedal('Handbrake','handbrake',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><g transform="rotate(-25 17 12)"><rect x="10" y="3" width="14" height="17" rx="4"/><path d="M11 9h12M11 15h12M8 7v5m18-5v5M8 15v3m18-3v3"/></g><path d="M5 19c-4 5 7 5 3 11M15 22c-4 4 6 4 3 8"/></svg>)}{pedal('Brake','brake',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M14 2h5v13h8q3 0 3 4v24q0 3-3 3H5q-3 0-3-3V19q0-4 3-4h9z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{pedal('Accelerate','forward',<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M13 2h6v10h5q3 0 3 3v30H5V15q0-3 3-3h5z" fill="currentColor"/><path d="M9 23h14M9 29h14M9 35h14" stroke="#26352f" strokeWidth="2.5"/></svg>)}{(!drive.vehicle || drive.vehicle==='car')&&pedal('Reverse','reverse',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 12h13a7 7 0 0 1 0 14h-6M13 5l-7 7 7 7"/></svg>)}</div></>}
               {drive.mode==='walk'&&<div className="game-walk-actions"><button type="button" className="game-pedal" style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}} aria-label="Punch" onClick={()=>{const input=driveControls.current;input.punch=(input.punch??0)+1}}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 15V8a3 3 0 0 1 6 0v5-7a3 3 0 0 1 6 0v7-5a3 3 0 0 1 6 0v11c0 6-4 10-10 10h-3c-4 0-6-3-8-7l-3-6a3 3 0 0 1 5-3l5 5h7"/></svg></button>{pedal('Jump','brake',<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="17" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m16 10-2 10 8 3-3 6M14 20l-7 5-4-3M16 10l-7-5M16 10l8-6"/></svg>)}<button type="button" className="game-pedal" aria-label={sprintEnabled?'Disable sprint':'Enable sprint'} aria-pressed={sprintEnabled} style={sprintEnabled?{background:'#ffcb65',color:'#35264e',borderColor:'#fff0ce',boxShadow:'0 0 0 3px #ffcb6555'}:undefined} onClick={()=>{const enabled=!sprintLock.current;sprintLock.current=enabled;driveControls.current.sprint=enabled;setSprintEnabled(enabled)}}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="19" cy="5" r="3" fill="currentColor" stroke="none"/><path d="m17 10-6 8 8 4 3 7M11 18l-4 8H2M17 10l6 6 6-2M16 11l-7 1-4 5"/></svg></button></div>}

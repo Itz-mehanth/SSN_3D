@@ -3,7 +3,10 @@ import type { MultiplayerManager, SocialSnapshot } from './network'
 import { EMOTE_OPTIONS, type MultiplayerSnapshot } from './types'
 import type { ReportCategory } from './social-service'
 
-type PanelTab = 'chat' | 'nearby' | 'friends' | null
+export type SocialPanel = 'chat' | 'nearby' | 'friends' | 'emotes' | null
+const connectionLabels = {
+  offline: 'Offline', connecting: 'Connecting', reconnecting: 'Reconnecting', fallback: 'Solo mode',
+}
 
 export function SocialHud({
   manager,
@@ -12,7 +15,9 @@ export function SocialHud({
   selectedPlayerId,
   onSelectPlayer,
   onOpenWardrobe,
-  onChatFocusChange,
+  panel,
+  onPanelChange,
+  suspended,
   driving,
 }: {
   manager: MultiplayerManager
@@ -21,11 +26,13 @@ export function SocialHud({
   selectedPlayerId: string | null
   onSelectPlayer: (id: string | null) => void
   onOpenWardrobe: () => void
-  onChatFocusChange: (focused: boolean) => void
+  panel: SocialPanel
+  onPanelChange: (panel: SocialPanel) => void
+  suspended: boolean
   driving: boolean
 }) {
-  const [panel, setPanel] = useState<PanelTab>(null)
-  const [emoteOpen, setEmoteOpen] = useState(false)
+  const hud = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const [draft, setDraft] = useState('')
   const [chatError, setChatError] = useState<string | null>(null)
   const [reportCategory, setReportCategory] = useState<ReportCategory>('harassment')
@@ -81,6 +88,24 @@ export function SocialHud({
     [nearbyPlayers, selectedPlayerId],
   )
 
+  function setPanel(next: SocialPanel) {
+    if (next && document.activeElement instanceof HTMLElement) opener.current = document.activeElement
+    if (next) onSelectPlayer(null)
+    onPanelChange(next)
+    if (!next && panel) opener.current?.focus({ preventScroll: true })
+  }
+
+  useEffect(() => {
+    if (suspended || (!panel && !selectedPlayerId)) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || hud.current?.contains(event.target)) return
+      onPanelChange(null)
+      onSelectPlayer(null)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [panel, selectedPlayerId, suspended, onPanelChange, onSelectPlayer])
+
   useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => setToast(null), 2600)
@@ -88,25 +113,25 @@ export function SocialHud({
   }, [toast])
 
   useEffect(() => {
+    if (suspended) return
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
-      if (e.key === 'Enter' && !typing && driving) {
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"]')
+      const interactive = e.target instanceof HTMLElement && e.target.closest('button, a[href]')
+      if (e.key === 'Enter' && !typing && !interactive && driving) {
         e.preventDefault()
         setPanel('chat')
         window.setTimeout(() => inputRef.current?.focus(), 40)
       } else if (e.key === 'Escape') {
         setPanel(null)
-        setEmoteOpen(false)
         onSelectPlayer(null)
         setReportingId(null)
-        inputRef.current?.blur()
-      } else if ((e.key === 'b' || e.key === 'B') && !typing && driving) {
-        setEmoteOpen((v) => !v)
+      } else if ((e.key === 'b' || e.key === 'B') && !typing && driving && !e.repeat) {
+        setPanel(panel === 'emotes' ? null : 'emotes')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [driving, onSelectPlayer])
+  }, [driving, onSelectPlayer, onPanelChange, panel, suspended])
 
   const sendChat = () => {
     const res = manager.sendChatMessage(draft)
@@ -122,7 +147,7 @@ export function SocialHud({
   }
 
   return (
-    <>
+    <div ref={hud} hidden={suspended}>
       {toast && <div className="ssn-social-toast" role="status">{toast}</div>}
 
       <div className="ssn-social-bar" aria-label="Social controls">
@@ -130,10 +155,10 @@ export function SocialHud({
           type="button"
           className="mp-pill"
           style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}}
-          aria-label={mpSnapshot.status === "connected" ? `${mpSnapshot.onlineCount} online` : mpSnapshot.status}
+          aria-label={mpSnapshot.status === 'connected' ? `${mpSnapshot.onlineCount} online` : connectionLabels[mpSnapshot.status]}
           data-status={mpSnapshot.status}
           aria-pressed={panel === 'nearby'}
-          onClick={() => setPanel((p) => (p === 'nearby' ? null : 'nearby'))}
+          onClick={() => setPanel(panel === 'nearby' ? null : 'nearby')}
         >
           <span className="mp-dot" aria-hidden="true" />
           <span data-testid="mp-status-text">
@@ -150,7 +175,7 @@ export function SocialHud({
           className="ssn-social-icon"
           aria-label="Proximity chat"
           aria-pressed={panel === 'chat'}
-          onClick={() => setPanel((p) => (p === 'chat' ? null : 'chat'))}
+          onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5Z"/><path d="M8 11h8M8 15h5"/></svg>
         </button>
@@ -161,7 +186,7 @@ export function SocialHud({
           aria-label="Friends"
           aria-pressed={panel === 'friends'}
           onClick={() => {
-            setPanel((p) => (p === 'friends' ? null : 'friends'))
+            setPanel(panel === 'friends' ? null : 'friends')
             void manager.refreshSocialGraph()
           }}
         >
@@ -174,8 +199,8 @@ export function SocialHud({
             type="button"
             className="ssn-social-icon"
             aria-label="Emotes"
-            aria-pressed={emoteOpen}
-            onClick={() => setEmoteOpen((v) => !v)}
+            aria-pressed={panel === 'emotes'}
+            onClick={() => setPanel(panel === 'emotes' ? null : 'emotes')}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/></svg>
           </button>
@@ -191,7 +216,7 @@ export function SocialHud({
         </button>
       </div>
 
-      {emoteOpen && driving && (
+      {panel === 'emotes' && driving && (
         <div className="ssn-emote-wheel" role="menu" aria-label="Emote selector">
           {EMOTE_OPTIONS.map((em) => (
             <button
@@ -201,7 +226,7 @@ export function SocialHud({
               className="ssn-emote-btn"
               onClick={() => {
                 manager.triggerEmote(em.id)
-                setEmoteOpen(false)
+                setPanel(null)
                 setToast(`${em.icon} ${em.label}`)
               }}
             >
@@ -251,8 +276,6 @@ export function SocialHud({
               value={draft}
               maxLength={160}
               placeholder="Message nearby players…"
-              onFocus={() => onChatFocusChange(true)}
-              onBlur={() => onChatFocusChange(false)}
               onChange={(e) => {
                 setDraft(e.target.value)
                 setChatError(null)
@@ -450,6 +473,6 @@ export function SocialHud({
           )}
         </section>
       )}
-    </>
+    </div>
   )
 }
