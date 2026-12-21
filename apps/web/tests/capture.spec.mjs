@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-test('capture mobile offline survey and private export', async ({page,context})=>{
+import sharp from 'sharp'
+test('capture mobile offline survey and private export', async ({page,context}, testInfo)=>{
   await page.setViewportSize({width:390,height:844})
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({latitude:12.7517,longitude:80.1963,accuracy:5})
@@ -9,7 +10,8 @@ test('capture mobile offline survey and private export', async ({page,context})=
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   await page.locator('#sensors').click()
   await expect(page.locator('#gps')).toContainText('5.0')
-  await page.locator('#import').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/U2sAAAAASUVORK5CYII=','base64')})
+  const fixture = await sharp({ create: { width: 32, height: 24, channels: 3, background: '#4a7a68' } }).png().toBuffer()
+  await page.locator('#import').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:fixture})
   await expect(page.locator('#count')).toHaveText('1 photos')
   await page.locator('[data-tab=coverage]').click()
   await page.locator('#dimension').fill('Fixture width')
@@ -25,8 +27,14 @@ test('capture mobile offline survey and private export', async ({page,context})=
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
   await context.setOffline(true)
   await page.reload()
+  await expect(page.locator('#network')).toContainText('Offline')
+  await expect(page.locator('#count')).toHaveText('1 photos')
   await expect(page.locator('#cameraOn')).toBeEnabled()
   await page.locator('[data-tab=library]').click()
   await expect(page.locator('.photo')).toHaveCount(1)
+  await expect.poll(() => page.locator('.photo img').evaluate(image => image.naturalWidth)).toBe(32)
+  await page.screenshot({ path: testInfo.outputPath('offline-library.png') })
+  await page.locator('[data-tab=coverage]').click()
+  await expect(page.locator('#measures')).toContainText('3 m')
   expect(errors).toEqual([])
 })

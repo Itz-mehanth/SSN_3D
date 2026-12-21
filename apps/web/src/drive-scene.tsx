@@ -560,9 +560,11 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       })
     }
     const cameraYaw = heading - view.orbit
-    const planarDistance = Math.cos(view.pitch) * view.distance
-    const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * (ridden ? 2.4 : 7) * Math.cos(view.pitch) ** 4
-    cameraDesired.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot || ridden ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * view.distance),
+    const viewportLead = Math.min(1, size.width / Math.max(1, size.height))
+    const followDistance = onFoot ? view.distance : view.distance * (1 + (1 - viewportLead) * 0.6)
+    const planarDistance = Math.cos(view.pitch) * followDistance
+    const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * (ridden ? 2.4 : 7) * Math.cos(view.pitch) ** 4 * viewportLead
+    cameraDesired.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot || ridden ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * followDistance),
       pz - Math.cos(cameraYaw) * planarDistance)
     cameraOrigin.set(px, onFoot ? walkHeight(px,pz)+1.45 : rideHeight(px,pz)+1.15, pz)
     cameraDirection.copy(cameraDesired).sub(cameraOrigin)

@@ -6,6 +6,10 @@ The campus viewer includes a drivable compact car, walkable free-roam mode, and 
 
 `npm.cmd run dev -- --port 5173 --strictPort` rebuilt the local assets and served the campus. The rebuild reported 52 mapped footprints, 21 fitted exteriors, and 3,534 inventory-guided estimated trees. The first 1440 × 900 Chrome capture hit Playwright's screenshot timeout under SwiftShader. Follow-up captures used the Low graphics preset, so this review does not measure hardware rendering performance. `npm.cmd test` passed 15 of 16 checks. The campus integration test's `normalize-campus.mjs --check` subprocess exceeded its 120-second limit during the concurrent rebuild.
 
+## P0 backlog verification
+
+The merged baseline includes the rideables, reference-guided Library and CDC approaches, and the fountain planting pass. The local work fixed Capture's failed offline module lookup and added rendered-frame checks for orientation changes and graphics restart. Drive controls now use an anchored vehicle action, compact thumb controls and icon-only visible actions. The geometry audit retains prior survey limitations. [Backlog](../TODO.md#local-audit-and-verified-slices) · [Browser evidence](VISUAL-QA.md#p0-backlog-verification)
+
 ## Local car, bicycle and motorcycle walkthrough
 
 The street scene now keeps independent positions for the original car and the two Sculta rideables while switching. A Chrome walkthrough drove the bicycle, parked it, then mounted the motorcycle and verified ignition and simultaneous touch steering and acceleration at 390 × 844. Strict asset export, the web demo build, standalone world verification and all 20 integration checks passed after the cold normalization timeout was increased. The approved-dataset requirement still gates the public build.

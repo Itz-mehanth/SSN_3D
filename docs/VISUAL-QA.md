@@ -67,6 +67,26 @@ On the Low preset the matched entrance drew 273 calls on desktop and 188 in port
 
 With the dev server running, set `$env:SSN_CAPTURE_ZONE = 'fountain'` and run `node scripts/capture-reference-pilot.mjs`. The production browser smoke test loads the fountain GLB and checks entry, clearance at the basin, and return through the pergola.
 
+## P0 backlog verification
+
+- [Capture before the cache fix](../reports/visual-qa/backlog-p0/capture-before.png) and [offline library after reload](../reports/visual-qa/backlog-p0/capture-offline.png)
+- [Landscape](../reports/visual-qa/backlog-p0/desktop-landscape.png), [plan](../reports/visual-qa/backlog-p0/desktop-plan.png) and [walk after restarting WebGL at 844 × 390](../reports/visual-qa/backlog-p0/recovered-walk.png)
+- [Driving controls at 390 × 844](../reports/visual-qa/backlog-p0/car-portrait.png) and [at 844 × 390](../reports/visual-qa/backlog-p0/car-landscape.png)
+
+Capture previously loaded its shell offline and then failed on `app.mjs`. Vite returned `Vary: Origin` and the precache and module requests used different Origin headers. The fixed lookup applies only to the versioned Capture shell's public file list. Chrome confirmed the imported fixture image decoded after offline reload, the measurement persisted, and the private ZIP export still worked. Physical phone camera, compass, installation and eviction remain open.
+
+The WebGL test sampled rendered pixels before and after orientation changes and a forced context loss. It confirmed that a Low graphics restart repainted the campus. The rideables test measured control bounds and center hit targets at desktop, short landscape and portrait sizes. The narrower portrait chase camera reduces cropping while leaving the landscape camera unchanged. The motorcycle approach timed out twice in the browser batch and passed when rerun alone. The available frame samples were from Intel Iris Xe and vary with workload. These are browser checks on a desktop, with physical-device performance and resume still pending.
+
+Vercel's production alias reported `READY` from `main` at `adbe1de`. Chrome returned HTTP 200 for the world, campus dataset, and Capture page and rendered the campus. The local changes are ahead of that release. The approved dataset still gates the public build. [Public demo](https://ssn-3d.vercel.app/)
+
+```powershell
+npm.cmd run doctor
+npm.cmd run build:demo
+npm.cmd test
+npm.cmd run assets:validate
+npx.cmd --no-install playwright test apps/web/tests/capture.spec.mjs apps/web/tests/graphics-recovery.spec.mjs apps/web/tests/rideables.spec.mjs
+```
+
 ## Browser walkthrough
 
 The final Chrome run used the actual demo build. It exited the original car, mounted and rode the bicycle, braked, dismounted, and mounted the motorcycle. It verified that the parked bicycle kept its position. At 390 × 844, the run checked ignition, simultaneous acceleration and steering, no text selection, and no horizontal overflow.

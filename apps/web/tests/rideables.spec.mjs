@@ -10,8 +10,10 @@ const distance = ([x,z], [tx,tz]) => Math.hypot(tx-x,tz-z)
 async function approach(page, stage, id) {
   const destination = (await vehicles(stage)).find(vehicle => vehicle.id === id).position
   const mount = page.getByRole('button', { name: 'Mount '+id, exact: true })
+  const trace = []
   for (let attempt=0; attempt<12 && !await mount.isVisible(); attempt++) {
     const start = await position(stage)
+    trace.push(start)
     const heading = Number(await stage.getAttribute('data-walk-heading'))
     const dx = destination[0]-start[0], dz = destination[1]-start[1]
     const forward = Math.sin(heading)*dx + Math.cos(heading)*dz
@@ -37,7 +39,7 @@ async function approach(page, stage, id) {
     }
     expect(moved, `Walk from ${start} toward ${id} at ${destination}`).toBe(true)
   }
-  await expect(mount).toBeEnabled({timeout:30_000})
+  await expect(mount, `Approach ${id} at ${destination} from ${JSON.stringify(trace)}`).toBeEnabled({timeout:30_000})
   await mount.click()
   await expect(stage).toHaveAttribute('data-vehicle',id,{timeout:40_000})
 }
@@ -50,6 +52,21 @@ async function capture(page, path) {
   } finally {
     await session.detach()
   }
+}
+
+async function verifyControlLayout(page) {
+  const controls = page.locator('.drive-touch-controls button, .game-vehicle-action')
+  await expect.poll(() => controls.evaluateAll(buttons => {
+    const rects = buttons.map(button => button.getBoundingClientRect())
+    return rects.every((rect, index) => {
+      if (rect.width < 44 || rect.height < 44 || rect.left < 0 || rect.top < 0 ||
+        rect.right > innerWidth || rect.bottom > innerHeight) return false
+      const hit = document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2)
+      if (!buttons[index].contains(hit)) return false
+      return rects.slice(index+1).every(other => rect.right <= other.left || other.right <= rect.left ||
+        rect.bottom <= other.top || other.bottom <= rect.top)
+    })
+  })).toBe(true)
 }
 
 test('guest can ride, park and switch between the bicycle and motorcycle', async ({ page }, testInfo) => {
@@ -74,6 +91,13 @@ test('guest can ride, park and switch between the bicycle and motorcycle', async
   if (await skip.isVisible()) await skip.click()
   await expect(stage).toHaveAttribute('data-vehicle','car',{timeout:90_000})
   await expect(stage).toHaveAttribute('data-rideables',/motorcycle/,{timeout:30_000})
+  await expect(page.getByRole('status', { name: 'Loading SSN' })).toHaveCount(0)
+  for (const [width, height] of [[1440,900], [844,390], [390,844]]) {
+    await page.setViewportSize({ width, height })
+    await verifyControlLayout(page)
+    await capture(page,testInfo.outputPath(`car-controls-${width}x${height}.png`))
+  }
+  await page.setViewportSize({width:640,height:440})
   const frameMetrics = await page.evaluate(() => new Promise(resolve => {
     const gl = document.querySelector('.map-stage canvas')?.getContext('webgl2')
     const debug = gl?.getExtension('WEBGL_debug_renderer_info')
@@ -116,6 +140,7 @@ test('guest can ride, park and switch between the bicycle and motorcycle', async
   await page.setViewportSize({width:390,height:844})
   await expect(page.getByRole('button',{name:'Accelerate'})).toBeVisible()
   await expect(page.getByRole('button',{name:'Handbrake'})).toHaveCount(0)
+  await verifyControlLayout(page)
   const speedometer = await page.locator('.drive-hud').boundingBox()
   const topControls = await page.getByRole('button',{name:'Settings',exact:true}).boundingBox()
   expect(speedometer.y).toBeGreaterThan(topControls.y+topControls.height)

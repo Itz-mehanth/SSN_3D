@@ -290,7 +290,13 @@ h1 span { display: block; }
 }
 
 /* Explore HUD: non-overlapping navigation and thumb zones. */
-.game-stage { --hud-bg:rgba(24,43,36,.88); --hud-ink:#f5f6ee; --hud-edge:rgba(235,242,224,.32); }
+.game-stage {
+  --hud-bg:rgba(24,43,36,.88); --hud-ink:#f5f6ee; --hud-edge:rgba(235,242,224,.32);
+  --movement-size:52px;
+  --movement-gap:8px;
+  --movement-bottom:max(16px, calc(env(safe-area-inset-bottom) + 12px));
+  --movement-right:max(12px, env(safe-area-inset-right));
+}
 .game-stage .map-toolbar { display:flex; justify-content:space-between; gap:6px; }
 .game-stage .map-spot-controls.hotspot-picker { top:60px; left:12px; right:auto; width:190px; z-index:9; }
 .game-stage .hotspot-panel { left:0; right:auto; width:min(260px,calc(100vw - 30px)); }
@@ -298,10 +304,11 @@ h1 span { display: block; }
 .game-stage .drive-hud { position:absolute; left:12px; bottom:12px; display:grid; grid-template-columns:auto auto; align-items:center; gap:4px 12px; padding:9px 12px; border:1px solid var(--hud-edge); border-radius:14px; background:var(--hud-bg); color:var(--hud-ink); backdrop-filter:blur(8px); z-index:4; }
 .game-stage .drive-hud { top:12px; bottom:auto; grid-template-columns:1fr; font-variant-numeric:tabular-nums; }
 .game-stage .drive-hud[hidden] { display:none; }
+.game-stage .drive-telemetry,.game-stage .drive-hud-telemetry-only { position:absolute; width:1px; height:1px; padding:0; clip-path:inset(50%); overflow:hidden; white-space:nowrap; pointer-events:none; }
 @media(max-width:480px) {
   .game-stage .drive-hud { top:68px; }
 }
-.drive-ignition { display:flex; align-items:center; justify-content:flex-start; gap:6px; color:inherit; font:inherit; background:transparent; border:1px solid currentColor; border-radius:6px; padding:4px 7px; cursor:pointer; touch-action:manipulation; pointer-events:auto; }
+.drive-ignition { display:grid; place-items:center; width:44px; height:44px; color:inherit; background:transparent; border:1px solid currentColor; border-radius:10px; cursor:pointer; touch-action:manipulation; pointer-events:auto; }
 .drive-ignition[aria-pressed="true"] { color:#9aefb2; }
 .game-stage .drive-speed { gap:5px; }
 .game-stage .drive-speed strong { font-size:30px; font-weight:700; }
@@ -309,21 +316,18 @@ h1 span { display: block; }
 .game-stage [data-testid="drive-distance"] { grid-column:1/-1; }
 .game-stage .game-interact { border:1px solid var(--hud-edge); border-radius:9px; background:#e8eddf; color:#263f34; font:inherit; font-size:12px; font-weight:700; min-height:36px; padding:0 12px; }
 .game-stage .game-interact:disabled { opacity:.45; }
-.game-stage .drive-touch-controls { position:absolute; left:12px; right:12px; bottom:92px; display:flex; justify-content:space-between; align-items:end; pointer-events:none; z-index:3; }
-.game-steering,.game-pedals { display:flex; align-items:end; gap:10px; pointer-events:auto; }
+.game-stage .drive-touch-controls { position:absolute; left:max(12px, env(safe-area-inset-left)); right:var(--movement-right); bottom:var(--movement-bottom); display:flex; justify-content:space-between; align-items:end; pointer-events:none; z-index:3; }
+.game-steering,.game-pedals { display:flex; align-items:end; gap:var(--movement-gap); pointer-events:auto; }
 .game-stage .game-pedal,.game-stage .game-reset,.game-stage .drive-camera button { touch-action:none; user-select:none; display:grid; place-items:center; border:1px solid var(--hud-edge); background:var(--hud-bg); color:var(--hud-ink); border-radius:50%; font:600 24px/1 system-ui; box-shadow:0 3px 12px #0002; }
-.game-stage .game-pedal { width:52px; height:52px; }
-.game-stage .game-pedals .game-pedal:nth-child(2) { width:64px; height:64px; background:#395e46e8; }
+.game-stage .game-pedal { width:var(--movement-size); height:var(--movement-size); }
 .game-stage .game-pedal:active { background:#e1ebd8; color:#263f34; transform:scale(.94); }
 .game-stage .game-reset { position:absolute; right:12px; bottom:12px; width:40px; height:40px; font-size:20px; z-index:4; }
 .game-stage .drive-camera { bottom:12px; right:62px; padding:0; border:0; background:none; display:flex; gap:6px; }
 .game-stage .drive-camera button { width:40px; height:40px; font-size:19px; }
 @media(max-width:740px) {
+ .game-stage { --movement-size:44px; --movement-gap:6px; }
  .game-stage .map-spot-controls.hotspot-picker { top:105px; left:9px; width:min(155px,44%); }
  .game-stage .drive-map-overlay { top:105px; right:9px; width:min(145px,43%); }
- .game-stage .game-pedal { width:44px; height:44px; }
- .game-stage .game-pedals .game-pedal:nth-child(2) { width:54px; height:54px; }
- .game-stage .game-steering,.game-stage .game-pedals { gap:6px; }
  .game-stage .drive-hud { gap:3px 7px; padding:7px; }
  .game-stage .drive-speed strong { font-size:24px; }
  .game-stage .drive-camera { right:48px; gap:3px; }
@@ -332,7 +336,6 @@ h1 span { display: block; }
 @media(orientation:landscape) and (max-height:500px) {
  .game-stage .map-spot-controls.hotspot-picker { top:60px; left:12px; width:175px; }
  .game-stage .drive-map-overlay { top:60px; right:12px; width:clamp(120px,21%,180px); }
- .game-stage .drive-touch-controls { bottom:80px; }
 }
 
 .game-stage .game-audio {position:absolute;right:12px;top:calc(60px + clamp(125px,24%,220px) * .8 + 12px);z-index:5;border:1px solid var(--hud-edge);background:var(--hud-bg);color:var(--hud-ink);border-radius:20px;padding:7px 11px;font:600 11px system-ui;}
@@ -343,24 +346,24 @@ h1 span { display: block; }
 .game-stage .drive-hud .game-interact { pointer-events: auto; touch-action: manipulation; cursor: pointer; }
 .game-stage .drive-hud .game-interact:active:not(:disabled) { background: #b9d0b6; transform: scale(.97); }
 
-.game-stage .game-stick{position:absolute;left:18px;bottom:0;width:116px;height:116px;border-radius:50%;background:#172b2599;border:2px solid #e0eee65c;touch-action:none;pointer-events:auto;display:grid;place-items:center}
+.game-stage .game-stick{position:absolute;left:0;bottom:0;width:116px;height:116px;border-radius:50%;background:#172b2599;border:2px solid #e0eee65c;touch-action:none;pointer-events:auto;display:grid;place-items:center}
 .game-stick-thumb{width:48px;height:48px;border-radius:50%;background:#dce8dfb0;border:1px solid #fff8;pointer-events:none}
-.game-stage .game-walk-actions{position:absolute;right:18px;bottom:0;display:flex;gap:12px;align-items:center;pointer-events:auto}
+.game-stage .game-walk-actions{position:absolute;right:0;bottom:0;display:flex;gap:var(--movement-gap);align-items:center;pointer-events:auto}
 .game-stage .game-walk-actions button{touch-action:none}
 @media(max-height:500px){.game-stage .game-stick{width:100px;height:100px}.game-stick-thumb{width:40px;height:40px}}
 
 /* Explore HUD: translucent game controls, independent contextual vehicle action. */
-.game-stage .game-vehicle-action{position:absolute;z-index:8;right:19%;top:48%;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:0;color:white;font:700 11px/1.2 system-ui;letter-spacing:.08em;text-shadow:0 1px 4px #000;pointer-events:auto;touch-action:manipulation}
-.game-action-disc{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#111a1c80;border:1px solid #ffffff60}
+.game-stage .game-vehicle-action{position:absolute;z-index:8;right:var(--movement-right);bottom:calc(var(--movement-bottom) + var(--movement-size) + var(--movement-gap));background:none;border:0;padding:0;color:white;pointer-events:auto;touch-action:manipulation}
+.game-stage[data-mode="walk"] .game-vehicle-action{bottom:calc(var(--movement-bottom) + 3 * (var(--movement-size) + var(--movement-gap)))}
+.game-action-disc{display:grid;place-items:center;width:var(--movement-size);height:var(--movement-size);border-radius:50%;background:#111a1c80;border:1px solid #ffffff60}
 .game-action-disc svg{width:30px;height:30px}
 .game-stage .game-vehicle-action:disabled{opacity:.4}
 .game-stage .game-steering .game-pedal{background:#161c2090;border:2px solid #ffffff90;color:white;font-size:36px}
 .game-stage .game-pedals .game-pedal{background:#18221d66;border:1px solid #ffffff45;color:#fff;border-radius:12px}
-.game-stage .game-pedals .game-pedal svg{width:30px;height:44px}
+.game-stage .game-pedals .game-pedal svg{width:26px;height:34px}
 .game-stage .game-pedals .game-pedal:active,.game-stage .game-steering .game-pedal:active{background:#ffffff70}
 .game-stage .game-walk-actions{flex-direction:column;align-items:flex-end}
 .game-stage .game-walk-actions .game-pedal{background:#111a1c80;border:1px solid #ffffff60}
-@media(max-width:740px){.game-stage .game-vehicle-action{right:12%;top:52%}.game-action-disc{width:48px;height:48px}}
 
 .game-stage .game-lighting{position:absolute;z-index:7;right:12px;top:calc(50% - 36px);display:flex;align-items:center;gap:6px;border:1px solid #ffffff60;border-radius:24px;padding:7px 12px;background:#182a25b8;color:white;font:600 12px system-ui;touch-action:manipulation;pointer-events:auto}
 @media(orientation:landscape){.game-stage .game-lighting{top:12px;right:12px}}

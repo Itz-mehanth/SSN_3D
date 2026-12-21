@@ -600,10 +600,11 @@ export function CampusApp() {
               </aside>
             </>}
             {data && driving && (
-              <div className="drive-hud" hidden={drive.mode === "walk"}>
-                <div className="drive-speed"><strong data-testid="drive-speed">{drive.speed}</strong><span>km/h · {drive.vehicle ?? 'car'}</span></div>
-                
-                <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
+              <div className={`drive-hud${drive.rpm === undefined ? ' drive-hud-telemetry-only' : ''}`} hidden={drive.mode === "walk"}>
+                <div className="drive-telemetry">
+                  <div><strong data-testid="drive-speed">{drive.speed}</strong><span> km/h · {drive.vehicle ?? 'car'}</span></div>
+                  <span data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
+                </div>
                 {drive.rpm !== undefined && <button className="drive-ignition" type="button" aria-label="Motorcycle ignition"
                   aria-pressed={drive.ignition} onClick={() => {
                     const input = driveControls.current
@@ -611,7 +612,7 @@ export function CampusApp() {
                     mapRef.current?.focus({preventScroll:true})
                   }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="M12 3v9M7 6a8 8 0 1 0 10 0"/>
-                  </svg><span data-testid="motorcycle-rpm">{drive.ignition ? drive.rpm.toLocaleString()+' rpm' : 'Off'}</span></button>}
+                  </svg><span className="drive-telemetry" data-testid="motorcycle-rpm">{drive.ignition ? drive.rpm.toLocaleString()+' rpm' : 'Off'}</span></button>}
               </div>
             )}
             {data && driving && (drive.mode!=='walk'||drive.canEnter===true) && <button className="game-vehicle-action" style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}} type="button" disabled={drive.doorMoving||drive.canEnter===false} aria-label={drive.mode==='walk'?(drive.interactionVehicle&&drive.interactionVehicle!=='car'?'Mount '+drive.interactionVehicle:'Enter car'):(drive.vehicle&&drive.vehicle!=='car'?'Dismount '+drive.vehicle:'Exit car')} onClick={()=>{const input=driveControls.current;input.interact=(input.interact??0)+1;mapRef.current?.focus({preventScroll:true})}}><span className="game-action-disc"><svg viewBox="0 0 32 32" aria-hidden="true">{drive.mode==='walk'?<><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M5 13h22M16 16v12M5 13l11 5 11-5" fill="none" stroke="currentColor" strokeWidth="3"/></>:<><path d="M5 4h15v24H5z" fill="none" stroke="currentColor" strokeWidth="2.5"/><path d="M14 16h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="3"/></>}</svg></span></button>}
