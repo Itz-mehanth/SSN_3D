@@ -2,7 +2,7 @@
 
 **Explore SSN College of Engineering as an interactive, geographically grounded 3D campus.**
 
-[Live demo](https://ssn-3d.vercel.app/) · [Roadmap](#roadmap) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
+[Live demo](https://ssn-3d.vercel.app/) · [Roadmap](#roadmap) · [Contributor TODO](TODO.md) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
 
 ![Campus aerial overview](reports/visual-qa/phase-1-aerial.png)
 

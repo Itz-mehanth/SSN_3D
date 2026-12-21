@@ -23,3 +23,13 @@ references/landscape/
 docs/local-reference-kit/
 
 apps/web/public/brand/social-preview.png
+
+# Private SSN Capture data — keep exports outside the repo
+/private-capture/
+/ssn-campus-dataset/
+/data/surveys/
+/data/capture/
+/references/capture/
+ssn-capture-*.zip
+.env.local
+
