@@ -2,6 +2,12 @@ import { useMemo, useLayoutEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { PlayerCharacter, type PlayerPose } from './player-character'
 type Point = {x:number;z:number}
+const crowd=[
+  {avatar:'kenney-medium',skinId:'skater-masculine',shirtColor:'#2f6fb0'},{avatar:'kenney-feminine',skinId:'skater-feminine',shirtColor:'#1f7a5c'},
+  {avatar:'kenney-medium',skinId:'adventurer',shirtColor:'#8fb3dd'},{avatar:'kenney-feminine',skinId:'cyborg-feminine',shirtColor:'#d99a26'},
+  {avatar:'kenney-large',skinId:'criminal-masculine',shirtColor:'#4a7fb5'},{avatar:'kenney-feminine',skinId:'skater-feminine',shirtColor:'#b5452f'},
+  {avatar:'kenney-large',skinId:'skater-masculine',shirtColor:'#b8322a'},{avatar:'kenney-medium',skinId:'adventurer',shirtColor:'#e6e2d8'},
+] as const
 export function CampusPedestrians({spawn,fits,height,vehicle}:{
   spawn:Point;fits:(x:number,z:number)=>boolean;height:(x:number,z:number)=>number;
   vehicle:{current:Point|null}
@@ -46,5 +52,5 @@ export function CampusPedestrians({spawn,fits,height,vehicle}:{
       else{p.speed=0;a.heading=p.yaw+1.7;a.timer=1}
     }
   })
-  return <>{agents.map((a,i)=><PlayerCharacter key={i} pose={a.pose} avatar={i%2?'kenney-feminine':'kenney-medium'}/>)}</>
+  return <>{agents.map((a,i)=><PlayerCharacter key={i} pose={a.pose} {...crowd[i%crowd.length]}/>)}</>
 }

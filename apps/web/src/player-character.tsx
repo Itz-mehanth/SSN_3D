@@ -3,6 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import {
   AnimationMixer,
   Box3,
+  Color,
   Group,
   LoopOnce,
   LoopRepeat,
@@ -18,6 +19,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ActiveEmote, AvatarId, KenneySkinId } from './multiplayer/types'
 import { createRiderRig, type RiderPose } from './rider-pose'
+import { dress } from './outfits'
 
 export interface PlayerPose {
   x: number
@@ -66,12 +68,12 @@ function applyProceduralEmote(
   }
   switch (emote.emote) {
     case 'wave':
-      group.rotation.z = Math.sin(elapsed * 8) * 0.09
+      group.rotation.z = Math.sin(elapsed * 4) * 0.02
       group.rotation.x = 0
       group.position.y = 0
       break
     case 'greeting':
-      group.rotation.x = Math.sin(Math.min(1, elapsed / 1.1) * Math.PI) * 0.24
+      group.rotation.x = Math.sin(Math.min(1, elapsed / 1.1) * Math.PI) * 0.12
       group.rotation.z = 0
       group.position.y = 0
       break
@@ -81,8 +83,8 @@ function applyProceduralEmote(
       group.rotation.x = 0
       break
     case 'dance':
-      group.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.1
-      group.rotation.z = Math.sin(elapsed * 4) * 0.14
+      group.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.05
+      group.rotation.z = Math.sin(elapsed * 4) * 0.1
       group.rotation.x = Math.cos(elapsed * 4) * 0.06
       break
     case 'clap':
@@ -327,6 +329,10 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }
+    if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
+      const seconds = (Date.now() - p.emote.startedAt) / 1000, left = p.emote.durationMs / 1000 - seconds
+      if (left > 0) { root.current.updateMatrixWorld(true); rider.gesture(root.current, p.emote.emote, seconds, Math.min(1, seconds * 5, left * 4)) }
+    }
   })
   return (
     <group ref={root}>
@@ -341,10 +347,12 @@ function KenneyCharacter({
   pose,
   avatar,
   skinId,
+  shirtColor = shirt,
 }: {
   pose: RefObject<PlayerPose>
   avatar: Exclude<AvatarId, 'casual-hoodie'>
   skinId: KenneySkinId
+  shirtColor?: string
 }) {
   const base = `${import.meta.env.BASE_URL}characters/kenney/`
   const gltf = useLoader(GLTFLoader, `${base}models/${KENNEY_MODEL_FILES[avatar]}`)
@@ -355,16 +363,26 @@ function KenneyCharacter({
     `${base}animations/jump.glb`,
     `${base}animations/crouch.glb`,
   ])
-  const skinTexture = useLoader(TextureLoader, `${base}skins/${skinId}.png`)
+  const skinTexture = useLoader(TextureLoader, `${import.meta.env.BASE_URL}characters/students/${skinId}.webp`)
   const root = useRef<Group>(null)
   const bodyRef = useRef<Group>(null)
   const throttle = useRef(0)
 
-  const { model, material, mixer, actions } = useMemo(() => {
+  const tint = useMemo(() => ({ value: new Color() }), [])
+  tint.value.set(shirtColor)
+  const { model, material, mixer, actions, clothes } = useMemo(() => {
     skinTexture.flipY = false
     skinTexture.colorSpace = SRGBColorSpace
     skinTexture.needsUpdate = true
-    const mat = new MeshStandardMaterial({ map: skinTexture, roughness: 0.85, metalness: 0.04 })
+    skinTexture.anisotropy = 4
+    const mat = new MeshStandardMaterial({ map: skinTexture, roughness: 0.85 })
+    // Half-transparent texels mark cloth that takes the player's colour (see scripts/art/make-students.py).
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.cloth = tint
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cloth;')
+        .replace('#include <map_fragment>', 'vec4 texel = texture2D(map, vMapUv);\ndiffuseColor.rgb *= texel.rgb * mix(cloth, vec3(1.0), smoothstep(0.6, 0.9, texel.a));')
+    }
+    mat.customProgramCacheKey = () => 'student'
     const cloned = clone(gltf.scene)
     cloned.updateMatrixWorld(true)
     const bounds = new Box3().setFromObject(cloned)
@@ -380,6 +398,7 @@ function KenneyCharacter({
         node.receiveShadow = true
       }
     })
+    const clothes = dress(cloned, skinId, tint.value)
     const mixer = new AnimationMixer(cloned)
     const findClip = (src: typeof idleGltf, name: string) =>
       src.animations.find((clip) => clip.name.toLowerCase() === name.toLowerCase()) ??
@@ -391,8 +410,8 @@ function KenneyCharacter({
       jump: findClip(jumpGltf, 'jump'),
       crouch: findClip(crouchGltf, 'crouch'),
     }
-    return { model: cloned, material: mat, mixer, actions: map }
-  }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture])
+    return { model: cloned, material: mat, mixer, actions: map, clothes }
+  }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture, skinId, tint])
 
   const rider = useMemo(() => createRiderRig(model), [model])
   const currentAction = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
@@ -401,7 +420,8 @@ function KenneyCharacter({
     mixer.stopAllAction()
     mixer.uncacheRoot(model)
     material.dispose()
-  }, [mixer, model, material])
+    clothes.dispose()
+  }, [mixer, model, material, clothes])
 
   useFrame(({ camera }, dt) => {
     const p = pose.current
@@ -422,7 +442,7 @@ function KenneyCharacter({
     const targetClip =
       p.seated || emoteActive === 'sit'
         ? actions.crouch ?? actions.idle
-        : p.airborne || emoteActive === 'celebrate'
+        : p.airborne
           ? actions.jump ?? actions.idle
           : running.current
             ? actions.run ?? actions.walk ?? actions.idle
@@ -451,6 +471,10 @@ function KenneyCharacter({
     if (p.ride) rider.apply(root.current, p.ride)
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
+    }
+    if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
+      const seconds = (Date.now() - p.emote.startedAt) / 1000, left = p.emote.durationMs / 1000 - seconds
+      if (left > 0) { root.current.updateMatrixWorld(true); rider.gesture(root.current, p.emote.emote, seconds, Math.min(1, seconds * 5, left * 4)) }
     }
   })
 
@@ -493,12 +517,12 @@ export function PlayerCharacter({
   if (preview) {
     return avatar === 'casual-hoodie'
       ? <RiggedHoodieCharacter pose={pose} shirtColor={shirtColor} />
-      : <KenneyCharacter pose={pose} avatar={avatar} skinId={skinId} />
+      : <KenneyCharacter pose={pose} avatar={avatar} skinId={skinId} shirtColor={shirtColor} />
   }
   if (avatar !== 'casual-hoodie') {
     return (
       <Suspense fallback={<PrimitiveCharacter pose={pose} shirtColor={shirtColor} />}>
-        <KenneyCharacter pose={pose} avatar={avatar} skinId={skinId} />
+        <KenneyCharacter pose={pose} avatar={avatar} skinId={skinId} shirtColor={shirtColor} />
       </Suspense>
     )
   }
