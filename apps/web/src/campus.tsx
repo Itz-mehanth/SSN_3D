@@ -219,7 +219,7 @@ export function CampusApp() {
         const response = await fetch(datasetUrl, { signal: abort.signal })
         if (!response.ok) throw new Error(`Campus snapshot HTTP ${response.status}`)
         const snapshot: CampusData = await response.json()
-        Object.assign(snapshot, await worldObstacles())
+        Object.assign(snapshot, await worldObstacles(snapshot))
         if (abort.signal.aborted) return
         setData(snapshot)
       } catch {

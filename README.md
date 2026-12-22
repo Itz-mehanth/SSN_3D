@@ -18,11 +18,12 @@ We want students, alumni and prospective students to explore the campus virtuall
 | --- | --- |
 | Geographic foundation | Pinned OpenStreetMap snapshot, projected local-metre coordinates, candidate boundary, building footprints, roads, paths and open areas |
 | Campus viewer | Aerial, plan, landscape and driving modes; landmark selection and mobile controls |
-| Architecture | Eight supplied exterior models fitted provisionally: CDC, CSE, IT, Administration, Mechanical, Main Auditorium, ECE and Biomedical |
-| Landmarks | Sculta-built Water Fountain and Clock Tower |
+| Architecture | 61 buildings raised in the browser from mapped footprints, nine of them placed by eye |
+| Landmarks | Clock Tower, Water Fountain garden, main gate, library, cafe and open-air theatre |
 | Landscaping | CDC pilot, Vama Sundari Park, procedural palms, broadleaf trees, shrubs, grass and textured surfaces |
 | Vegetation expansion | Main Road depth bands, CSE/IT planting, cricket/football margins and thirteen supplementary internal road corridors; estimated placement |
-| Driving | Car, chase camera, minimap, hotspot navigation and collision checks against mapped obstacles |
+| Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
+| Campus life | Traffic, students who talk, six jobs, campus security, car radio, monsoon rain and a passing day |
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
 
@@ -39,8 +40,9 @@ The campus is generated in the browser from the mapped footprints: window bays, 
 | Clock tower at night | Water Fountain garden |
 | --- | --- |
 | ![Clock tower at night](reports/visual-qa/world-night.jpg) | ![Water Fountain garden](reports/visual-qa/world-fountain.jpg) |
+| ![Loading screen](reports/visual-qa/world-splash.jpg) | ![Driving in the rain](reports/visual-qa/world-drive.jpg) |
 
-Useful URL parameters: `?place=clock-tower`, `?light=sunset` or `?light=night`, `?view=drive`, and `?cam=x,y,z,tx,ty,tz` for an exact camera.
+Useful URL parameters: `?place=clock-tower`, `?light=sunset` or `?light=night`, `?weather=rain` or `?weather=clear`, `?view=drive`, and `?cam=x,y,z,tx,ty,tz` for an exact camera.
 
 ## Quick start
 
@@ -58,10 +60,10 @@ Open the URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script exe
 
 ### Controls
 
-- Aerial / Plan: pan, zoom and select landmarks.
-- Landscape: orbit the CDC, fountain and Clock Tower environments.
-- Drive: W/S accelerate/reverse, A/D steer, Space brake, R reset. Drag to orbit; scroll or pinch to zoom. Touch pedals and hotspot navigation are available in the controls overlay.
-- Ride: Walk up to the bicycle or motorcycle on the paved area beside the starting road. Press E or tap the interaction button to mount. Use W to pedal or accelerate, A/D to steer, and Space to brake. Stop before dismounting. Press I or tap the ignition button to toggle the motorcycle engine.
+- From the air: drag to look around, scroll or pinch to zoom, tap a label to visit it.
+- On foot: W A S D or arrows to move, Shift to run, Space to jump, E to get in or ride, T to talk, B for gestures.
+- Driving: W/S to go and reverse, A/D to steer, Space for the handbrake, G for the horn, Q for the radio, C for the camera.
+- Anywhere: M for the map, J for a nearby job, N to mute, H for the full list. Touch controls and gamepads are supported.
 - Direct driving URL: [/?view=drive](https://ssn-3d.vercel.app/?view=drive).
 
 ## Technology and architecture

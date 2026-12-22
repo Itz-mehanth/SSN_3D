@@ -176,7 +176,7 @@ export class CampusSound {
   step(surface: string | undefined, running: boolean) {
     this.left = !this.left
     const pan = this.ctx.createStereoPanner(); pan.pan.value = this.left ? -0.14 : 0.14; pan.connect(this.dry)
-    const v = (running ? 0.26 : 0.15) * (0.85 + Math.random() * 0.3)
+    const v = (running ? 0.4 : 0.26) * (0.85 + Math.random() * 0.3)
     if (surface === 'grass') { this.burst(1900 + Math.random() * 700, 0.13, v * 0.8, 'bandpass', pan); this.burst(240, 0.07, v * 0.7, 'lowpass', pan) }
     else { this.burst(170, 0.07, v * 1.5, 'lowpass', pan); this.burst(surface === 'paving' ? 2600 : 1700, 0.045, v * 0.55, 'bandpass', pan, 0.004); this.burst(950, 0.06, v * 0.4, 'bandpass', pan, running ? 0.05 : 0.09) }
   }
@@ -231,12 +231,12 @@ export class CampusSound {
     const slip = Math.max(0, (r.slipAngle ?? 0) - 0.12)
     this.ease(this.skid.gain, rolling > 2 ? Math.min(0.4, slip * rolling * 0.12 + (r.braking && rolling > 6 ? 0.12 : 0)) : 0, 0.06)
     const gust = 0.7 + 0.2 * Math.sin(t * 0.55) + 0.12 * Math.sin(t * 1.31 + 1)
-    this.ease(this.wind.gain, (0.16 + Math.min(0.3, speed * 0.018)) * gust, 0.4)
+    this.ease(this.wind.gain, (0.23 + Math.min(0.3, speed * 0.018)) * gust, 0.4)
 
     let canopy = 0
     if (r.position) for (const tree of this.trees) { const d = Math.hypot(tree.x - r.position[0], tree.z - r.position[1]); if (d < 24) canopy += 1 - d / 24 }
     canopy = Math.min(1, canopy / 7)
-    this.ease(this.leaves.gain, (0.008 + canopy * 0.05) * gust, 0.5)
+    this.ease(this.leaves.gain, (0.014 + canopy * 0.085) * gust, 0.5)
     this.ease(this.insects.gain, night ? 0.03 + canopy * 0.04 : canopy * 0.004, 0.8)
     const fountain = data?.scenicSpots.find((s) => s.id === 'water-fountain')
     if (fountain && r.position) {

@@ -19,6 +19,25 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | `materials.ts`, `sky.ts` | Ground, asphalt, paving, plaster, glass and water shaders; morning, sunset and night rigs |
 | `drone.tsx` | The orbit camera and its composed views |
 
+## The living campus
+
+`apps/web/src/life/` runs everything that moves by itself. The player, cars and crowd share one plain object (`live.ts`) that is updated every frame; anything the interface shows goes through a small store (`game.ts`).
+
+| File | Responsibility |
+| --- | --- |
+| `roads.ts`, `traffic-model.ts` | Road graph and routes from the mapped roads; cars that keep left, give way and overtake |
+| `crowd-model.ts` | Students who gather, stroll, look at you, move aside and talk |
+| `jobs.ts` | Auto driver, Beat the bell, Coffee run, College bus, Campus lap, Lost ID cards |
+| `voice.ts`, `voice-lines.json`, `public/voices/` | 160 recorded lines with subtitles, downloaded only when first spoken |
+| `radio.ts`, `campus-audio.ts` | Three radio stations and every engine, footstep, bird and horn, made in the browser; no audio files |
+| `effects.tsx`, `campus-life.tsx`, `hud-life.tsx` | Rain, tyre marks, markers, wiring and on-screen panels |
+
+Voices are generated offline with `scripts/art/make-voices.py` from `scripts/art/voice-script.txt`, using [Kokoro-82M](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0). Every character is invented; none is based on a real person. Character models are Kenney's (CC0) with outfits from `scripts/art/make-students.py`.
+
+## The loading screen
+
+The markup, styles and first paint live in `apps/web/index.html`, so it appears before any script loads. `splash.ts` feeds it real progress. Its picture is rendered from this same campus: `scripts/art/splash/render.sh` exports the clock tower, trees and student, path-traces them in Blender, and writes `apps/web/public/splash/`. The SSN lettering comes from `scripts/art/make-splash.py`.
+
 ## Change a building
 
 Edit its entry in `data/campus/world-extras.json`, then run `npm run data:normalize`.
@@ -30,7 +49,7 @@ Edit its entry in `data/campus/world-extras.json`, then run `npm run data:normal
 
 - **Mapped:** building footprints, road and path centrelines, the campus boundary, pitches, the reservoir and Old Mahabalipuram Road come from the pinned OpenStreetMap snapshot (ODbL) at one unit per metre.
 - **Estimated:** nine structures listed under `buildings` in `world-extras.json` are missing from OpenStreetMap and were placed by eye: School of Management, School of Law, the second Shiv Nadar University block, two staff blocks and four villas. Their ids start with `estimate/`. Mapping them in OpenStreetMap is the best fix.
-- **Estimated:** storey counts not tagged in OpenStreetMap, storey heights, window layouts, road widths, tree positions, soil clearings, the Thiruporur bypass, salt pans, and everything beyond the campus wall.
+- **Estimated:** storey counts not tagged in OpenStreetMap, storey heights, window layouts, road widths, tree positions, soil clearings, the Thiruporur bypass, salt pans, and everything beyond the campus wall, including the fields, distant towns, reed margins of the reservoir and the cars in the car park.
 - **Flat ground:** no elevation survey is available yet.
 - **From photographs:** the clock tower, gate, fountain garden, CDC front, hostels and academic facades follow the public galleries at [ssn.edu.in](https://www.ssn.edu.in/gallery/infrastructure/) for proportion, colour and character. No photograph is included in the repository or in any texture.
 
@@ -40,10 +59,11 @@ Measured with `?debug` at 1280 × 720 in software Chrome. The totals describe th
 
 | View | Tier | Draw calls | Triangles |
 | --- | --- | ---: | ---: |
-| Opening view | Balanced | 105 | 0.30 million |
-| Fountain garden | Balanced | 74 | 0.35 million |
-| Driving, start point | Balanced | 164 | 0.53 million |
-| Opening view, phone size | Low | 81 | 0.18 million |
-| Driving, phone size | Low | 132 | 0.27 million |
+| Opening view | Balanced | 112 | 0.35 million |
+| Fountain garden | Balanced | 76 | 0.39 million |
+| Driving, start point | Balanced | 206 | 0.62 million |
+| Driving, frames that redraw shadows | Balanced | 361 | 1.08 million |
+| Opening view, phone size | Low | 101 | 0.18 million |
+| Driving, phone size | Low | 141 | 0.23 million |
 
 The first visit downloads 2 to 3 MB before compression savings on code. Distant districts switch to simpler facades beyond 130 m, and the shadow map is reused in the air until the view moves. Auto quality starts from the hardware it finds, lowers resolution first, then steps down a tier if frames stay slow.

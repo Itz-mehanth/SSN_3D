@@ -55,8 +55,32 @@ export function loadWorld(compact: boolean) {
   return promise
 }
 
+const isForecourt = (p: Polygon) => p[0].every(([x, z]) => x > -75 && x < 8 && z > -30 && z < 52)
+interface Bay { x: number; z: number; yaw: number; paint: number; saloon: boolean; bay: boolean; car: boolean }
+/** Every marked bay on the forecourt and the car standing in it. Drawing and collision both read this list. */
+function parkingBays(data: Pick<CampusData, 'landscape' | 'routes'>): Bay[] {
+  const random = randomFrom('parking'), bays: Bay[] = []
+  const roads = data.routes.filter((r) => r.kind === 'road').flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [l[i], b, r.widthM / 2 + 0.75] as const)))
+  const nearRoad = (x: number, z: number, extra: number) => roads.some(([a, b, w]) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < w + extra
+  })
+  for (let i = 0; i < 16; i++) {
+    const x = -58 + i * 2.75, z = 30 - (i > 14 ? 3 : 0) + (i / 16) * -4, car = random() >= 0.2, paint = random()
+    if (!nearRoad(x, z, 1)) bays.push({ x, z, yaw: Math.PI / 2 + 0.06, paint, saloon: false, bay: false, car })
+  }
+  const yard = data.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons as Polygon[]).filter(isForecourt)
+  const inYard = (x: number, z: number) => yard.some((p) => { let hit = false; const r = p[0]; for (let i = 1; i < r.length; i++) if ((r[i - 1][1] > z) !== (r[i][1] > z) && x < r[i - 1][0] + (z - r[i - 1][1]) * (r[i][0] - r[i - 1][0]) / (r[i][1] - r[i - 1][1])) hit = !hit; return hit })
+  for (const [row, fill] of [[17.5, 0.62], [4.5, 0.74], [-1.2, 0.7], [-13, 0.55]]) for (let i = 0; i < 27; i++) {
+    const x = -66 + i * 2.7, z = row - i * 0.05, [stand, slide, face, skew, paint, kind] = Array.from({ length: 6 }, random)
+    if (![[-2, -3.2], [2, -3.2], [-2, 3.2], [2, 3.2]].every(([dx, dz]) => inYard(x + dx, z + dz)) || nearRoad(x, z, 1.5)) continue
+    bays.push({ x, z: z + (slide - 0.5) * 0.5, yaw: (face < 0.5 ? 1 : -1) * Math.PI / 2 + (skew - 0.5) * 0.06, paint, saloon: kind < 0.4, bay: true, car: stand < fill })
+  }
+  return bays
+}
+
 /** Everything the generated world adds that a visitor should not walk or drive through. */
-export async function worldObstacles(): Promise<{ solid: Polygon[]; trunks: P2[] }> {
+export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'routes'>): Promise<{ solid: Polygon[]; trunks: P2[] }> {
   const { world, forest } = await loadWorld(compactAssets())
   const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n)))
   const trunks: P2[] = []
@@ -66,7 +90,8 @@ export async function worldObstacles(): Promise<{ solid: Polygon[]; trunks: P2[]
   }
   const box = (x0: number, x1: number, z0: number, z1: number): Polygon => [[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]]
   const { from, to } = world.busBay
-  return { trunks, solid: [...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2)] }
+  return { trunks, solid: [...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
+    ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2))] }
 }
 /** Phones get the 1K foliage atlas whatever the tier. */
 export const compactAssets = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
@@ -197,7 +222,7 @@ export class CampusWorld extends Group {
     const slabs = own(pavingMaterial(this.shared, [0.5, 0.46, 0.39], 2.6, 'slab')), brick = own(pavingMaterial(this.shared, [0.52, 0.4, 0.3], 1.5, 'brick')), grooved = own(pavingMaterial(this.shared, [0.36, 0.33, 0.29], 2.2, 'grooved', -4))
     const surface = (kind: string) => data.landscape.surfaces.filter((s) => s.kind === kind).flatMap((s) => s.polygons)
     // The forecourt between the park and Administration doubles as the staff car park.
-    const paved = surface('paving'), forecourt = paved.filter((p) => p[0].every(([x, z]) => x > -75 && x < 8 && z > -30 && z < 52))
+    const paved = surface('paving'), forecourt = paved.filter(isForecourt)
     add(flat([...world.paths, ...paved.filter((p) => !forecourt.includes(p))], 0.2), slabs, { order: -7 })
     if (forecourt.length) add(flat(forecourt, 0.2), own(yardMaterial(this.shared)), { order: -7 })
     add(flat([...data.landscape.park.paths, ...(data.dividedRoad?.sidewalk ?? [])], 0.205), brick, { order: -6 })
@@ -387,16 +412,11 @@ export class CampusWorld extends Group {
     const bay = world.busBay
     for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
     // Staff cars on the paved forecourt between the park and Administration.
-    const random = randomFrom('parking'), paints = ['#e9e9e6', '#efeeea', '#b7babd', '#c3c6c8', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#24506f', '#8b8f92'].map(rgb)
-    for (let i = 0; i < 16; i++) { if (random() < 0.2) continue; const x = -58 + i * 2.75, z = 30 - (i > 14 ? 3 : 0) + (i / 16) * -4, d = district(x, z); if (!near(x, z, allRoads, 1)) landmarks.car(d.solid, d.glass, x, z, Math.PI / 2 + 0.06, paints[Math.floor(random() * paints.length)]) }
-    const yard = data.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons).filter((p) => p[0].every(([x, z]) => x > -75 && x < 8 && z > -30 && z < 52)) as Polygon[]
-    const inYard = (x: number, z: number) => yard.some((p) => { let hit = false; const r = p[0]; for (let i = 1; i < r.length; i++) if ((r[i - 1][1] > z) !== (r[i][1] > z) && x < r[i - 1][0] + (z - r[i - 1][1]) * (r[i][0] - r[i - 1][0]) / (r[i][1] - r[i - 1][1])) hit = !hit; return hit })
-    for (const [row, fill] of [[17.5, 0.62], [4.5, 0.74], [-1.2, 0.7], [-13, 0.55]]) for (let i = 0; i < 27; i++) {
-      const x = -66 + i * 2.7, z = row - i * 0.05
-      if (![[-2, -3.2], [2, -3.2], [-2, 3.2], [2, 3.2]].every(([dx, dz]) => inYard(x + dx, z + dz)) || near(x, z, allRoads, 1.5)) continue
+    const paints = ['#e9e9e6', '#efeeea', '#b7babd', '#c3c6c8', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#24506f', '#8b8f92'].map(rgb)
+    for (const { x, z, yaw, paint, saloon, bay, car } of parkingBays(data)) {
       const d = district(x, z)
-      for (const side of [-1.35, 1.35]) d.solid.quad([x + side - 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z + 2.3], [x + side - 0.05, 0.225, z + 2.3], rgb('#c9c5b8'), Surf.concrete, [0, 1, 0])
-      if (random() < fill * (low ? 0.6 : 1)) landmarks.car(d.solid, d.glass, x, z + (random() - 0.5) * 0.5, (random() < 0.5 ? 1 : -1) * Math.PI / 2 + (random() - 0.5) * 0.06, paints[Math.floor(random() * paints.length)], random() < 0.4)
+      if (bay) for (const side of [-1.35, 1.35]) d.solid.quad([x + side - 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z + 2.3], [x + side - 0.05, 0.225, z + 2.3], rgb('#c9c5b8'), Surf.concrete, [0, 1, 0])
+      if (car) landmarks.car(d.solid, d.glass, x, z, yaw, paints[Math.floor(paint * paints.length)], saloon)
     }
   }
 
