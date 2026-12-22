@@ -160,16 +160,29 @@ for (let pass = 0; pass < 2; pass++) {
 }
 const inside = plants.length
 // Beyond the wall: palmyra and thorn scrub, a coconut grove to the north, reeds along the reservoir.
-for (let i = 0; i < 24000 && plants.length < inside + 6500; i++) {
+for (let i = 0; i < 60000 && plants.length < inside + 9500; i++) {
   const a = rand() * 6.2832, d = Math.sqrt(rand()), x = Math.cos(a) * d * 1750, z = Math.sin(a) * d * 1350, roll = rand(), size = rand()
   if (inRing([x, z], boundary) || nearEdge(x, z, [[boundary]], 5) || inRing([x, z], close(lake)) || inRing([x, z], close(extras.saltPans))) continue
   if ([...highways, extras.bypass].some((l) => l.slice(1).some((b, j) => segDistance([x, z], l[j], b) < 16))) continue
   const grove = x > -420 && x < 120 && z < -230 && z > -480
   const kind = grove ? 'coconut' : roll < 0.42 ? 'scrub' : roll < 0.62 ? 'neem' : roll < 0.8 ? 'pungan' : roll < 0.9 ? 'coconut' : 'rain'
-  if (!grove && patch(x * 0.7, z * 0.7) + patch(z * 1.9, x * 1.6) * 0.6 < 0.35 && roll > 0.12) continue
+  // Bunds between the fields carry lines of trees; copses fill the damp corners.
+  const hedge = Math.abs(Math.sin(x * 0.026 + Math.sin(z * 0.011) * 1.4)) < 0.1 || Math.abs(Math.sin(z * 0.034 + Math.sin(x * 0.009) * 1.2)) < 0.1
+  if (!grove && !hedge && patch(x * 0.7, z * 0.7) + patch(z * 1.9, x * 1.6) * 0.6 < 0.35 && roll > 0.12) continue
   const height = kind === 'scrub' ? 2 + size * 2.5 : 6 + size * 7, crown = height * ({ scrub: 1.2, coconut: 0.55, rain: 1.1 }[kind] ?? 0.85)
   if (crowded(x, z, crown, 0.36)) continue
   insert({ x, z, height, crown, yaw: rand() * 6.283, species: S[kind] })
+}
+// The far plain: copses rather than trees, each drawn as one broad crown, thinning towards the horizon.
+const surroundings = plants.length
+for (let i = 0; i < 30000 && plants.length < surroundings + 3200; i++) {
+  const a = rand() * 6.2832, d = 1300 + 1950 * rand() ** 0.8, x = Math.cos(a) * d, z = Math.sin(a) * d, roll = rand(), size = rand()
+  if (Math.abs(x) > 3250 || Math.abs(z) > 3250 || Math.hypot(x / 1750, z / 1350) < 1 || inRing([x, z], close(lake)) || inRing([x, z], close(extras.saltPans))) continue
+  const hedge = Math.abs(Math.sin(x * 0.013 + Math.sin(z * 0.004) * 1.7)) < 0.09 || Math.abs(Math.sin(z * 0.016 + Math.sin(x * 0.005) * 1.4)) < 0.09
+  if (!hedge && patch(x * 0.21, z * 0.21) < 0.55) continue
+  const height = 7 + size * 6, crown = height * (1.5 + roll * 2.6)
+  if (crowded(x, z, crown, 0.3)) continue
+  insert({ x, z, height, crown, yaw: 0, species: S[roll < 0.5 ? 'pungan' : 'neem'] })
 }
 const bin = new Int16Array(plants.length * 6)
 plants.forEach((p, i) => bin.set([p.x * 10, p.z * 10, p.height * 100, p.crown * 100, p.yaw * 1000, p.species].map(Math.round), i * 6))
@@ -205,7 +218,7 @@ const trunks = canopy.length && plants.filter((p) => p.crown > 1.8).map((p) => `
 const cast = styled.map((b) => { const h = b.floors * 3.6; return [1, 0.8, 0.6, 0.4, 0.2].map((t) => `<path transform="translate(${-sun[0] * h * t},${-sun[1] * h * t})" d="${pathOf(b.polygons)}"/>`).join('') }).join('')
 const shade = svg(`<defs><filter id="a"><feGaussianBlur stdDeviation="0.9"/></filter><filter id="b"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
   <rect width="${W}" height="${H}" fill="#fff"/>
-  <g fill="#000" fill-opacity=".62" filter="url(#a)">${canopy}</g>
+  <g fill="#000" fill-opacity=".86" filter="url(#a)">${canopy}</g>
   <g fill="#000" fill-opacity=".3" filter="url(#b)">${trunks}</g>
   <path d="${pathOf(allFootprints)}" fill="#000" fill-opacity=".55" filter="url(#b)"/>`)
 const castMap = svg(`<defs><filter id="a"><feGaussianBlur stdDeviation="0.6"/></filter></defs><rect width="${W}" height="${H}" fill="#fff"/><g fill="#000" filter="url(#a)">${cast}</g>`)

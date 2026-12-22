@@ -242,16 +242,47 @@ export function coach(solid: Mesher, glass: Mesher, x: number, z: number, yaw: n
   for (const end of [-1, 1]) glass.quad(at(end * 5.47, 1.45, -1.05), at(end * 5.47, 1.45, 1.05), at(end * 5.47, 2.6, 1.05), at(end * 5.47, 2.6, -1.05), rgb('#1b242b'), 80 as 0, [c * end, 0, -s * end], undefined, [0, 0, 1, 1])
   for (const lx of [-3.4, 3.5]) for (const side of [-1, 1]) wheel(solid, at(lx, 0.65, side * 1.12), yaw, 0.48, 0.28)
 }
-function wheel(solid: Mesher, [x, y, z]: V3, yaw: number, r: number, w: number) {
+function wheel(solid: Mesher, [x, y, z]: V3, yaw: number, r: number, w: number, sides = 12) {
   const c = Math.cos(yaw), s = Math.sin(yaw)
   const at = (a: number, d: number, k = r): V3 => [x + Math.cos(a) * k * c + d * s, y + Math.sin(a) * k, z - Math.cos(a) * k * s + d * c]
-  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; solid.quad(at(a, -w / 2), at(b, -w / 2), at(b, w / 2), at(a, w / 2), black, Surf.concrete); for (const d of [-1, 1]) { solid.quad(at(a, d * w / 2, r * 0.55), at(a, d * w / 2), at(b, d * w / 2), at(b, d * w / 2, r * 0.55), black, Surf.concrete, [s * d, 0, c * d]); solid.quad(at(a, d * w / 2, 0), at(a, d * w / 2, r * 0.55), at(b, d * w / 2, r * 0.55), at(b, d * w / 2, 0), steel, Surf.metal, [s * d, 0, c * d]) } }
+  for (let i = 0; i < sides; i++) { const a = i / sides * TAU, b = (i + 1) / sides * TAU; solid.quad(at(a, -w / 2), at(b, -w / 2), at(b, w / 2), at(a, w / 2), black, Surf.concrete); for (const d of [-1, 1]) { solid.quad(at(a, d * w / 2, r * 0.55), at(a, d * w / 2), at(b, d * w / 2), at(b, d * w / 2, r * 0.55), black, Surf.concrete, [s * d, 0, c * d]); solid.quad(at(a, d * w / 2, 0), at(a, d * w / 2, r * 0.55), at(b, d * w / 2, r * 0.55), at(b, d * w / 2, 0), steel, Surf.metal, [s * d, 0, c * d]) } }
 }
-export function car(solid: Mesher, glass: Mesher, x: number, z: number, yaw: number, body: V3) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), at = (lx: number, y: number, lz: number): V3 => [x + lx * c + lz * s, y, z - lx * s + lz * c]
-  const loft = (rows: [number, number, number, number][], color: V3, g = false) => { for (let i = 1; i < rows.length; i++) { const [y0, f0, b0, w0] = rows[i - 1], [y1, f1, b1, w1] = rows[i], t = g ? glass : solid, id = (g ? 100 : Surf.metal) as 0; const q = (a: V3, b: V3, d: V3, e: V3, n: V3) => t.quad(a, b, d, e, color, id, n, undefined, [0, 0, 1, 1]); for (const k of [-1, 1]) q(at(-b0, y0, k * w0), at(f0, y0, k * w0), at(f1, y1, k * w1), at(-b1, y1, k * w1), [s * k * 0.96, 0.25, c * k * 0.96]); q(at(f0, y0, -w0), at(f0, y0, w0), at(f1, y1, w1), at(f1, y1, -w1), [c * 0.75, 0.6, -s * 0.75]); q(at(-b0, y0, -w0), at(-b0, y0, w0), at(-b1, y1, w1), at(-b1, y1, -w1), [-c * 0.8, 0.5, s * 0.8]) } const [y, f, b, w] = rows.at(-1)!; solid.quad(at(-b, y, -w), at(f, y, -w), at(f, y, w), at(-b, y, w), color === body || g ? body : color, Surf.metal, [0, 1, 0]) }
-  loft([[0.35, 1.95, 1.85, 0.8], [0.62, 2.0, 1.92, 0.86], [0.92, 1.85, 1.88, 0.82]], body)
-  loft([[0.92, 0.95, 1.65, 0.76], [1.45, 0.25, 1.15, 0.62]], rgb('#141a20'), true)
-  for (const lx of [-1.2, 1.25]) for (const k of [-1, 1]) wheel(solid, at(lx, 0.46, k * 0.75), yaw, 0.3, 0.2)
+/** A parked hatchback or saloon: sections along the body, a glazed cabin with real pillars, lamps and plates. */
+export function car(solid: Mesher, glass: Mesher, x: number, z: number, yaw: number, body: V3, saloon = false) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (lx: number, y: number, lz: number): V3 => [x + lx * c + lz * s, y + 0.2, z - lx * s + lz * c]
+  const dir = (lx: number, y: number, lz: number): V3 => [lx * c + lz * s, y, -lx * s + lz * c]
+  const tail = saloon ? -2.2 : -1.9, trim = rgb('#1b1c1e'), tint = rgb('#12181d')
+  // x, underside, beltline, half width
+  const body0: [number, number, number, number][] = [[tail - 0.06, 0.36, 0.72, 0.7], [tail + 0.06, 0.24, saloon ? 0.88 : 0.93, 0.79], [-1.1, 0.22, 0.93, 0.85], [0.95, 0.22, 0.89, 0.85], [1.65, 0.24, 0.78, 0.82], [1.94, 0.3, 0.6, 0.7]]
+  for (let i = 1; i < body0.length; i++) {
+    const [x0, b0, t0, w0] = body0[i - 1], [x1, b1, t1, w1] = body0[i]
+    for (const k of [-1, 1]) {
+      const m0 = b0 + (t0 - b0) * 0.62, m1 = b1 + (t1 - b1) * 0.62
+      solid.quad(at(x0, b0, k * w0 * 0.96), at(x1, b1, k * w1 * 0.96), at(x1, b1 + 0.1, k * w1), at(x0, b0 + 0.1, k * w0), trim, Surf.metal, dir(0, -0.2, k))
+      solid.quad(at(x0, b0 + 0.1, k * w0), at(x1, b1 + 0.1, k * w1), at(x1, m1, k * w1), at(x0, m0, k * w0), body, Surf.metal, dir(0, -0.05, k))
+      solid.quad(at(x0, m0, k * w0), at(x1, m1, k * w1), at(x1, t1, k * w1 * 0.93), at(x0, t0, k * w0 * 0.93), body, Surf.metal, dir(0, 0.42, k * 0.9))
+    }
+    solid.quad(at(x0, t0, -w0 * 0.93), at(x1, t1, -w1 * 0.93), at(x1, t1, w1 * 0.93), at(x0, t0, w0 * 0.93), body, Surf.metal, dir(i === 5 ? 0.45 : i === 1 ? -0.4 : 0.06, 0.95, 0))
+  }
+  for (const [e, n] of [[0, -1], [5, 1]] as const) {
+    const [ex, b, t, w] = body0[e]
+    solid.quad(at(ex, b, -w), at(ex, b, w), at(ex, t, w * 0.95), at(ex, t, -w * 0.95), body, Surf.metal, dir(n, 0.15, 0))
+    solid.quad(at(ex + n * 0.012, b, -w * 0.8), at(ex + n * 0.012, b, w * 0.8), at(ex + n * 0.012, b + 0.13, w * 0.8), at(ex + n * 0.012, b + 0.13, -w * 0.8), trim, Surf.metal, dir(n, 0, 0))
+    solid.quad(at(ex + n * 0.02, b + 0.15, -0.25), at(ex + n * 0.02, b + 0.15, 0.25), at(ex + n * 0.02, b + 0.25, 0.25), at(ex + n * 0.02, b + 0.25, -0.25), white, Surf.metal, dir(n, 0, 0))
+    for (const k of [-1, 1]) solid.quad(at(ex + n * 0.015, t - 0.14, k * w * 0.94), at(ex + n * 0.015, t - 0.14, k * w * 0.52), at(ex + n * 0.015, t - 0.02, k * w * 0.55), at(ex + n * 0.015, t - 0.02, k * w * 0.94), rgb(n > 0 ? '#dfe5e8' : '#8d1512'), Surf.metal, dir(n, 0.1, 0))
+  }
+  // Cabin: glass set between body-coloured pillars, roof on top.
+  const rearBase = saloon ? -1.5 : tail + 0.16, rearTop = saloon ? -0.95 : tail + 0.52, frontBase = 1.02, frontTop = 0.22, belt = 0.9, top = 1.36, wb = 0.78, wt = 0.6
+  glass.quad(at(frontBase, belt, -wb * 0.95), at(frontBase, belt, wb * 0.95), at(frontTop, top, wt * 0.95), at(frontTop, top, -wt * 0.95), tint, 100 as 0, dir(0.55, 0.83, 0), undefined, [0, 0, 1, 1])
+  glass.quad(at(rearBase, belt, -wb * 0.95), at(rearBase, belt, wb * 0.95), at(rearTop, top, wt * 0.95), at(rearTop, top, -wt * 0.95), tint, 100 as 0, dir(-0.75, 0.66, 0), undefined, [0, 0, 1, 1])
+  for (const k of [-1, 1]) {
+    glass.quad(at(rearBase, belt, k * wb), at(frontBase, belt, k * wb), at(frontTop, top, k * wt), at(rearTop, top, k * wt), tint, 100 as 0, dir(0, 0.36, k * 0.93), undefined, [0, 0, 1, 1])
+    const pillar = (a: number, b: number, w: number) => solid.quad(at(a, belt, k * (wb + 0.008)), at(a + w, belt, k * (wb + 0.008)), at(b + w * 0.8, top, k * (wt + 0.008)), at(b, top, k * (wt + 0.008)), body, Surf.metal, dir(0, 0.36, k * 0.93))
+    pillar(rearBase, rearTop, 0.2); pillar(-0.32, -0.36, 0.09); pillar(frontBase - 0.09, frontTop - 0.08, 0.09)
+    solid.quad(at(rearTop, top, k * (wt + 0.005)), at(frontTop, top, k * (wt + 0.005)), at(frontTop - 0.06, top + 0.06, k * wt * 0.86), at(rearTop + 0.06, top + 0.06, k * wt * 0.86), body, Surf.metal, dir(0, 0.8, k * 0.6))
+    solid.quad(at(0.72, belt + 0.04, k * 0.8), at(0.86, belt + 0.04, k * 0.8), at(0.86, belt + 0.17, k * 0.97), at(0.72, belt + 0.17, k * 0.97), body, Surf.metal, dir(-0.6, 0.6, k * 0.4))
+  }
+  solid.quad(at(rearTop + 0.06, top + 0.06, -wt * 0.86), at(frontTop - 0.06, top + 0.06, -wt * 0.86), at(frontTop - 0.06, top + 0.06, wt * 0.86), at(rearTop + 0.06, top + 0.06, wt * 0.86), body, Surf.metal, [0, 1, 0])
+  for (const lx of [tail + 0.68, 1.27]) for (const k of [-1, 1]) wheel(solid, at(lx, 0.29, k * 0.76), yaw, 0.29, 0.19, 9)
 }
 void hedge

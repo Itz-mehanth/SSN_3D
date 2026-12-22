@@ -8,9 +8,9 @@ import type { LightRig } from './sky'
 
 export interface ForestQuality { near: number; mid: number; far: number; impostorSize: number; budget: [number, number] }
 export const forestQuality: Record<'low' | 'balanced' | 'ultra', ForestQuality> = {
-  low: { near: 0, mid: 36, far: 1300, impostorSize: 128, budget: [0, 260] },
-  balanced: { near: 26, mid: 95, far: 2600, impostorSize: 256, budget: [150, 1100] },
-  ultra: { near: 48, mid: 170, far: 3600, impostorSize: 256, budget: [420, 2600] },
+  low: { near: 0, mid: 36, far: 2200, impostorSize: 128, budget: [0, 260] },
+  balanced: { near: 26, mid: 95, far: 3600, impostorSize: 256, budget: [150, 1100] },
+  ultra: { near: 48, mid: 170, far: 4400, impostorSize: 256, budget: [420, 2600] },
 }
 const CELL = 40
 const ELEVATIONS = [0.09, 0.52, 0.96, 1.45]
@@ -24,6 +24,22 @@ const windGlsl = /* glsl */ `
     return vec3(gust * .11, 0., cos(uWind * .75 + phase) * .07) * weight * weight;
   }`
 
+/**
+ * Colour of a crown as a camera sees it: Chennai's trees read as deep olive, not lawn green. Each tree leans
+ * towards one of four tones, and fine leaf noise breaks up the larger clusters the crowns are built from.
+ */
+const leafGlsl = /* glsl */ `
+  float leafHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float leafNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(leafHash(i), leafHash(i + vec2(1., 0.)), f.x), mix(leafHash(i + vec2(0., 1.)), leafHash(i + vec2(1., 1.)), f.x), f.y); }
+  vec3 leafTone(vec3 c, float tree, vec2 at) {
+    float l = dot(c, vec3(.2126, .7152, .0722)), warm = smoothstep(.02, .12, c.r - c.g * .92) + smoothstep(.02, .1, c.b - c.g * .8);
+    vec3 lean = tree < .34 ? vec3(.80, .80, .50) : tree < .62 ? vec3(.94, .88, .48) : tree < .88 ? vec3(.68, .72, .54) : vec3(1.22, .94, .46);
+    vec3 olive = mix(vec3(l), c, .84) * lean * (.72 + .42 * fract(tree * 17.3)) * 1.16 / (1. + l * 2.2);
+    float grain = leafNoise(at * 2.3) * .55 + leafNoise(at * 6.1) * .45;
+    // Blossom keeps its own colour; only the leaves are graded.
+    return mix(olive, c, clamp(warm, 0., 1.)) * (.34 + grain * grain * 2.3);
+  }`
+
 export interface ForestShared { atlas: Texture; wind: { value: number }; sun: { value: Vector3 }; sunLight: { value: Color } }
 
 /** Alpha-tested leaves with crown-shaped normals and light bleeding through from behind. */
@@ -31,12 +47,12 @@ export function foliageMaterial(shared: ForestShared, instanced = true) {
   const material = new MeshLambertMaterial({ map: shared.atlas, alphaTest: 0.42, side: DoubleSide })
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
-    shader.vertexShader = `attribute vec2 tone; varying vec2 vTone; varying vec3 vTint; ${windGlsl}\n` + shader.vertexShader
+    shader.vertexShader = `attribute vec2 tone; varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; ${windGlsl}\n` + shader.vertexShader
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-        vTone = tone; vTint = vec3(1.);
+        vTone = tone; vTint = vec3(1.); vTree = .2; vLeaf = position;
         ${instanced ? /* glsl */ `vec3 root = instanceMatrix[3].xyz;
         float h = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453);
-        vTint = mix(vec3(.82, .9, .74), vec3(1.16, 1.08, .95), h);` : ''}`)
+        vTree = h; vLeaf = (instanceMatrix * vec4(position, 0.)).xyz;` : ''}`)
       .replace('#include <project_vertex>', /* glsl */ `
         vec4 mvPosition = vec4(transformed, 1.);
         #ifdef USE_INSTANCING
@@ -45,8 +61,8 @@ export function foliageMaterial(shared: ForestShared, instanced = true) {
         #endif
         mvPosition = modelViewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;`)
-    shader.fragmentShader = 'varying vec2 vTone; varying vec3 vTint; uniform vec3 uSun; uniform vec3 uSunLight;\n' + shader.fragmentShader
-      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= vTint * vTone.x;')
+    shader.fragmentShader = `varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; uniform vec3 uSun; uniform vec3 uSunLight;\n${leafGlsl}\n` + shader.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = leafTone(diffuseColor.rgb, vTree, vLeaf.xz + vLeaf.y * vec2(.7, -.6)) * 1.35 * vTone.x;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         vec3 sunView = normalize((viewMatrix * vec4(uSun, 0.)).xyz);
@@ -115,7 +131,7 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
     vertexShader: /* glsl */ `
       attribute vec4 plant; // x, z, height, crown
       attribute vec3 kind; // species row, nominal height, nominal crown
-      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying vec3 vTint;
+      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan;
       ${windGlsl}
       #include <fog_pars_vertex>
       void main() {
@@ -138,27 +154,30 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         vec3 world = center + right * position.x * 2. * size.x + up * position.y * 2. * size.y;
         world += sway(vec3(plant.x, 0., plant.y), uv.y) * min(1.8, plant.z * .16);
         vRight = right; vUp = up; vToward = toward;
-        vTint = mix(vec3(.82, .9, .74), vec3(1.16, 1.08, .95), hash);
+        vTree = hash; vSpan = position.xy * 2. * size + hash * 40.;
         vec4 mvPosition = viewMatrix * vec4(world, 1.);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D map; uniform vec3 uSun, uSunLight, uFill, uGround;
-      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying vec3 vTint;
+      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan;
+      ${leafGlsl}
       #include <common>
       #include <fog_pars_fragment>
       void main() {
         vec2 grid = vec2(${ELEVATIONS.length * AZIMUTHS}., ${rows}.), q = clamp(vUv, .004, .996);
         vec4 t = mix(texture2D(map, (vCell + q) / grid), texture2D(map, (vCellB + q) / grid), vBlend);
         if (t.a < .38) discard;
-        vec3 tone = t.rgb / t.a; vec3 albedo = tone * tone * vTint;
+        vec3 tone = t.rgb / t.a; vec3 albedo = leafTone(tone * tone, vTree, vSpan);
         vec2 p = vUv * 2. - 1.;
         vec3 n = normalize(vRight * p.x * .9 + vUp * p.y * .7 + vToward * sqrt(max(.2, 1. - dot(p, p) * .75)) + vec3(0., .55, 0.));
-        float wrap = max((dot(n, uSun) + .22) / 1.22, 0.);
+        float wrap = max((dot(n, uSun) + .06) / 1.06, 0.); wrap *= .55 + .6 * wrap;
         float through = pow(max(dot(-vToward, uSun), 0.), 3.) * .4;
         vec3 light = uSunLight * (wrap + through * vec3(1.05, 1.15, .45)) + mix(uGround, uFill, n.y * .5 + .5);
-        gl_FragColor = vec4(albedo * vec3(.9, .96, .86) * light * RECIPROCAL_PI, 1.);
+        // Crowns shade themselves and their neighbours, so each one falls away into dark at its skirt.
+        float skirt = mix(.22, 1.06, smoothstep(-.85, .35, p.y + (1. - abs(p.x)) * .35));
+        gl_FragColor = vec4(albedo * light * skirt * RECIPROCAL_PI, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

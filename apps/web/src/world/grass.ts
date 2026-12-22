@@ -44,7 +44,7 @@ export class GrassField extends Mesh<InstancedBufferGeometry, MeshLambertMateria
           p.y *= tall;
           float gust = sin(uWind * 1.7 + at.x * .32 + at.y * .21) + .5 * sin(uWind * 3.7 + at.y * 1.7);
           p.xz += vec2(.06, .03) * gust * uv.y * position.y * tall * 4.;
-          vGrass = mix(vec3(.62, .78, .5), vec3(1.05, 1., .72), seed.w) * mix(.55, 1., position.y);
+          vGrass = mix(vec3(.50, .56, .42), vec3(.86, .74, .56), seed.w) * mix(.6, 1., position.y);
           transformed = p + vec3(at.x, .165, at.y);
           vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
           gl_Position = projectionMatrix * mvPosition;`)

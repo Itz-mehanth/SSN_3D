@@ -9,7 +9,8 @@ import { Forest, forestQuality, foliageMaterial, type ForestShared } from './for
 import { buildSpecies } from './tree-models'
 import { blendRig, createSky, rigs, skyEnvironment, type LightRig, type Lighting } from './sky'
 import { live } from '../life/live'
-import { architectureMaterial, asphaltMaterial, glassMaterial, pavingMaterial, terrainMaterial, waterMaterial, type GroundShared } from './materials'
+import { splashStep } from '../splash'
+import { architectureMaterial, asphaltMaterial, glassMaterial, marshMaterial, pavingMaterial, terrainMaterial, waterMaterial, yardMaterial, type GroundShared } from './materials'
 import { Mesher, Surf, rgb } from './mesher'
 import { raise, randomFrom, type P2, type Polygon, type Sign, type StyledBuilding } from './architecture'
 import * as landmarks from './landmarks'
@@ -39,13 +40,15 @@ export function loadWorld(compact: boolean) {
     t.anisotropy = compact ? 2 : 8
     return t
   }
+  let arrived = 0
+  const count = <T,>(promise: Promise<T>) => promise.then((value) => { splashStep(38 + ++arrived / 9 * 40); return value })
   const get = async (file: string) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r }
   const promise = Promise.all([
-    get('world/phase-1/world.json').then((r) => r.json() as Promise<WorldData>),
-    get('world/phase-1/forest.bin').then((r) => r.arrayBuffer()).then((b) => new Int16Array(b)),
-    texture(`world-art/foliage${compact ? '-1k' : ''}.webp`, false, true),
-    texture('world/phase-1/ground-cover.webp', false), texture('world/phase-1/ground-light.webp', false),
-    texture('world-art/ground-detail.webp', true), texture('world-art/asphalt.webp', true), texture('world-art/paving.webp', true), texture('world-art/water-n.webp', true),
+    count(get('world/phase-1/world.json').then((r) => r.json() as Promise<WorldData>)),
+    count(get('world/phase-1/forest.bin').then((r) => r.arrayBuffer()).then((b) => new Int16Array(b))),
+    count(texture(`world-art/foliage${compact ? '-1k' : ''}.webp`, false, true)),
+    count(texture('world/phase-1/ground-cover.webp', false)), count(texture('world/phase-1/ground-light.webp', false)),
+    count(texture('world-art/ground-detail.webp', true)), count(texture('world-art/asphalt.webp', true)), count(texture('world-art/paving.webp', true)), count(texture('world-art/water-n.webp', true)),
   ]).then(([world, forest, foliage, cover, light, detail, asphalt, paving, water]) => ({ world, forest, foliage, cover, light, detail, asphalt, paving, water }))
   cache = { quality: compact, promise }
   promise.catch(() => { cache = null })
@@ -86,6 +89,37 @@ function ribbon(line: P2[], half: number, y: number, side = 0) {
     m.quad(at(i - 1, -half), at(i, -half), at(i, half), at(i - 1, half), [1, 1, 1], 0, [0, 1, 0])
   }
   return m.build()
+}
+
+/**
+ * The surveyed outline of the lake, walked in short steps: water stops short of it by an uneven margin,
+ * and what lies between is mud and reeds. A few reed beds stand in the shallows.
+ */
+function shoreline(ring: P2[]) {
+  const line = ring.slice(0, -1), step = 9, outer: P2[] = [], water: P2[] = [], marsh: P2[] = [], beds: P2[][] = []
+  const wobble = (s: number, k: number) => Math.sin(s * 0.021 + k) * 0.5 + Math.sin(s * 0.057 + k * 2.1) * 0.3 + Math.sin(s * 0.13 + k * 4.7) * 0.2
+  const area = line.reduce((sum, a, i) => { const b = line[(i + 1) % line.length]; return sum + a[0] * b[1] - b[0] * a[1] }, 0), inward = area > 0 ? 1 : -1
+  let walked = 0
+  const smooth = (i: number, t: number): P2 => { // Catmull-Rom, so the shore has no corners
+    const p = [-1, 0, 1, 2].map((k) => line[(i + k + line.length) % line.length])
+    return [0, 1].map((c) => 0.5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t + (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t + (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t * t * t)) as P2
+  }
+  for (let i = 0; i < line.length; i++) {
+    const a = line[i], b = line[(i + 1) % line.length], length = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(length / step))
+    for (let k = 0; k < n; k++) {
+      const p = smooth(i, k / n), q = smooth(i, (k + 0.5) / n), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+      const nx = -(q[1] - p[1]) / l * inward, nz = (q[0] - p[0]) / l * inward, w = walked + k * step
+      const margin = 11 + wobble(w, 0) * 13 + Math.max(0, wobble(w * 0.6, 3)) * 16, back = 4 + wobble(w, 7) * 7
+      outer.push([p[0] - nx * back, p[1] - nz * back]); water.push([p[0] + nx * margin, p[1] + nz * margin]); marsh.push([p[0] + nx * (margin * 0.55 + wobble(w, 11) * 4), p[1] + nz * (margin * 0.55 + wobble(w, 11) * 4)])
+      if (wobble(w * 1.7, 5) > 0.62 && k % 3 === 0) {
+        const r = 5 + Math.abs(wobble(w, 9)) * 13, cx = p[0] + nx * (margin + r * 1.7 + 6), cz = p[1] + nz * (margin + r * 1.7 + 6)
+        beds.push(Array.from({ length: 15 }, (_, j) => { const t = j % 14 / 14 * Math.PI * 2, rr = r * (1 + wobble(j % 14 * 40, w) * 0.5), u = Math.cos(t) * rr * 1.9, v = Math.sin(t) * rr * 0.62; return [cx - nz * u + nx * v, cz + nx * u + nz * v] as P2 }))
+      }
+    }
+    walked += n * step
+  }
+  const close = (r: P2[]) => [...r, r[0]]
+  return { mud: [close(outer)], reeds: [close(outer), close(marsh)], water: [close(water)], beds: beds.map((b) => [b]) }
 }
 
 function signTexture(sign: Sign) {
@@ -162,7 +196,10 @@ export class CampusWorld extends Group {
     if (contextRoads.length) add(flat(contextRoads, 0.188), asphalt, { order: -9 })
     const slabs = own(pavingMaterial(this.shared, [0.5, 0.46, 0.39], 2.6, 'slab')), brick = own(pavingMaterial(this.shared, [0.52, 0.4, 0.3], 1.5, 'brick')), grooved = own(pavingMaterial(this.shared, [0.36, 0.33, 0.29], 2.2, 'grooved', -4))
     const surface = (kind: string) => data.landscape.surfaces.filter((s) => s.kind === kind).flatMap((s) => s.polygons)
-    add(flat([...world.paths, ...surface('paving')], 0.2), slabs, { order: -7 })
+    // The forecourt between the park and Administration doubles as the staff car park.
+    const paved = surface('paving'), forecourt = paved.filter((p) => p[0].every(([x, z]) => x > -75 && x < 8 && z > -30 && z < 52))
+    add(flat([...world.paths, ...paved.filter((p) => !forecourt.includes(p))], 0.2), slabs, { order: -7 })
+    if (forecourt.length) add(flat(forecourt, 0.2), own(yardMaterial(this.shared)), { order: -7 })
     add(flat([...data.landscape.park.paths, ...(data.dividedRoad?.sidewalk ?? [])], 0.205), brick, { order: -6 })
     add(flat(surface('grooved'), 0.215), grooved, { order: -5 })
     this.buildPitches(data, own, add)
@@ -261,7 +298,11 @@ export class CampusWorld extends Group {
   private buildSurroundings(world: WorldData, assets: Assets, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number; cast?: boolean }) => Mesh, low: boolean) {
     const lakeMaterial = own(waterMaterial(assets.water, this.time)), pans = own(waterMaterial(assets.water, this.time, '#7d9aa0'))
     for (const m of [lakeMaterial, pans]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -20 }
-    add(flat([[world.lake]], 0.24), lakeMaterial, { order: -6 })
+    const lake = shoreline(world.lake)
+    add(flat([lake.mud], 0.2), own(marshMaterial(this.shared, 'mud', -1)), { order: -9 })
+    add(flat([lake.reeds], 0.215), own(marshMaterial(this.shared, 'reeds', -2)), { order: -8 })
+    add(flat([lake.water], 0.24), lakeMaterial, { order: -6 })
+    add(flat(lake.beds, 0.3), own(marshMaterial(this.shared, 'reeds', -4)), { order: -5 })
     add(flat([[[...world.saltPans, world.saltPans[0]]]], 0.24), pans, { order: -6 })
     const highway = own(asphaltMaterial(this.shared)), paint = own(new MeshBasicMaterial({ color: '#d9d6c8', polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -30 }))
     for (const [line, half] of [...world.highways.map((l) => [l, 5.6] as const), [world.bypass, 7] as const]) {
@@ -283,6 +324,19 @@ export class CampusWorld extends Group {
       houses.setMatrixAt(i, matrix)
       houses.setColorAt(i, color.set(tones[Math.floor(random() * tones.length)]))
     }
+    // Kelambakkam, Siruseri and Thiruporur, seen as pale clusters through the haze.
+    const towns = low ? 0 : 900, far = new InstancedMesh(houses.geometry, houses.material, Math.max(1, towns)), pale = ['#efebe2', '#e6dfd0', '#d9dedd', '#f3f1ec', '#dccbb4', '#cfd5cf']
+    const centres = Array.from({ length: 26 }, (_, i) => { const a = i * 2.39996 + random() * 0.5, d = 1700 + 2500 * Math.sqrt(random()); return [Math.cos(a) * d, Math.sin(a) * d, 90 + random() * 260] as const })
+    for (let i = 0; i < towns; i++) {
+      const [cx, cz, spread] = centres[i % centres.length], a = random() * 6.283, d = spread * Math.sqrt(-Math.log(1 - random() * 0.95)), tall = random() < 0.035
+      const s = tall ? 22 + random() * 14 : 8 + random() * 12, h = tall ? 26 + random() * 24 : 3.6 * (1 + Math.floor(random() * 3.4))
+      matrix.makeRotationY(random() * 0.5 + i % centres.length).scale(scaleVector.set(s, h, s * (0.6 + random() * 0.6))).setPosition(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d)
+      far.setMatrixAt(i, matrix); far.setColorAt(i, color.set(pale[Math.floor(random() * pale.length)]))
+    }
+    far.count = towns
+    far.computeBoundingSphere()
+    if (towns) this.add(far)
+    this.owned.push(far)
     houses.computeBoundingSphere()
     this.add(houses)
     this.owned.push(houses)
@@ -333,8 +387,17 @@ export class CampusWorld extends Group {
     const bay = world.busBay
     for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
     // Staff cars on the paved forecourt between the park and Administration.
-    const random = randomFrom('parking'), paints = ['#e9e9e6', '#b7babd', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#1d4e7a'].map(rgb)
+    const random = randomFrom('parking'), paints = ['#e9e9e6', '#efeeea', '#b7babd', '#c3c6c8', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#24506f', '#8b8f92'].map(rgb)
     for (let i = 0; i < 16; i++) { if (random() < 0.2) continue; const x = -58 + i * 2.75, z = 30 - (i > 14 ? 3 : 0) + (i / 16) * -4, d = district(x, z); if (!near(x, z, allRoads, 1)) landmarks.car(d.solid, d.glass, x, z, Math.PI / 2 + 0.06, paints[Math.floor(random() * paints.length)]) }
+    const yard = data.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons).filter((p) => p[0].every(([x, z]) => x > -75 && x < 8 && z > -30 && z < 52)) as Polygon[]
+    const inYard = (x: number, z: number) => yard.some((p) => { let hit = false; const r = p[0]; for (let i = 1; i < r.length; i++) if ((r[i - 1][1] > z) !== (r[i][1] > z) && x < r[i - 1][0] + (z - r[i - 1][1]) * (r[i][0] - r[i - 1][0]) / (r[i][1] - r[i - 1][1])) hit = !hit; return hit })
+    for (const [row, fill] of [[17.5, 0.62], [4.5, 0.74], [-1.2, 0.7], [-13, 0.55]]) for (let i = 0; i < 27; i++) {
+      const x = -66 + i * 2.7, z = row - i * 0.05
+      if (![[-2, -3.2], [2, -3.2], [-2, 3.2], [2, 3.2]].every(([dx, dz]) => inYard(x + dx, z + dz)) || near(x, z, allRoads, 1.5)) continue
+      const d = district(x, z)
+      for (const side of [-1.35, 1.35]) d.solid.quad([x + side - 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z + 2.3], [x + side - 0.05, 0.225, z + 2.3], rgb('#c9c5b8'), Surf.concrete, [0, 1, 0])
+      if (random() < fill * (low ? 0.6 : 1)) landmarks.car(d.solid, d.glass, x, z + (random() - 0.5) * 0.5, (random() < 0.5 ? 1 : -1) * Math.PI / 2 + (random() - 0.5) * 0.06, paints[Math.floor(random() * paints.length)], random() < 0.4)
+    }
   }
 
   /** Soft discs under each lamp: the glow of three hundred lights for one draw call. */
@@ -399,6 +462,8 @@ export class CampusWorld extends Group {
     this.foliage.sun.value.copy(rig.sun)
     this.foliage.sunLight.value.copy(rig.sunColor).multiplyScalar(rig.sunIntensity)
     this.fog.color.copy(displayed(rig.fog, rig.exposure))
+    // Haze over land is a shade deeper than the sky behind it, which is what draws the horizon.
+    if (!rig.night) this.fog.color.multiply(new Color(0.88, 0.92, 0.94))
     if (this.pools) this.pools.visible = rig.night > 0.5
     this.fog.density = rig.fogDensity
     this.forest.setLight(rig)
@@ -483,6 +548,7 @@ export function World({ data, lighting, quality, street, onReady }: { data: Camp
   }, [])
   const world = useMemo(() => {
     if (!assets) return null
+    splashStep(84)
     const started = performance.now(), built = new CampusWorld(gl, assets, data, quality)
     performance.measure('ssn-world-build', { start: started, end: performance.now() })
     return built
