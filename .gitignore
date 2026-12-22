@@ -17,6 +17,7 @@ reports/visual-qa/*
 !reports/visual-qa/campus-fountain-garden.png
 !reports/visual-qa/campus-clock-tower.png
 !reports/visual-qa/campus-vama-sundari-park.png
+!reports/visual-qa/world-*.jpg
 data/raw/
 references/architecture/
 references/landscape/

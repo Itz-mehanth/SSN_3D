@@ -427,7 +427,7 @@ function displayed(color: Color, exposure: number) {
 
 /** Mounts the generated campus into the React scene and drives it each frame. */
 export function World({ data, lighting, quality, street, onReady }: { data: CampusData; lighting: Lighting; quality: Quality; street: boolean; onReady?: () => void }) {
-  const { gl, scene, invalidate } = useThree()
+  const { gl, scene, invalidate, get } = useThree()
   const [assets, setAssets] = useState<Assets | null>(null)
   const [error, setError] = useState<Error | null>(null)
   useEffect(() => {
@@ -441,7 +441,7 @@ export function World({ data, lighting, quality, street, onReady }: { data: Camp
     performance.measure('ssn-world-build', { start: started, end: performance.now() })
     return built
   }, [assets, data, gl, quality])
-  useEffect(() => { if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { ssnWorld: { gl, world } }) }, [gl, world])
+  useEffect(() => { if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { ssnWorld: { gl, world, get } }) }, [gl, world])
   useEffect(() => () => world?.dispose(), [world])
   useEffect(() => {
     if (!world) return

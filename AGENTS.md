@@ -2,7 +2,8 @@
 
 Read [`TODO.md`](TODO.md) first for the current prioritized contributor/Codex backlog and acceptance criteria. Also read `SSN-WORLD-CODEX-MASTER-PLAN.md`, `docs/STATUS.md`, and `docs/TOOLCHAIN.md` before implementing a phase. Preserve existing work and follow the phase gates.
 
-- Use Sculta for architectural and prop geometry and Three.js for browser rendering. The project does not require Blender, Unity, or Unreal.
+- The live campus is generated at runtime by `apps/web/src/world/` from mapped footprints; see `docs/WORLD.md` before changing how anything looks. Sculta remains in use for rideable vehicles and the older GLB exports.
+- Use Sculta for new prop exports and Three.js for browser rendering. The project does not require Blender, Unity, or Unreal.
 - Ground campus work in verified coordinates, footprints, authorized references, and documented dimensions. Label estimates, unknowns, and synthetic fixtures visibly.
 - Treat visual quality as a deliverable. Review actual browser captures and use real references for campus architecture and landscape.
 - Keep local builds deterministic and offline-capable after dependency installation. Pin the toolchain and retain source, inputs, seeds where applicable, and actual artifact hashes.

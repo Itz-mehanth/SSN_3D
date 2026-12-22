@@ -4,7 +4,7 @@
 
 [Live demo](https://ssn-3d.vercel.app/) · [Roadmap](#roadmap) · [Contributor TODO](TODO.md) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
 
-![Campus aerial overview](reports/visual-qa/phase-1-aerial.png)
+![The promenade and clock tower from the opening view](reports/visual-qa/world-home.jpg)
 
 SSN World is a student-led digital twin project for the SSN campus in Kalavakkam, Tamil Nadu. Our goal is a recognizable, navigable, realistic campus that runs directly in a browser, including on mobile devices. This is an independent project, not an official survey or college navigation service.
 
@@ -31,6 +31,16 @@ These are implemented capabilities, not a claim that the latest build has been v
 | Fountain | Clock Tower |
 | --- | --- |
 | ![Fountain](reports/visual-qa/campus-fountain-garden.png) | ![Clock Tower](reports/visual-qa/campus-clock-tower.png) |
+
+### Campus world
+
+The campus is generated in the browser from the mapped footprints: window bays, parapets, roofs, solar rows, kerbs, lamps, lawns and about 15,000 plants. How it works, what is measured and what is estimated: [docs/WORLD.md](docs/WORLD.md).
+
+| Clock tower at night | Water Fountain garden |
+| --- | --- |
+| ![Clock tower at night](reports/visual-qa/world-night.jpg) | ![Water Fountain garden](reports/visual-qa/world-fountain.jpg) |
+
+Useful URL parameters: `?place=clock-tower`, `?light=sunset` or `?light=night`, `?view=drive`, and `?cam=x,y,z,tx,ty,tz` for an exact camera.
 
 ## Quick start
 
