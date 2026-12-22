@@ -54,7 +54,7 @@ const tone: Record<SurfaceKind | 'soil', string> = {
   soil: '#b47d52',
 }
 const surfaceLevel: Record<SurfaceKind, number> = { grooved: 0.475, asphalt: 0.44, paving: 0.46, kerb: 0.44, lawn: 0.19 }
-export const dividedRoadSurfaceY = { median: 0.59, sidewalk: 0.47, verge: 0.45 }
+export const dividedRoadSurfaceY = { median: 0.36, sidewalk: 0.21, verge: 0.17 }
 const plantKinds: PlantKind[] = ['palm', 'broadleaf', 'shrub']
 const surfaceTileM: Record<SurfaceKind, number> = { grooved: 1.2, asphalt: 4.2, paving: 2.4, kerb: 3.6, lawn: 41 }
 export const asphaltTileM = surfaceTileM.asphalt

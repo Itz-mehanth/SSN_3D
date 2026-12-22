@@ -1,0 +1,101 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Vector3 } from 'three'
+import type { Place } from './campus-scene'
+
+export type Pin = Place & { short: string }
+/** The places a visitor is most likely to look for first, in walking order from the gate. */
+export const featured = [
+  { id: 'main-entrance', short: 'Main gate' },
+  { id: 'node/5147015167', short: 'Auditorium' },
+  { id: 'clock-tower', short: 'Clock tower' },
+  { id: 'way/1435780741', short: 'CSE' },
+  { id: 'way/1435780742', short: 'IT' },
+  { id: 'way/1435780748', short: 'CDC' },
+  { id: 'water-fountain', short: 'Fountain' },
+  { id: 'central-library', short: 'Library' },
+  { id: 'metro-cafe', short: 'Metro Cafe' },
+]
+const heights: Record<string, number> = { 'clock-tower': 27, 'main-entrance': 15, 'water-fountain': 7, 'metro-cafe': 6 }
+
+/** Projects place names into DOM labels; the elements are written directly, never through React state. */
+export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObject<HTMLDivElement | null>; onSelect: (place: Pin) => void }) {
+  const { camera, size } = useThree()
+  const nodes = useRef<HTMLButtonElement[]>([])
+  const select = useRef(onSelect)
+  select.current = onSelect
+  useEffect(() => {
+    const root = host.current
+    if (!root) return
+    nodes.current = places.map((place) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'campus-pin'
+      button.textContent = place.short
+      button.addEventListener('click', () => select.current(place))
+      root.append(button)
+      return button
+    })
+    return () => { nodes.current.forEach((n) => n.remove()); nodes.current = [] }
+  }, [places, host])
+  useFrame(() => {
+    const kept: [number, number][] = []
+    places.map((place, i) => ({ place, node: nodes.current[i], distance: Math.hypot(place.position[0] - camera.position.x, place.position[1] - camera.position.z) }))
+      .sort((a, b) => a.distance - b.distance)
+      .forEach(({ place, node, distance }) => {
+        if (!node) return
+        point.set(place.position[0], heights[place.id] ?? 16, place.position[1]).project(camera)
+        const x = (point.x + 1) / 2 * size.width, y = (1 - point.y) / 2 * size.height
+        const clash = kept.some(([kx, ky]) => Math.abs(kx - x) < 92 && Math.abs(ky - y) < 34)
+        const visible = point.z < 1 && x > 40 && x < size.width - 40 && y > 70 && y < size.height - 150 && distance < 1300 && !clash
+        node.style.opacity = visible ? '1' : '0'
+        node.style.pointerEvents = visible ? 'auto' : 'none'
+        node.tabIndex = visible ? 0 : -1
+        if (visible) { kept.push([x, y]); node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)` }
+      })
+  })
+  return null
+}
+const point = new Vector3()
+
+export function Landing({ places, focus, lighting, overview, onLighting, onSelect, onOverview, onAbout, onExplore }: {
+  places: Pin[]; focus?: Place; lighting: 'day' | 'sunset' | 'night'; overview: boolean
+  onLighting: (lighting: 'day' | 'sunset' | 'night') => void
+  onSelect: (place?: Pin) => void
+  onOverview: () => void
+  onAbout: () => void
+  onExplore: (onFoot: boolean) => void
+}) {
+  const at = places.findIndex((p) => p.id === focus?.id)
+  const step = (by: number) => onSelect(places[(at + by + places.length) % places.length])
+  return (
+    <div className="campus-landing">
+      <header>
+        <button type="button" className="landing-brand" onClick={onAbout}>
+          <strong>SSN World</strong><span>Kalavakkam, Chennai</span>
+        </button>
+      </header>
+      <section aria-label="Explore the campus">
+        <div className="landing-title">
+          <h1>{focus ? focus.name : overview ? 'The whole campus' : 'Walk through SSN'}</h1>
+          <p>{focus ? 'Drag to look around, or step in at ground level.' : 'Mapped footprints and roads, at true scale. Drag to look around.'}</p>
+          <div className="landing-actions">
+            <button type="button" className="landing-primary" aria-label="Explore campus on foot" onClick={() => onExplore(true)}>Walk here</button>
+            <button type="button" className="landing-secondary" onClick={() => onExplore(false)}>Drive</button>
+          </div>
+        </div>
+        <nav aria-label="Places">
+          <button type="button" className="landing-step" aria-label="Previous place" onClick={() => step(at < 0 ? 0 : -1)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6" /></svg></button>
+          <div className="landing-places">
+            {places.map((place) => <button key={place.id} type="button" aria-pressed={place.id === focus?.id} onClick={() => onSelect(place)}>{place.short}</button>)}
+          </div>
+          <button type="button" className="landing-step" aria-label="Next place" onClick={() => step(1)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6" /></svg></button>
+          <button type="button" className="landing-overview" aria-pressed={overview} onClick={onOverview}>{overview ? 'Back to centre' : 'Whole campus'}</button>
+          <div className="landing-light" role="group" aria-label="Time of day">
+            {(['day', 'sunset', 'night'] as const).map((time) => <button key={time} type="button" aria-pressed={lighting === time} onClick={() => onLighting(time)}>{{ day: 'Morning', sunset: 'Sunset', night: 'Night' }[time]}</button>)}
+          </div>
+        </nav>
+      </section>
+    </div>
+  )
+}

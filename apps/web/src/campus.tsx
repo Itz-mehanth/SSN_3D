@@ -6,29 +6,37 @@ import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
 import { MovementStick } from './movement-stick'
 import { DriveMap } from './drive-map'
+import { featured, Landing, Pins } from './landing'
+import { worldObstacles } from './world/world'
 import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
 import { SocialHud, type SocialPanel } from './multiplayer/social-hud'
 import { WardrobeModal } from './multiplayer/wardrobe-modal'
 import type { MultiplayerSnapshot } from './multiplayer/types'
 
 type GraphicsTier='low'|'balanced'|'ultra'
-function AutoGraphics({onChange}:{onChange:(tier:GraphicsTier)=>void}) {
-  const sample=useRef({frames:0,seconds:0,warmup:0,slow:0,fast:0,tier:'balanced' as GraphicsTier})
+/** Pick a sensible first tier from the hardware instead of making strong machines earn it. */
+function startingTier():GraphicsTier{
+  if(typeof navigator==='undefined')return 'balanced'
+  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory??8
+  const touch=matchMedia('(pointer: coarse)').matches
+  return memory<=3||(navigator.hardwareConcurrency??8)<=(touch?6:2)?'low':'balanced'
+}
+/** Steps down when frames stay slow. It never steps up mid-visit, which would stall the scene. */
+function AutoGraphics({tier,onChange}:{tier:GraphicsTier;onChange:(tier:GraphicsTier)=>void}) {
+  const sample=useRef({frames:0,seconds:0,warmup:0,slow:0})
+  const setDpr=useThree(state=>state.setDpr)
   useFrame((_,dt)=>{
     const s=sample.current
-    if(document.hidden||dt>1){s.frames=0;s.seconds=0;s.slow=0;s.fast=0;return}
+    if(document.hidden||dt>1){s.frames=0;s.seconds=0;return}
     s.warmup+=dt
-    if(s.warmup<5)return
+    if(s.warmup<4)return
     s.frames++;s.seconds+=dt
-    if(s.seconds<3)return
+    if(s.seconds<2)return
     const fps=s.frames/s.seconds
     s.frames=0;s.seconds=0
-    s.slow=fps<28?s.slow+1:0
-    s.fast=fps>55?s.fast+1:0
-    const tiers:GraphicsTier[]=['low','balanced','ultra']
-    const i=tiers.indexOf(s.tier)
-    const next=s.slow>=2?tiers[Math.max(0,i-1)]:s.fast>=5?tiers[Math.min(2,i+1)]:s.tier
-    if(next!==s.tier){s.tier=next;s.slow=0;s.fast=0;s.warmup=0;onChange(next)}
+    s.slow=fps<32?s.slow+1:0
+    if(s.slow===1)setDpr(Math.max(.75,Math.min(1,window.devicePixelRatio*.7)))
+    if(s.slow>=3&&tier!=='low'){s.slow=0;s.warmup=0;onChange(tier==='ultra'?'balanced':'low')}
   })
   return null
 }
@@ -145,8 +153,11 @@ export function CampusApp() {
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0 })
   const [drive, setDrive] = useState(idleDrive)
   const [quality,setQuality]=useState<GraphicsTier|'auto'>(()=>{try{const saved=localStorage.getItem('ssn-graphics');return saved==='low'||saved==='ultra'||saved==='auto'||saved==='balanced'?saved:'auto'}catch{return 'auto'}})
-  const [autoTier,setAutoTier]=useState<GraphicsTier>('low')
+  const [autoTier,setAutoTier]=useState<GraphicsTier>(startingTier)
   const [renderEpoch,setRenderEpoch]=useState(0)
+  const [worldReady,setWorldReady]=useState(false)
+  const onWorldReady=useCallback(()=>setWorldReady(true),[])
+  const pinHost=useRef<HTMLDivElement>(null)
   const [contextLost,setContextLost]=useState(false)
   const activeGraphicsCanvas=useRef<HTMLCanvasElement|null>(null)
   const graphicsLossTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
@@ -154,7 +165,7 @@ export function CampusApp() {
   const recoverGraphics=()=>{setQuality('low');setAutoTier('low');setContextLost(false);setRenderEpoch(v=>v+1)}
   const effectiveQuality=quality==='auto'?autoTier:quality
   useEffect(()=>{try{localStorage.setItem('ssn-graphics',quality)}catch{}},[quality])
-  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('sunset')
+  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('day')
   const [sprintEnabled, setSprintEnabled] = useState(false)
   const sprintLock = useRef(false)
   const [destination, setDestination] = useState<Place>()
@@ -166,7 +177,9 @@ export function CampusApp() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [socialPanel, setSocialPanel] = useState<SocialPanel>(null)
-  const socialSuspended = settingsOpen || photoMode || wardrobeOpen || socialSnapshot.needsOnboarding
+  // The campus is the welcome screen; choosing an avatar waits until someone steps into it.
+  const onboarding = socialSnapshot.needsOnboarding && view === 'drive'
+  const socialSuspended = settingsOpen || photoMode || wardrobeOpen || onboarding
   const inputBlocked = socialSuspended || socialPanel !== null || selectedPlayerId !== null
   const selectPlayer = useCallback((id: string | null) => {
     if (id) setSocialPanel(null)
@@ -196,6 +209,8 @@ export function CampusApp() {
         const response = await fetch(datasetUrl, { signal: abort.signal })
         if (!response.ok) throw new Error(`Campus snapshot HTTP ${response.status}`)
         const snapshot: CampusData = await response.json()
+        Object.assign(snapshot, await worldObstacles())
+        if (abort.signal.aborted) return
         setData(snapshot)
       } catch {
         if (!abort.signal.aborted) setError(true)
@@ -213,6 +228,7 @@ export function CampusApp() {
     ...data.geoEvidence.referencePoints.filter(({ id }) => id !== 'way/128920944'),
   ].map((place): [string, Place] => [place.id, place])).values()).sort((a,b) => a.name.localeCompare(b.name)) : [], [data])
   const focus = places.find(({ id }) => id === selected)
+  const pins = useMemo(() => featured.flatMap(({ id, short }) => { const place = places.find((p) => p.id === id); return place ? [{ ...place, short }] : [] }), [places])
   const driving = view === 'drive'
   const nearbyBuilding=useMemo(()=>{
     if(!driving||drive.mode!=='walk'||!drive.position||!data)return undefined
@@ -459,12 +475,12 @@ export function CampusApp() {
         @keyframes ssn-panel-in{from{opacity:0;transform:translateX(35px) scale(.98)}to{opacity:1;transform:none}}
         @media(prefers-reduced-motion:reduce){.ssn-pastel-world .ssn-settings{animation:none}}
       `}</style>
-      <CampusSplash ready={Boolean(data && (driving ? drive.position : zoom > 0))} error={error}/>
+      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error}/>
       <main style={{width:'100%',height:'100%'}} data-view={view}>
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom} data-mode={driving ? drive.mode : undefined} data-vehicle={driving ? drive.vehicle : undefined} data-player-position={driving ? drive.position?.join(",") : undefined} data-player-yaw={driving ? drive.yaw : undefined} data-walk-heading={driving ? drive.walkHeading : undefined} data-rideables={driving && drive.rideables ? JSON.stringify(drive.rideables) : undefined}>
             {data ? (
-              <Canvas key={(driving ? 'street' : 'map')+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
+              <Canvas key={'world-'+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
                   const canvas=gl.domElement
                   activeGraphicsCanvas.current=canvas
                   if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)
@@ -483,14 +499,15 @@ export function CampusApp() {
                     setContextLost(false)
                     invalidate()
                   })
-                }} orthographic={!driving} shadows={effectiveQuality==='low'?false:'percentage'}
-                frameloop={driving && drive.position ? 'always' : 'demand'} dpr={effectiveQuality==='low'?[0.65,0.9]:effectiveQuality==='ultra'?[1,2]:[1,1.35]}
-                camera={{ near: driving ? 0.07 : 0.1, far: driving ? 650 : 4000 }}
+                }} shadows={effectiveQuality==='low'?false:'percentage'} gl={{ antialias:true, powerPreference:'high-performance' }}
+                frameloop="always" dpr={effectiveQuality==='low'?[0.7,1]:effectiveQuality==='ultra'?[1,2]:[1,1.5]}
+                camera={{ near: 1, far: 7000, fov: 42, position: [760, 330, 120] }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.position} walkEntry={destination?.walkEntry}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
-                  onZoom={setZoom} onDriveReport={setDrive} />
-                {driving && quality==='auto' && <AutoGraphics onChange={setAutoTier}/>}
+                  onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} />
+                {quality==='auto' && worldReady && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
+                {!driving && worldReady && !photoMode && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} onError={setPhotoError}/>
                 {showPerformance && <PerformanceMonitor continuous={driving} onReport={setMetrics}/>}
               </Canvas>
@@ -506,8 +523,12 @@ export function CampusApp() {
             {driving && !settingsOpen && navigationTarget && navigationDistance!==null && <div style={{position:'absolute',top:discoveryToast?156:16,left:'50%',transform:'translateX(-50%)',zIndex:32,display:'flex',alignItems:'center',gap:10,background:'#fff',color:'#252333',padding:'8px 10px',borderRadius:18,boxShadow:'0 5px 20px #30204430',maxWidth:'55%',font:'600 12px system-ui'}}><svg viewBox="0 0 32 32" width="34" height="34" style={{flexShrink:0,background:'#e4dcf8',borderRadius:12,transform:'rotate('+navigationAngle+'rad)'}}><path d="M16 5 25 25 16 20 7 25Z" fill="#7661a4"/></svg><div style={{minWidth:0}}><div style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{navigationTarget.name}</div><span style={{color:'#726b83',fontSize:11}}>{navigationDistance<=22?'Destination nearby':Math.round(navigationDistance)+' m · direct distance'}</span></div><button aria-label="Stop navigation" onClick={()=>setNavigationTarget(undefined)} style={{border:0,background:'transparent',color:'#726b83',fontSize:20,padding:4}}>×</button></div>}
             {driving && !settingsOpen && discoveryToast && <div role="status" style={{position:'absolute',top:74,left:'50%',transform:'translateX(-50%)',zIndex:35,background:'#fff',color:'#252333',borderRadius:18,padding:'12px 18px',boxShadow:'0 8px 30px #30204430',textAlign:'center',pointerEvents:'none',maxWidth:'75%',font:'600 14px system-ui'}}><span style={{display:'block',fontSize:11,color:'#7661a4',letterSpacing:1}}>LOCATION DISCOVERED</span>{discoveryToast}<span style={{display:'block',fontSize:11,color:'#726b83',marginTop:4}}>{discoveryCount} / {discoverable.length} locations</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?16:86,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>PERFORMANCE · {effectiveQuality.toUpperCase()}</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:!driving||metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{driving?(metrics.fps===null?'—':metrics.fps+' FPS'):'On demand'}</div><div>Frame: {driving&&metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
-            {!driving && !settingsOpen && <button type="button" onClick={()=>{setSettingsTab('about');setSettingsOpen(true)}} style={{position:'absolute',top:16,left:16,zIndex:30,background:'#fff',color:'#252333',border:'1px solid #e8e5ee',borderRadius:16,padding:'10px 13px',boxShadow:'0 4px 18px #30204418',textAlign:'left',font:'600 12px system-ui'}}><span style={{display:'block',fontSize:14}}>SSN World <span style={{color:'#7661a4'}}>↗</span></span><span style={{display:'block',marginTop:4,color:'#726b83'}}>Open source · In development</span></button>}
-            {!driving && !settingsOpen && <button type="button" aria-label="Explore campus on foot" onClick={()=>{driveControls.current.startOnFoot=true;setDestination(focus?.walkEntry ? focus : undefined);setDrive(idleDrive);setView('drive');setSettingsOpen(false)}} style={{position:'absolute',right:16,bottom:'max(20px, env(safe-area-inset-bottom))',zIndex:30,display:'flex',alignItems:'center',gap:12,padding:'10px 18px 10px 10px',border:'1px solid #fff',borderRadius:24,background:'#fff',color:'#252333',boxShadow:'0 8px 30px #30204430',font:'700 16px system-ui'}}><span style={{width:42,height:42,display:'grid',placeItems:'center',background:'#d9cdf9',borderRadius:15}}><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m12 8-3 6 5 3 2 5M9 14l-3 7M12 8l4 5h4M12 8l-6 3"/></svg></span>Explore <span aria-hidden="true">↗</span></button>}
+            {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
+            {!driving && !settingsOpen && data && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
+              onSelect={(place)=>{setSelected(place?.id);setView('landscape');setReset(v=>v+1)}}
+              onOverview={()=>{setSelected(undefined);setView(view==='aerial'?'landscape':'aerial')}}
+              onAbout={()=>{setSettingsTab('about');setSettingsOpen(true)}}
+              onExplore={(onFoot)=>{driveControls.current.startOnFoot=onFoot;setDestination(onFoot&&focus?.walkEntry?focus:focus?.id==='main-entrance'||!focus?undefined:focus);setDrive(idleDrive);setView('drive');setSettingsOpen(false)}}/>}
               <SocialHud
                 manager={multiplayer}
                 mpSnapshot={mpSnapshot}
@@ -520,16 +541,16 @@ export function CampusApp() {
                 suspended={socialSuspended}
                 driving={driving}
               />
-            {(wardrobeOpen || socialSnapshot.needsOnboarding) && (
+            {(wardrobeOpen || onboarding) && (
               <WardrobeModal
                 initial={multiplayer.getAppearance()}
-                onboarding={socialSnapshot.needsOnboarding && !wardrobeOpen}
+                onboarding={onboarding && !wardrobeOpen}
                 onSave={(next) => {
                   void multiplayer.updateProfile(next)
                   setWardrobeOpen(false)
                 }}
                 onClose={() => {
-                  if (socialSnapshot.needsOnboarding && !wardrobeOpen) multiplayer.skipOnboarding()
+                  if (onboarding && !wardrobeOpen) multiplayer.skipOnboarding()
                   setWardrobeOpen(false)
                 }}
               />
@@ -583,7 +604,7 @@ export function CampusApp() {
                   <div className="ssn-section"><span className="ssn-label">View mode</span><div className="ssn-grid ssn-view-grid">
                   {(['aerial','plan','landscape'] as const).map(mode=><button className="ssn-mode" key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);setSettingsOpen(false)}}><div className="ssn-mode-art"><CampusArt kind={mode}/></div>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
                   </div></div>
-                  <div className="ssn-section"><span className="ssn-label">Graphics quality</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>{(['auto','low','balanced','ultra'] as const).map(level=><button key={level} aria-pressed={quality===level} onClick={()=>{setAutoTier('low');setQuality(level)}}>{level[0].toUpperCase()+level.slice(1)}</button>)}</div><p style={{fontSize:12,color:'#726b83',margin:'8px 0 0'}}>{quality==='auto'?('Automatically adjusts during Explore. Current: '+effectiveQuality):quality==='low'?'Reduced resolution and no dynamic shadows.':quality==='ultra'?'Sharper rendering and high-resolution shadows.':'Balanced resolution and shadows for everyday devices.'}</p></div>
+                  <div className="ssn-section"><span className="ssn-label">Graphics quality</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>{(['auto','low','balanced','ultra'] as const).map(level=><button key={level} aria-pressed={quality===level} onClick={()=>{setAutoTier(startingTier());setQuality(level)}}>{level[0].toUpperCase()+level.slice(1)}</button>)}</div><p style={{fontSize:12,color:'#726b83',margin:'8px 0 0'}}>{quality==='auto'?('Automatically adjusts during Explore. Current: '+effectiveQuality):quality==='low'?'Reduced resolution and no dynamic shadows.':quality==='ultra'?'Sharper rendering and high-resolution shadows.':'Balanced resolution and shadows for everyday devices.'}</p></div>
                   <div className="ssn-section"><span className="ssn-label">Environment</span><div className="ssn-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>{(['day','sunset','night'] as const).map(time=><button key={time} aria-pressed={lighting===time} onClick={()=>setLighting(time)}>{time==='day'?'Morning':time[0].toUpperCase()+time.slice(1)}</button>)}</div></div>
                   {driving && <><div className="ssn-section">
                   <button className="ssn-row" onClick={audio.toggle} aria-pressed={audio.enabled}>Sound <span>{audio.enabled?'On':'Off'}</span></button><button className="ssn-row" onClick={()=>setHaptics(v=>!v)} aria-pressed={haptics}>Vibration <span>{haptics?'On':'Off'}</span></button>

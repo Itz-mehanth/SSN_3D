@@ -1,0 +1,430 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import {
+  BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  NoColorSpace, Path, PlaneGeometry, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer,
+} from 'three'
+import type { CampusData } from '../campus-scene'
+import { Forest, forestQuality, foliageMaterial, type ForestShared } from './forest'
+import { buildSpecies } from './tree-models'
+import { createSky, rigs, skyEnvironment, type Lighting } from './sky'
+import { architectureMaterial, asphaltMaterial, glassMaterial, pavingMaterial, terrainMaterial, waterMaterial, type GroundShared } from './materials'
+import { Mesher, Surf, rgb } from './mesher'
+import { raise, randomFrom, type P2, type Polygon, type Sign, type StyledBuilding } from './architecture'
+import * as landmarks from './landmarks'
+import { GrassField } from './grass'
+
+export type Quality = 'low' | 'balanced' | 'ultra'
+interface WorldData {
+  extent: { minX: number; minZ: number; width: number; height: number }
+  species: string[]; plantCount: number
+  roads: Polygon[]; paths: Polygon[]; buildings: StyledBuilding[]
+  lake: P2[]; highways: P2[][]; bypass: P2[]; saltPans: P2[]; plaza: P2[]
+  theatre: { center: P2; radius: number; yaw: number }
+  busBay: { from: P2; to: P2; count: number; yaw: number }
+}
+interface Assets { world: WorldData; forest: Int16Array; foliage: Texture; cover: Texture; light: Texture; detail: Texture; asphalt: Texture; paving: Texture; water: Texture }
+
+const base = import.meta.env.BASE_URL
+let cache: { quality: boolean; promise: Promise<Assets> } | null = null
+/** World data is shared by every view, so switching from drone to street costs nothing. */
+export function loadWorld(compact: boolean) {
+  if (cache?.quality === compact) return cache.promise
+  const loader = new TextureLoader()
+  const texture = async (file: string, repeat: boolean, color = false) => {
+    const t = await loader.loadAsync(base + file)
+    t.colorSpace = color ? SRGBColorSpace : NoColorSpace
+    if (repeat) t.wrapS = t.wrapT = RepeatWrapping
+    t.anisotropy = compact ? 2 : 8
+    return t
+  }
+  const get = async (file: string) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r }
+  const promise = Promise.all([
+    get('world/phase-1/world.json').then((r) => r.json() as Promise<WorldData>),
+    get('world/phase-1/forest.bin').then((r) => r.arrayBuffer()).then((b) => new Int16Array(b)),
+    texture(`world-art/foliage${compact ? '-1k' : ''}.webp`, false, true),
+    texture('world/phase-1/ground-cover.webp', false), texture('world/phase-1/ground-light.webp', false),
+    texture('world-art/ground-detail.webp', true), texture('world-art/asphalt.webp', true), texture('world-art/paving.webp', true), texture('world-art/water-n.webp', true),
+  ]).then(([world, forest, foliage, cover, light, detail, asphalt, paving, water]) => ({ world, forest, foliage, cover, light, detail, asphalt, paving, water }))
+  cache = { quality: compact, promise }
+  promise.catch(() => { cache = null })
+  return promise
+}
+
+/** Everything the generated world adds that a visitor should not walk or drive through. */
+export async function worldObstacles(): Promise<{ solid: Polygon[]; trunks: P2[] }> {
+  const { world, forest } = await loadWorld(compactAssets())
+  const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n)))
+  const trunks: P2[] = []
+  for (let i = 0; i < forest.length; i += 6) {
+    const x = forest[i] / 10, z = forest[i + 1] / 10
+    if (Math.abs(x) < 900 && Math.abs(z) < 460 && !bushes.has(forest[i + 5])) trunks.push([x, z])
+  }
+  const box = (x0: number, x1: number, z0: number, z1: number): Polygon => [[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]]
+  const { from, to } = world.busBay
+  return { trunks, solid: [...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2)] }
+}
+/** Phones get the 1K foliage atlas whatever the tier. */
+export const compactAssets = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
+const shapes = (polygons: Polygon[]) => polygons.map(([outer, ...holes]) => {
+  const v = (ring: P2[]) => ring.slice(0, -1).map(([x, z]) => new Vector2(x, -z))
+  const shape = new Shape(v(outer))
+  shape.holes = holes.map((h) => new Path(v(h)))
+  return shape
+})
+const flat = (polygons: Polygon[], y: number) => new ShapeGeometry(shapes(polygons), 1).rotateX(-Math.PI / 2).translate(0, y, 0)
+
+function ribbon(line: P2[], half: number, y: number, side = 0) {
+  const m = new Mesher()
+  for (let i = 1; i < line.length; i++) {
+    const at = (k: number, o: number): [number, number, number] => {
+      const p = line[k], a = line[Math.max(0, k - 1)], b = line[Math.min(line.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      return [p[0] - (b[1] - a[1]) / l * (o + side), y, p[1] + (b[0] - a[0]) / l * (o + side)]
+    }
+    m.quad(at(i - 1, -half), at(i, -half), at(i, half), at(i - 1, half), [1, 1, 1], 0, [0, 1, 0])
+  }
+  return m.build()
+}
+
+function signTexture(sign: Sign) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = Math.max(64, Math.round(1024 * sign.height / sign.width))
+  const ctx = canvas.getContext('2d')!
+  let size = canvas.height * 0.82
+  const font = (s: number) => `600 ${s}px "Times New Roman", "Noto Serif", serif`
+  ctx.font = font(size)
+  size *= Math.min(1, 990 / ctx.measureText(sign.text).width)
+  ctx.font = font(size)
+  ctx.fillStyle = sign.color
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(sign.text, 512, canvas.height / 2 + size * 0.04)
+  const t = new CanvasTexture(canvas)
+  t.colorSpace = SRGBColorSpace
+  t.anisotropy = 8
+  return t
+}
+
+export class CampusWorld extends Group {
+  readonly forest: Forest
+  readonly grass: GrassField | null
+  readonly sky = createSky()
+  readonly sun = new DirectionalLight()
+  readonly fill = new HemisphereLight()
+  private readonly time = { value: 0 }
+  private readonly shared: GroundShared
+  private readonly foliage: ForestShared
+  private readonly owned: { dispose(): void }[] = []
+  private environment: ReturnType<typeof skyEnvironment> | null = null
+  private lighting: Lighting = 'day'
+  readonly fog = new FogExp2('#ffffff', 0.0005)
+
+  constructor(private gl: WebGLRenderer, assets: Assets, data: CampusData, quality: Quality) {
+    super()
+    const { world } = assets
+    const low = quality === 'low'
+    const wind = { value: 0 }
+    this.shared = {
+      cover: { value: assets.cover }, light: { value: assets.light }, detail: { value: assets.detail }, asphalt: { value: assets.asphalt }, paving: { value: assets.paving },
+      extent: { value: new Vector4(world.extent.minX, world.extent.minZ, world.extent.width, world.extent.height) }, range: { value: new Vector2(60, 0) }, sun: { value: new Vector3() }, bakedSun: { value: 1 },
+    }
+    this.foliage = { atlas: assets.foliage, wind, sun: { value: new Vector3() }, sunLight: { value: new Color() } }
+    const own = <T extends { dispose(): void }>(item: T) => { this.owned.push(item); return item }
+    const add = (geometry: BufferGeometry, material: Material, options: { cast?: boolean; receive?: boolean; order?: number } = {}) => {
+      const mesh = new Mesh(own(geometry), material)
+      mesh.castShadow = options.cast ?? false
+      mesh.receiveShadow = options.receive ?? true
+      mesh.renderOrder = options.order ?? 0
+      mesh.matrixAutoUpdate = false
+      this.add(mesh)
+      return mesh
+    }
+
+    // ---------------------------------------------------------------- ground
+    add(new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, 0.17, 0), own(terrainMaterial(this.shared)), { order: -10 })
+    const asphalt = own(asphaltMaterial(this.shared))
+    add(flat([...world.roads], 0.19), asphalt, { order: -8 })
+    const contextRoads = data.landscape.surfaces.filter((s) => s.kind === 'asphalt').flatMap((s) => s.polygons)
+    if (contextRoads.length) add(flat(contextRoads, 0.188), asphalt, { order: -9 })
+    const slabs = own(pavingMaterial(this.shared, [0.5, 0.46, 0.39], 2.6, 'slab')), brick = own(pavingMaterial(this.shared, [0.52, 0.4, 0.3], 1.5, 'brick')), grooved = own(pavingMaterial(this.shared, [0.36, 0.33, 0.29], 2.2, 'grooved', -4))
+    const surface = (kind: string) => data.landscape.surfaces.filter((s) => s.kind === kind).flatMap((s) => s.polygons)
+    add(flat([...world.paths, ...surface('paving')], 0.2), slabs, { order: -7 })
+    add(flat([...data.landscape.park.paths, ...(data.dividedRoad?.sidewalk ?? [])], 0.205), brick, { order: -6 })
+    add(flat(surface('grooved'), 0.215), grooved, { order: -5 })
+    this.buildPitches(data, own, add)
+    this.buildSurroundings(world, assets, own, add, low)
+
+    // ---------------------------------------------------------------- structures, merged into districts
+    const solidMaterial = own(architectureMaterial(this.shared)), pane = own(glassMaterial(this.shared))
+    const districts = new Map<string, { solid: Mesher; glass: Mesher }>()
+    const district = (x: number, z: number) => {
+      const key = `${Math.floor((x + 900) / 300)}:${Math.floor((z + 450) / 300)}`
+      return districts.get(key) ?? districts.set(key, { solid: new Mesher(), glass: new Mesher() }).get(key)!
+    }
+    const signs: Sign[] = [], beds: landmarks.Bed[] = []
+    const access = data.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2] as P2)))
+    for (const building of world.buildings) {
+      const ring = building.polygons[0][0], cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
+      const { solid, glass } = district(cx, cz)
+      const near = access.reduce((best, p) => Math.hypot(p[0] - cx, p[1] - cz) < Math.hypot(best[0] - cx, best[1] - cz) ? p : best, access[0])
+      const dx = near[0] - cx, dz = near[1] - cz, l = Math.hypot(dx, dz) || 1
+      raise(building, solid, glass, signs, (w) => (w.n[0] * dx + w.n[1] * dz) / l * 12 + Math.min(10, w.length * 0.25), low)
+    }
+    const spot = (id: string) => data.scenicSpots.find((s) => s.id === id)
+    const sinkAt = (p: P2): landmarks.Sink => ({ ...district(p[0], p[1]), signs, beds })
+    const tower = spot('clock-tower'), fountain = spot('water-fountain'), gate = spot('main-entrance'), library = spot('central-library'), cafe = spot('metro-cafe')
+    if (tower) landmarks.clockTower(tower.position, sinkAt(tower.position))
+    if (fountain) landmarks.fountainGarden(fountain.position, sinkAt(fountain.position))
+    if (gate) landmarks.mainGate(gate.position, gate.model.yaw, sinkAt(gate.position))
+    if (library) landmarks.centralLibrary(library.position, sinkAt(library.position))
+    if (cafe) landmarks.metroCafe(cafe.position, sinkAt(cafe.position))
+    landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
+    this.buildStreet(data, world, district, low)
+    for (const { solid, glass } of districts.values()) {
+      if (!solid.empty) add(solid.build(), solidMaterial, { cast: true })
+      if (!glass.empty) add(glass.build(), pane)
+    }
+    for (const sign of signs) {
+      const map = own(signTexture(sign))
+      const mesh = add(new PlaneGeometry(sign.width, sign.height), own(new MeshStandardMaterial({ map, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false })), { order: 2 })
+      mesh.position.set(...sign.position)
+      mesh.rotation.y = sign.yaw
+      mesh.updateMatrix()
+    }
+
+    // ---------------------------------------------------------------- planting
+    this.forest = new Forest(gl, assets.forest, world.species, this.foliage, forestQuality[quality])
+    this.add(this.forest)
+    this.plantBeds(beds, own, low)
+    for (const median of data.landscape.park.medians) this.edge(median, district)
+    this.grass = low ? null : new GrassField(this.foliage, this.shared, quality === 'ultra' ? 34000 : 16000, quality === 'ultra' ? 46 : 32)
+    if (this.grass) this.add(this.grass)
+
+    this.sun.castShadow = !low
+    const size = quality === 'ultra' ? 4096 : 2048
+    this.sun.shadow.mapSize.set(size, size)
+    this.sun.shadow.bias = -0.0004
+    this.sun.shadow.radius = 2.2
+    this.add(this.sky.mesh, this.sun, this.sun.target, this.fill)
+  }
+
+  private edge(_median: Polygon, _district: unknown) { /* Medians are planted from the inventory layout. */ }
+
+  private buildPitches(data: CampusData, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number }) => Mesh) {
+    const line = own(new MeshBasicMaterial({ color: '#e9ece2', side: DoubleSide, transparent: true, opacity: 0.82, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }))
+    const court = own(pavingMaterial(this.shared, [0.09, 0.22, 0.36], 9, 'court', -4)), clay = own(pavingMaterial(this.shared, [0.42, 0.25, 0.14], 9, 'clay', -4))
+    const loop = (points: P2[], width = 0.12) => ribbon(points, width / 2, 0.222)
+    for (const area of data.areas.filter((a) => a.category === 'pitch')) {
+      const ring = area.polygons[0][0] as P2[], xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1])
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs)
+      const rect = (x0: number, x1: number, z0: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]
+      const circle = (r: number, n = 48): P2[] => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(i / n * Math.PI * 2) * r, cz + Math.sin(i / n * Math.PI * 2) * r])
+      if (w > 120) {
+        add(loop(circle(66, 90), 0.3), line, { order: -3 })
+        add(flat([[rect(cx - 1.5, cx + 1.5, cz - 10, cz + 10)]], 0.21), clay, { order: -4 })
+      } else if (area.id === 'way/765612824') {
+        const hx = Math.min(w * 0.44, 31), hz = Math.min(d * 0.47, 45)
+        for (const shape of [rect(cx - hx, cx + hx, cz - hz, cz + hz), [[cx - hx, cz], [cx + hx, cz]] as P2[], circle(8.2), rect(cx - 16, cx + 16, cz - hz, cz - hz + 13), rect(cx - 16, cx + 16, cz + hz - 13, cz + hz)]) add(loop(shape, 0.16), line, { order: -3 })
+      } else if (w < 40) {
+        add(flat([[ring]], 0.21), area.id === 'way/765612831' ? clay : court, { order: -4 })
+        add(loop(ring), line, { order: -3 })
+        add(loop([[cx - w / 2, cz], [cx + w / 2, cz]]), line, { order: -3 })
+        add(loop(circle(1.8, 24)), line, { order: -3 })
+      }
+    }
+  }
+
+  private buildSurroundings(world: WorldData, assets: Assets, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number; cast?: boolean }) => Mesh, low: boolean) {
+    const lakeMaterial = own(waterMaterial(assets.water, this.time)), pans = own(waterMaterial(assets.water, this.time, '#7d9aa0'))
+    for (const m of [lakeMaterial, pans]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -20 }
+    add(flat([[world.lake]], 0.24), lakeMaterial, { order: -6 })
+    add(flat([[[...world.saltPans, world.saltPans[0]]]], 0.24), pans, { order: -6 })
+    const highway = own(asphaltMaterial(this.shared)), paint = own(new MeshBasicMaterial({ color: '#d9d6c8', polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -30 }))
+    for (const [line, half] of [...world.highways.map((l) => [l, 5.6] as const), [world.bypass, 7] as const]) {
+      add(ribbon(line, half, 0.26), highway, { order: -5 })
+      for (const side of [-half + 0.4, half - 0.4]) add(ribbon(line, 0.08, 0.28, side), paint, { order: -4 })
+    }
+    // Low-rise Kalavakkam along the highway: enough massing to give the horizon scale.
+    const random = randomFrom('kalavakkam'), count = low ? 160 : 420
+    const houses = new InstancedMesh(own(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), own(new MeshStandardMaterial({ roughness: 0.95 })), count)
+    const matrix = new Matrix4(), color = new Color(), tones = ['#e8e1d2', '#d9c7a6', '#c9d3d2', '#e4c9b0', '#b9c7b2', '#d8d4cc', '#c98f72']
+    const road = world.highways[1]
+    for (let i = 0; i < count; i++) {
+      const k = Math.floor(random() * (road.length - 1)), t = random(), a = road[k], b = road[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const side = random() < 0.5 ? -1 : 1, off = side * (24 + random() * random() * 230) + (side > 0 ? 14 : 0)
+      const x = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * off, z = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * off
+      const inCampus = x > -850 && x < 880 && z > -400 && z < 440
+      const s = inCampus ? 0 : 7 + random() * 11, h = 3.4 * (1 + Math.floor(random() * random() * 5))
+      matrix.makeRotationY(Math.atan2(b[0] - a[0], b[1] - a[1]) + (random() - 0.5) * 0.2).scale(scaleVector.set(s, inCampus ? 0 : h, s * (0.7 + random() * 0.7))).setPosition(x, 0.1, z)
+      houses.setMatrixAt(i, matrix)
+      houses.setColorAt(i, color.set(tones[Math.floor(random() * tones.length)]))
+    }
+    houses.computeBoundingSphere()
+    this.add(houses)
+    this.owned.push(houses)
+  }
+
+  private buildStreet(data: CampusData, world: WorldData, district: (x: number, z: number) => { solid: Mesher; glass: Mesher }, low: boolean) {
+    const avenue = data.routes.filter((r) => ['way/1220469457', 'way/384463571'].includes(r.id)).flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [l[i], b, r.widthM / 2 + 1.6] as const)))
+    const near = (x: number, z: number, list: readonly (readonly [readonly number[], readonly number[], number])[], extra = 0) => list.some(([a, b, w]) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+      return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < w + extra
+    })
+    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) landmarks.kerbs([[[ring[i - 1], ring[i]]]], (x, z) => near(x, z, avenue), district(ring[i][0], ring[i][1]).solid)
+    // Planted median down the main road.
+    for (const polygon of data.dividedRoad?.median ?? []) {
+      const ring = polygon[0] as P2[]
+      for (let i = 1; i < ring.length; i++) landmarks.kerbs([[[ring[i - 1], ring[i]]]], () => true, district(ring[i][0], ring[i][1]).solid)
+    }
+    // Lane dashes and street lighting along every mapped road.
+    const inBuilding = (x: number, z: number) => world.buildings.some((b) => b.polygons.some((p) => { let hit = false; const r = p[0]; for (let i = 1; i < r.length; i++) if ((r[i - 1][1] > z) !== (r[i][1] > z) && x < r[i - 1][0] + (z - r[i - 1][1]) * (r[i][0] - r[i - 1][0]) / (r[i][1] - r[i - 1][1])) hit = !hit; return hit }))
+    const allRoads = data.routes.filter((r) => r.kind === 'road').flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [l[i], b, r.widthM / 2 + 0.75] as const)))
+    for (const route of data.routes) {
+      const road = route.kind === 'road'
+      for (const line of route.lines) {
+        let next = 9, dash = 2
+        for (let i = 1; i < line.length; i++) {
+          const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l
+          if (l < 0.01) continue
+          if (road && !low) for (; dash < l; dash += route.widthM > 6 ? 5 : 7) {
+            const lanes = route.widthM >= 16 ? [-4, 4] : [0]
+            for (const o of lanes) { const x = ax + ux * dash - uz * o, z = az + uz * dash + ux * o; const n = 0.06, m = 1.1; district(x, z).solid.quad([x - ux * m + uz * n, 0.212, z - uz * m - ux * n], [x + ux * m + uz * n, 0.212, z + uz * m - ux * n], [x + ux * m - uz * n, 0.212, z + uz * m + ux * n], [x - ux * m - uz * n, 0.212, z - uz * m + ux * n], rgb('#cfcdc2'), Surf.concrete, [0, 1, 0]) }
+          }
+          dash = Math.max(0.5, dash - l)
+          for (; next < l; next += road ? 30 : 19) {
+            const side = Math.round(next / 10) % 2 ? 1 : -1, o = side * (route.widthM / 2 + (road ? 1.9 : 1.1)), x = ax + ux * next - uz * o, z = az + uz * next + ux * o
+            if (inBuilding(x, z) || near(x, z, allRoads)) continue
+            // Arms reach back over the carriageway.
+            landmarks.lamp(district(x, z).solid, { x, z, yaw: Math.atan2(-ux * -side, -uz * -side), tall: road })
+          }
+          next -= l
+        }
+      }
+    }
+    for (const b of data.landscape.corridorProps?.benches ?? []) landmarks.bench(district(...b.position).solid, ...b.position, b.yaw)
+    const tower = data.scenicSpots.find((s) => s.id === 'clock-tower')?.position
+    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 29.8, z = tower[1] + Math.sin(a) * 29.8; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
+    const bay = world.busBay
+    for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
+    // Staff cars on the paved forecourt between the park and Administration.
+    const random = randomFrom('parking'), paints = ['#e9e9e6', '#b7babd', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#1d4e7a'].map(rgb)
+    for (let i = 0; i < 16; i++) { if (random() < 0.2) continue; const x = -58 + i * 2.75, z = 30 - (i > 14 ? 3 : 0) + (i / 16) * -4, d = district(x, z); if (!near(x, z, allRoads, 1)) landmarks.car(d.solid, d.glass, x, z, Math.PI / 2 + 0.06, paints[Math.floor(random() * paints.length)]) }
+  }
+
+  private plantBeds(beds: landmarks.Bed[], own: <T extends { dispose(): void }>(t: T) => T, low: boolean) {
+    const material = own(foliageMaterial(this.foliage))
+    const matrix = new Matrix4()
+    for (const species of new Set(beds.map((b) => b.species))) {
+      const list = beds.filter((b) => b.species === species)
+      const mesh = new InstancedMesh(own(buildSpecies(species, low || list.length > 900 ? 1 : 0)), material, list.length)
+      list.forEach((b, i) => mesh.setMatrixAt(i, matrix.makeRotationY(i * 2.4).scale(scaleVector.set(b.crown, b.height, b.crown)).setPosition(b.x, b.y, b.z)))
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.computeBoundingSphere()
+      this.add(mesh)
+      this.owned.push(mesh)
+    }
+  }
+
+  setLighting(lighting: Lighting) {
+    this.lighting = lighting
+    const rig = rigs[lighting]
+    this.sky.apply(rig)
+    this.sun.color.copy(rig.sunColor)
+    this.sun.intensity = rig.sunIntensity
+    this.fill.color.copy(rig.skyFill)
+    this.fill.groundColor.copy(rig.groundFill)
+    this.fill.intensity = rig.fill
+    this.shared.range.value.y = rig.night
+    this.shared.sun.value.copy(rig.sun)
+    // Building shadows are baked for the morning sun only.
+    this.shared.bakedSun.value = lighting === 'day' ? 1 : 0
+    this.foliage.sun.value.copy(rig.sun)
+    this.foliage.sunLight.value.copy(rig.sunColor).multiplyScalar(rig.sunIntensity)
+    this.fog.color.copy(rig.fog)
+    this.fog.density = rig.fogDensity
+    this.forest.setLight(rig)
+    this.environment?.dispose()
+    this.environment = skyEnvironment(this.gl, rig)
+    this.gl.toneMappingExposure = rig.exposure
+    return { environment: this.environment.texture, intensity: rig.environment, fog: this.fog }
+  }
+
+  /** `focus` is what the shadow map should cover; `reach` its half-width in metres. */
+  update(camera: PerspectiveCamera, elapsed: number, focus: Vector3, reach: number) {
+    this.time.value = elapsed
+    this.foliage.wind.value = elapsed
+    this.sky.tick(elapsed)
+    const rig = rigs[this.lighting], shadow = this.sun.shadow.camera
+    if (Math.abs(shadow.right - reach) > reach * 0.12) {
+      shadow.left = shadow.bottom = -reach
+      shadow.right = shadow.top = reach
+      shadow.near = 1
+      shadow.far = reach * 3 + 260
+      shadow.updateProjectionMatrix()
+      this.sun.shadow.normalBias = Math.min(0.5, reach * 2 / this.sun.shadow.mapSize.x * 1.6)
+    }
+    // Snap to shadow texels so edges do not crawl as the camera moves.
+    const texel = reach * 2 / this.sun.shadow.mapSize.x * 4
+    const x = Math.round(focus.x / texel) * texel, z = Math.round(focus.z / texel) * texel
+    this.sun.target.position.set(x, 0, z)
+    this.sun.position.copy(rig.sun).multiplyScalar(reach * 1.4 + 120).add(this.sun.target.position)
+    this.sun.target.updateMatrixWorld()
+    this.shared.range.value.x = this.sun.castShadow ? Math.max(20, camera.position.distanceTo(focus) + reach * 0.82) : 1
+    this.forest.update(camera)
+    this.grass?.update(camera)
+  }
+
+  dispose() {
+    this.forest.dispose()
+    this.grass?.dispose()
+    this.sky.dispose()
+    this.environment?.dispose()
+    this.sun.dispose()
+    this.owned.forEach((item) => item.dispose())
+  }
+}
+const scaleVector = new Vector3()
+
+/** Mounts the generated campus into the React scene and drives it each frame. */
+export function World({ data, lighting, quality, street, onReady }: { data: CampusData; lighting: Lighting; quality: Quality; street: boolean; onReady?: () => void }) {
+  const { gl, scene, invalidate } = useThree()
+  const [assets, setAssets] = useState<Assets | null>(null)
+  const [error, setError] = useState<Error | null>(null)
+  useEffect(() => {
+    let live = true
+    loadWorld(compactAssets()).then((a) => { if (live) setAssets(a) }, (e: Error) => { if (live) setError(e) })
+    return () => { live = false }
+  }, [])
+  const world = useMemo(() => assets && new CampusWorld(gl, assets, data, quality), [assets, data, gl, quality])
+  useEffect(() => () => world?.dispose(), [world])
+  useEffect(() => {
+    if (!world) return
+    const { environment, intensity, fog } = world.setLighting(lighting)
+    scene.environment = environment
+    scene.environmentIntensity = intensity
+    scene.fog = fog
+    world.forest.invalidate()
+    invalidate()
+    return () => { scene.environment = null; scene.fog = null }
+  }, [world, lighting, scene, invalidate])
+  const ready = useRef(false)
+  const focus = useMemo(() => new Vector3(), []), ahead = useMemo(() => new Vector3(), [])
+  useFrame(({ camera, clock }) => {
+    if (!world) return
+    camera.getWorldDirection(ahead)
+    if (street) {
+      const reach = quality === 'ultra' ? 70 : 52
+      focus.copy(camera.position).addScaledVector(ahead, reach * 0.55).setY(0)
+      world.update(camera as PerspectiveCamera, clock.elapsedTime, focus, reach)
+    } else {
+      const distance = Math.min(900, camera.position.y / Math.max(0.12, -ahead.y))
+      focus.copy(camera.position).addScaledVector(ahead, distance).setY(0)
+      world.update(camera as PerspectiveCamera, clock.elapsedTime, focus, Math.max(70, Math.min(420, distance * 0.95)))
+    }
+    if (!ready.current) { ready.current = true; onReady?.() }
+  }, -1)
+  if (error) throw error
+  return world ? <primitive object={world as Object3D} dispose={null} /> : null
+}

@@ -14,7 +14,7 @@
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
     "data:fetch": "node scripts/fetch-campus.mjs",
-    "data:normalize": "node scripts/normalize-campus.mjs",
+    "data:normalize": "node scripts/normalize-campus.mjs && node scripts/build-world.mjs",
     "world:verify": "node scripts/normalize-campus.mjs --check",
     "assets:build": "node scripts/build-assets.mjs && node scripts/build-rideables.mjs",
     "assets:validate": "node scripts/build-assets.mjs --validate",

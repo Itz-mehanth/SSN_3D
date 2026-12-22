@@ -1,67 +1,19 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { useFrame, useThree, useLoader } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useFrame, useLoader } from '@react-three/fiber'
 import {
-  AnimationMixer, Box3, Mesh, MeshStandardMaterial, TextureLoader, Group, CanvasTexture, SRGBColorSpace, Sprite, PointLight, BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OrthographicCamera,
-  MOUSE, Path, Shape, ShapeGeometry, TOUCH, Vector2, Vector3, type ShaderMaterial,
+  AnimationMixer, Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PointLight, Sprite, SRGBColorSpace, TextureLoader, Vector3, type ShaderMaterial,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { asphaltRelief, asphaltTileM, dividedRoadSurfaceY, groundTileM, PilotLandscape, Planting, terrainTextures, type LandscapeData } from './landscape-scene'
+import type { LandscapeData } from './landscape-scene'
+import { World } from './world/world'
+import { DroneCamera } from './world/drone'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
 import type { DriveRoad } from './drive-model'
-import { StreetLight } from './street-light'
-import { CampusExterior, ExteriorFallback, type BuildingModel } from './campus-exterior'
+import type { BuildingModel } from './campus-exterior'
 import type { MultiplayerManager } from './multiplayer/network'
 import { RemotePlayers } from './multiplayer/remote-players'
 
-function GoldenHourLight({shadowSize}:{shadowSize:number}) {
-  const light=useRef<import('three').DirectionalLight>(null)
-  useFrame(({camera})=>{
-    if(!light.current)return
-    const x=Math.round(camera.position.x), z=Math.round(camera.position.z)
-    light.current.position.set(x-75,48,z-44)
-    light.current.target.position.set(x,0,z)
-    light.current.target.updateMatrixWorld()
-  })
-  return <directionalLight ref={light} position={[-75,48,-44]} color="#ffe1b2" intensity={2.65}
-    castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-42} shadow-camera-right={42}
-    shadow-camera-top={42} shadow-camera-bottom={-42} shadow-camera-near={1} shadow-camera-far={180}
-    shadow-normalBias={0.045} shadow-bias={-0.0001}/>
-}
-function SunsetSky({low=false}:{low?:boolean}) {
-  const sky = useRef<import('three').Mesh>(null)
-  useFrame(({camera,clock})=>{sky.current?.position.copy(camera.position);uniforms.time.value=clock.elapsedTime})
-  const uniforms=useMemo(()=>({sunDirection:{value:new Vector3(-75,48,-44).normalize()},time:{value:0},cloudDetail:{value:low?0:1}}),[low])
-  return <mesh ref={sky} frustumCulled={false} renderOrder={-1000}>
-    <sphereGeometry args={[450,48,24]}/>
-    <shaderMaterial side={1} depthWrite={false} uniforms={uniforms}
-      vertexShader={`varying vec3 vDirection; void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`}
-      fragmentShader={`varying vec3 vDirection; uniform vec3 sunDirection; uniform float time; uniform float cloudDetail;
-        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-        float fbm(vec2 p){float v=.55*noise(p);p=p*2.03+17.;v+=.27*noise(p);p=p*2.07+11.;v+=.12*noise(p);if(cloudDetail>.5)v+=.06*noise(p*2.11);return v;}
-        void main(){
-          vec3 d=normalize(vDirection); float h=max(d.y,0.0);
-          float a=max(dot(d,sunDirection),0.0);
-          vec3 sky=mix(vec3(0.91,0.73,0.52),vec3(0.30,0.52,0.79),smoothstep(0.0,0.62,h));
-          sky=mix(sky,vec3(0.15,0.32,0.62),smoothstep(0.45,1.0,h));
-          sky+=vec3(0.42,0.19,0.045)*pow(a,12.0)*exp(-h*2.0);
-          sky+=vec3(1.0,0.62,0.22)*pow(a,180.0)*0.55;
-          sky=mix(sky,vec3(1.0,0.87,0.56),smoothstep(0.99986,0.99996,a));
-          vec2 uv=d.xz/max(.12,d.y)*1.8+vec2(time*.004,time*.0015);
-          float density=fbm(uv);
-          float mask=smoothstep(.48,.68,density)*smoothstep(.07,.23,h)*(1.-smoothstep(.78,1.,h));
-          float edge=fbm(uv+sunDirection.xz*.13);
-          float lit=smoothstep(-.07,.08,density-edge);
-          vec3 cloud=mix(vec3(.48,.52,.62),vec3(.98,.82,.64),lit);
-          cloud=mix(cloud,vec3(1.,.68,.38),pow(a,5.)*.48);
-          sky=mix(sky,cloud,mask*.83);
-          gl_FragColor=vec4(sky,1.0);
-          #include <colorspace_fragment>
-        }`}/>
-  </mesh>
-}
 function FountainJets({animated,night}:{animated:boolean;night:boolean}){
   const material=useRef<ShaderMaterial>(null)
   const uniforms=useMemo(()=>({
@@ -186,6 +138,9 @@ export interface CampusData {
     routes: { id: string; kind: 'road' | 'path'; access: string }[] }
   landscape: LandscapeData
   driveRoads: DriveRoad[]
+  /** Filled in when the generated world loads: extra structures and every tree trunk. */
+  solid?: Polygon[]
+  trunks?: Point[]
   dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; trees: Point[] }
 }
 
@@ -202,109 +157,6 @@ export const mapColors = {
   'estimated-from-levels': '#a4a086',
   unknown: '#c18165',
 }
-
-function shapeFor([outer, ...holes]: Polygon) {
-  const vectors = (ring: Point[]) => ring.slice(0, -1).map(([x, z]) => new Vector2(x, -z))
-  const shape = new Shape(vectors(outer))
-  shape.holes = holes.map((ring) => new Path(vectors(ring)))
-  return shape
-}
-
-function stripGeometry(lines: Point[][], width: number) {
-  const vertices = []
-  const half = width / 2
-  for (const line of lines) {
-    for (let i = 1; i < line.length; i++) {
-      const [ax, az] = line[i - 1]
-      const [bx, bz] = line[i]
-      const length = Math.hypot(bx - ax, bz - az)
-      if (!length) continue
-      const dx = half * (bz - az) / length
-      const dz = half * (ax - bx) / length
-      vertices.push(ax + dx, 0, az + dz, ax - dx, 0, az - dz, bx + dx, 0, bz + dz,
-        bx + dx, 0, bz + dz, ax - dx, 0, az - dz, bx - dx, 0, bz - dz)
-    }
-    for (const [x, z] of line) {
-      for (let side = 0; side < 8; side++) {
-        const a = side * Math.PI / 4
-        const b = (side + 1) * Math.PI / 4
-        vertices.push(x, 0, z, x + half * Math.cos(a), 0, z + half * Math.sin(a),
-          x + half * Math.cos(b), 0, z + half * Math.sin(b))
-      }
-    }
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-  return geometry
-}
-
-function worldUvs(mesh: BufferGeometry, tileM: number) {
-  const positions = mesh.getAttribute('position')
-  const uv = new Float32Array(positions.count * 2)
-  for (let i = 0; i < positions.count; i++) {
-    uv[i * 2] = positions.getX(i) / tileM
-    uv[i * 2 + 1] = positions.getZ(i) / tileM
-  }
-  mesh.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-  return mesh
-}
-
-function MapControls({ data, view, focus, reset, onZoom }: {
-  data: CampusData
-  view: MapView
-  focus?: Place
-  reset: number
-  onZoom: (zoom: number) => void
-}) {
-  const { camera, gl, invalidate, size } = useThree()
-  useLayoutEffect(() => {
-    if (!(camera instanceof OrthographicCamera)) return
-    const landscape = view === 'landscape'
-    const { bounds: [[minX, maxX], [minZ, maxZ]] } = data.boundary
-    const spot = landscape && data.scenicSpots.find(({ id }) => id === focus?.id)
-    const parkFocus = landscape && focus?.id === data.landscape.park.id
-    const spotSpan = spot && (spot.id === 'clock-tower' ? 88 : 50)
-    const spanX = parkFocus ? 335 : spotSpan || (landscape ? 150 : focus ? 210 : maxX - minX)
-    const spanZ = parkFocus ? 118 : spotSpan ? spotSpan * 0.9 : landscape ? 132 : focus ? 210 : maxZ - minZ
-    const [pilotX, pilotZ] = data.pilot.center
-    const [x, z] = landscape && !spot && !parkFocus ? [pilotX - 15, pilotZ - 28]
-      : focus?.position ?? [(minX + maxX) / 2, (minZ + maxZ) / 2]
-    const zoom = Math.min(size.width / (spanX * 1.14), size.height / (spanZ * 1.26))
-    const minZoom = landscape ? zoom * 0.58 : Math.min(size.width / (maxX - minX), size.height / (maxZ - minZ)) * 0.55
-    const maxLandscapePolar = Math.PI * 0.41
-    camera.zoom = zoom
-    if (landscape) {
-      // Orthographic scale is controlled by zoom. Keep the near plane above the visible
-      // ground even after zooming out and orbiting toward the horizon.
-      const halfHeight = size.height / (2 * minZoom)
-      const distance = Math.max(850, (halfHeight + 85) / Math.cos(maxLandscapePolar))
-      const angle = parkFocus ? new Vector3(0, 165, 85) : new Vector3(-128, 113, -124)
-      camera.position.copy(angle.setLength(distance)).add(new Vector3(x, 0, z))
-    }
-    else camera.position.set(x, view === 'aerial' ? 1120 : 1300, z + (view === 'aerial' ? 630 : 0.1))
-    camera.updateProjectionMatrix()
-
-    const controls = new OrbitControls(camera, gl.domElement)
-    controls.target.copy(new Vector3(x, 0, z))
-    controls.enableRotate = landscape
-    controls.zoomToCursor = true
-    controls.mouseButtons = { LEFT: landscape ? MOUSE.ROTATE : MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN }
-    controls.touches = { ONE: landscape ? TOUCH.ROTATE : TOUCH.PAN, TWO: TOUCH.DOLLY_PAN }
-    controls.maxPolarAngle = landscape ? maxLandscapePolar : Math.PI
-    controls.minZoom = minZoom
-    controls.maxZoom = landscape ? zoom * 3.2 : Math.max(4, zoom)
-    const changed = () => {
-      onZoom(camera.zoom)
-      invalidate()
-    }
-    controls.update()
-    controls.addEventListener('change', changed)
-    changed()
-    return () => controls.dispose()
-  }, [camera, data, focus, gl, invalidate, onZoom, reset, size.width, size.height, view])
-  return null
-}
-
 
 /** Fixed-size local light pool; fixtures are estimated from the aerial reference. */
 function CampusNightLights({data}:{data:CampusData}){
@@ -386,7 +238,7 @@ function CampusPedestrians({data,quality}:{data:CampusData;quality:'low'|'balanc
       const x=segment.a[0]+(segment.b[0]-segment.a[0])*t,z=segment.a[1]+(segment.b[1]-segment.a[1])*t
       g.visible=Math.hypot(camera.position.x-x,camera.position.z-z)<(quality==='low'?30:55)
       if(!g.visible)return
-      g.position.set(x,.48,z)
+      g.position.set(x,.21,z)
       g.rotation.y=Math.atan2(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])+(reverse?Math.PI:0)
       characters.instances[i].mixer.update(Math.min(dt,.1))
     })
@@ -438,7 +290,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -460,162 +312,28 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
     carColor: string
   }[]
   onSelectPlayer?: (id: string) => void
+  onReady?: () => void
 }) {
-  const shadowSize=quality==='ultra'?2048:1024
   const driving = view === 'drive'
-  const landscape = view === 'landscape' || driving
-  const night = view !== 'plan' && lighting === 'night'
-  const sunset = view !== 'plan' && lighting === 'sunset'
-  const streetPavement = useMemo(() => view !== 'plan' ? terrainTextures('asphalt') : undefined, [view])
-  const sportsTurf = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
-  const roadsideGround = useMemo(() => view !== 'plan' ? terrainTextures('lawn') : undefined, [view])
-  useEffect(() => () => {
-    for (const surface of [streetPavement, roadsideGround, sportsTurf]) {
-      if (surface) for (const texture of Object.values(surface)) texture.dispose()
-    }
-  }, [streetPavement, roadsideGround, sportsTurf])
-  const geometry = useMemo(() => {
-    const ground = worldUvs(new ShapeGeometry(shapeFor([data.boundary.ring])).rotateX(-Math.PI / 2), groundTileM)
-    const boundary = stripGeometry([data.boundary.ring], 2.5)
-    const pilot = stripGeometry([data.pilot.ring], 2)
-    const pilotBuilding = data.buildings.find(({ id }) => id === data.pilot.id)
-    const pilotRoof = pilotBuilding && {
-      height: pilotBuilding.height.metres + 0.6,
-      mesh: stripGeometry(pilotBuilding.polygons.flat(), 0.8),
-    }
-    const areas = data.areas.map(({ id, polygons, category }) => ({
-      id, category, mesh: worldUvs(new ShapeGeometry(polygons.map(shapeFor)).rotateX(-Math.PI / 2), groundTileM),
-    }))
-    const scenicSpots = data.scenicSpots.map(({ id, outline, model }) => ({
-      id, model, mesh: new ShapeGeometry(outline.map(shapeFor)).rotateX(-Math.PI / 2),
-    }))
-    const parkPaths = new ShapeGeometry(data.landscape.park.paths.map(shapeFor)).rotateX(-Math.PI / 2)
-    const widths = new Map<string, { width: number; kind: 'road' | 'path'; lines: Point[][] }>()
-    for (const route of data.routes) {
-      const key = `${route.kind}:${route.widthM}`
-      const entry = widths.get(key) ?? { width: route.widthM, kind: route.kind, lines: [] }
-      entry.lines.push(...route.lines)
-      widths.set(key, entry)
-    }
-    const routes = [...widths].map(([key, { width, kind, lines }]) => {
-      const mesh = worldUvs(stripGeometry(lines, width), asphaltTileM)
-      mesh.computeVertexNormals()
-      return { key, width, kind, mesh }
-    })
-    const buildings = data.buildings.map(({ id, polygons, height, model }) => ({
-      id, confidence: height.confidence, model,
-      mesh: new ExtrudeGeometry(polygons.map(shapeFor), { depth: height.metres, bevelEnabled: false })
-        .rotateX(-Math.PI / 2),
-    }))
-    const divided = data.dividedRoad && (['median','verge','sidewalk'] as const).map(kind=>({kind,mesh:new ShapeGeometry(data.dividedRoad![kind].map(shapeFor)).rotateX(-Math.PI/2)}))
-    return { ground, boundary, pilot, pilotRoof, scenicSpots, parkPaths, areas, routes, buildings, divided }
-  }, [data])
-
-  useEffect(() => () => {
-    geometry.ground.dispose()
-    geometry.boundary.dispose()
-    geometry.pilot.dispose()
-    geometry.pilotRoof?.mesh.dispose()
-    geometry.parkPaths.dispose()
-    geometry.divided?.forEach(({mesh})=>mesh.dispose())
-    for (const { mesh } of [...geometry.scenicSpots, ...geometry.areas, ...geometry.routes, ...geometry.buildings]) mesh.dispose()
-  }, [geometry])
-
+  const night = lighting === 'night'
+  const sunset = lighting === 'sunset'
+  const fountain = data.scenicSpots.find(({ id }) => id === 'water-fountain')
   return (
     <>
+      <World data={data} lighting={lighting} quality={quality} street={driving} onReady={onReady} />
       {driving ? (
         <Suspense fallback={null}>
           <CampusDrive data={data} destination={driveDestination} walkEntry={walkEntry} controls={driveControls}
             night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
-      ) : <MapControls {...{ data, view, focus, reset, onZoom }} />}
+      ) : <DroneCamera {...{ view, focus, reset, onZoom }} />}
       {multiplayer && view !== 'plan' && remotePlayers.length > 0 && (
         <RemotePlayers manager={multiplayer} players={remotePlayers} onSelectPlayer={onSelectPlayer} />
       )}
-      <color attach="background" args={[!driving ? '#ffffff' : night ? '#101c38' : sunset ? '#d99a7d' : '#dcecff']} />
-      {driving && sunset && <><SunsetSky low={quality==='low'}/><fogExp2 attach="fog" args={['#e4d1b5',0.00135]}/></>}
-      <hemisphereLight args={night ? ['#849fdf','#343b4c',0.65] : sunset ? ['#c9dcff','#8c926d',1.15] : driving ? ['#d9e9ff', '#82916a', 1.3]
-        : landscape ? ['#e9f2ff', '#798864', 1.9] : ['#fff8e7', '#859382', 1.8]} />
-      {night ? <directionalLight position={[70,100,-80]} color="#a9c5ff" intensity={0.65}/> : sunset && driving ? <GoldenHourLight key={shadowSize} shadowSize={shadowSize}/> : sunset ? <directionalLight position={[-120,48,-70]} color="#ffe1b2" intensity={2.65} castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={160} shadow-camera-bottom={-160} shadow-camera-near={1} shadow-camera-far={420} shadow-normalBias={0.08}/> : driving ? <StreetLight key={shadowSize} shadowSize={shadowSize}/> : landscape ? (
-        <directionalLight position={[-92, 155, -68]} color="#fff3d9" intensity={2.55}
-          castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-136} shadow-camera-right={136}
-          shadow-camera-top={136} shadow-camera-bottom={-136} shadow-camera-near={10} shadow-camera-far={380}
-          shadow-normalBias={0.13} />
-      ) : (
-        <directionalLight position={[-530, 900, -320]} color="#fff3dd" intensity={2.25}
-          castShadow shadow-mapSize={[shadowSize,shadowSize]} shadow-camera-left={-1050} shadow-camera-right={1050}
-          shadow-camera-top={730} shadow-camera-bottom={-730} shadow-camera-near={50} shadow-camera-far={2000}
-          shadow-normalBias={0.45} />
-      )}
-      <mesh geometry={geometry.ground} receiveShadow>
-        <meshStandardMaterial color={roadsideGround ? '#fff' : landscape ? '#64883e' : '#64883e'}
-          map={roadsideGround?.map} roughnessMap={roadsideGround?.roughnessMap} bumpMap={roadsideGround?.bumpMap} bumpScale={.015} roughness={1} />
-      </mesh>
-      {geometry.areas.map(({ id, category, mesh }) => (
-        <mesh key={id} geometry={mesh} position-y={0.16} receiveShadow={category === 'pitch' || category === 'green'}>
-          {(category === 'pitch' || category === 'green') && sportsTurf ? (
-            <meshStandardMaterial map={sportsTurf.map} roughnessMap={sportsTurf.roughnessMap} roughness={1} />
-          ) : <meshBasicMaterial color={night ? (category==='water'?'#233955':'#26382e') : mapColors[category]} />}
-        </mesh>
-      ))}
-      {geometry.scenicSpots.map(({ id, mesh, model }) => view === 'plan' ? (
-        <mesh key={id} geometry={mesh} position-y={0.17}><meshBasicMaterial color={mapColors.green} /></mesh>
-      ) : (
-        <ExteriorFallback key={id} fallback={null}>
-          <Suspense fallback={null}><CampusExterior placement={model} /></Suspense>
-          {id === 'water-fountain' && <FountainWater model={model} animated={driving} night={night} sunset={sunset}/>}
-          {night && id === 'clock-tower' && <group position={[model.center[0],0.6,model.center[1]]}>
-            {[[9,0],[-9,0],[0,9],[0,-9]].map(([x,z],i)=><pointLight key={i} position={[x,8,z]} color="#f5f3ff" intensity={220} distance={38} decay={2}/>)}
-          </group>}
-        </ExteriorFallback>
-      ))}
-      {geometry.routes.map(({ key, kind, mesh }) => (
-        <mesh key={key} geometry={mesh} position-y={kind === 'path' ? 0.38 : driving ? 0.435 : 0.28} receiveShadow={driving}>
-          {streetPavement && kind === 'road'
-            ? <meshStandardMaterial {...streetPavement} bumpScale={asphaltRelief} roughness={1} side={DoubleSide} />
-            : <meshBasicMaterial color={night ? '#39424b' : kind === 'path' ? mapColors.paths : mapColors.roads} side={DoubleSide} />}
-        </mesh>
-      ))}
-      {geometry.divided?.map(({kind,mesh})=><mesh key={kind} geometry={mesh} position-y={dividedRoadSurfaceY[kind]} receiveShadow><meshStandardMaterial color={kind==='sidewalk'?'#bdb8ad':kind==='median'?'#56733c':'#71964e'} roughness={.95} side={DoubleSide}/></mesh>)}
-
-      {geometry.buildings.map(({ id, mesh, confidence, model }) => {
-        const massing = (
-          <mesh key={id} geometry={mesh} castShadow receiveShadow position-y={0.4} dispose={null}>
-            <meshStandardMaterial color={landscape ? '#c9c4ae' : mapColors[confidence]} roughness={0.94} />
-          </mesh>
-        )
-        return model && view !== 'plan' ? (
-          <ExteriorFallback key={id} fallback={massing}>
-            <Suspense fallback={massing}><CampusExterior placement={model} night={night} /></Suspense>
-          </ExteriorFallback>
-        ) : massing
-      })}
-      <mesh geometry={geometry.boundary} position-y={0.62}>
-        <meshBasicMaterial color={mapColors.boundary} side={DoubleSide} />
-      </mesh>
+      {fountain && <FountainWater model={fountain.model} animated night={night} sunset={sunset} />}
       {night && <CampusNightLights data={data} />}
-      {driving && quality!=='low' && <WorldLocationLabels data={data}/>}
-      {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality}/></Suspense>}
-      {landscape && <PilotLandscape data={data.landscape} street={driving} night={night} low={quality==='low'} />}
-      {view !== 'plan' && <Planting plants={data.landscape.campusVegetation} compact low={quality==='low'} />}
-      {view !== 'plan' && <Planting plants={data.landscape.park.vegetation} compact dense low={quality==='low'} />}
-      {view === 'aerial' && <mesh geometry={geometry.parkPaths} position-y={0.46}>
-        <meshBasicMaterial color={mapColors.roads} />
-      </mesh>}
-      {!landscape && <mesh geometry={geometry.pilot} position-y={0.64} renderOrder={4}>
-        <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} depthTest={false} depthWrite={false} />
-      </mesh>}
-      {!landscape && focus?.id === data.pilot.id && geometry.pilotRoof && (
-        <mesh geometry={geometry.pilotRoof.mesh} position-y={geometry.pilotRoof.height} renderOrder={4}>
-          <meshBasicMaterial color={mapColors.pilot} side={DoubleSide} />
-        </mesh>
-      )}
-      {!landscape && data.landmarks.map(({ id, position: [x, z] }) => (
-        <mesh key={id} position={[x, 28, z]} rotation-x={-Math.PI / 2} renderOrder={3}>
-          <circleGeometry args={[focus?.id === id ? 7 : 4.7, 20]} />
-          <meshBasicMaterial color={mapColors.marker} depthTest={false} depthWrite={false} />
-        </mesh>
-      ))}
+      {driving && quality !== 'low' && <WorldLocationLabels data={data} />}
+      {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality} /></Suspense>}
     </>
   )
 }

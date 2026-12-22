@@ -90,14 +90,13 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
     ...(data.landscape.pedestrianOnly ?? []),
-    ...data.buildings.flatMap(({ polygons, model }) => model ? (model.collisions ? [...polygons, ...model.collisions.map(ring => [ring])] : [...polygons, [model.envelope]]) : polygons),
+    ...data.buildings.flatMap(({ polygons }) => polygons), ...(data.solid ?? []),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
   ],
-    [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation]
-      .filter(({ kind }) => kind !== 'shrub').map(({ position }) => position)), [data])
+    data.trunks ?? []), [data])
   const walkFits = useMemo(() => makeWalkArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
-    ...data.buildings.flatMap(({ polygons, model }) => model ? (model.collisions ? [...polygons, ...model.collisions.map(ring => [ring])] : [...polygons, [model.envelope]]) : polygons),
+    ...data.buildings.flatMap(({ polygons }) => polygons), ...(data.solid ?? []),
     ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
       ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+6.48*Math.cos(a),model.center[1]+6.48*Math.sin(a)] as Point})]]
       : id === 'water-fountain'
@@ -111,7 +110,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         ]
         : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
-  ], [...data.landscape.vegetation, ...data.landscape.campusVegetation, ...data.landscape.park.vegetation].filter(p => p.kind !== 'shrub').map(p => p.position)), [data])
+  ], data.trunks ?? []), [data])
   const bikeAccess = useMemo(() => makeWalkArea(data.boundary.ring,data.landscape.pedestrianOnly ?? []),
     [data.boundary.ring,data.landscape.pedestrianOnly])
   const walker = useRef<WalkState>({ x:0,z:0,yaw:0,speed:0 })
@@ -129,14 +128,14 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const jump = useRef({height:0,velocity:0,held:false})
   const transition = useRef<{ vehicle: VehicleId; entering: boolean; elapsed: number; side: number; x: number; z: number } | null>(null)
   const rideHeight = useMemo(() => {
-    const elevations = { asphalt: 0.44, paving: 0.46, grooved: 0.475, kerb: 0.58, lawn: 0.19 }
+    const elevations = { asphalt: 0.19, paving: 0.205, grooved: 0.215, kerb: 0.19, lawn: 0.17 }
     return makeRideHeight([
       ...data.landscape.surfaces.map(({ kind, polygons }) => ({ height: elevations[kind], polygons })),
-      ...data.areas.map(({ polygons }) => ({ height: 0.16, polygons })),
-      { height: 0.463, polygons: data.landscape.park.paths },
+      ...data.areas.map(({ polygons }) => ({ height: 0.17, polygons })),
+      { height: 0.205, polygons: data.landscape.park.paths },
       ...(['verge','sidewalk','median'] as const).map(kind =>
         ({ height: dividedRoadSurfaceY[kind], polygons: data.dividedRoad?.[kind] ?? [] })),
-    ], data.routes.map(({ kind, ...route }) => ({ ...route, height: kind === 'road' ? 0.435 : 0.38 })))
+    ], data.routes.map(({ kind, ...route }) => ({ ...route, height: kind === 'road' ? 0.19 : 0.2 })))
   }, [data])
   // Clock tower terraces are walkable stairs, not a single solid footprint.
   const walkHeight = useMemo(() => {
@@ -276,6 +275,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   useLayoutEffect(() => {
     if (!spawn || !(camera instanceof PerspectiveCamera)) return
     camera.fov = size.width >= size.height ? 57 : 66
+    camera.near = 0.12
+    camera.far = 3200
     camera.updateProjectionMatrix()
     onZoom(1)
   }, [spawn, camera, size.width, size.height, onZoom])
