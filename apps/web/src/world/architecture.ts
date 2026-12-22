@@ -243,6 +243,8 @@ export function raise(building: StyledBuilding, solid: Mesher, glass: Mesher, si
         const p = b.at(w, w.length * (style === 'academic' ? 0.3 : 0.5), y, style === 'academic' ? 0.06 : 0.1)
         signs.push({ text: building.name, position: p, yaw: Math.atan2(w.n[0], w.n[1]), width: Math.max(6, width), height: 0.62, color: style === 'hostel' ? '#1b76b8' : '#1e2a44' })
       }
+      // Keep both detail levels on the same random sequence, so windows do not move when they swap.
+      if (isFront && simple) { random(); random() }
       if (isFront && !simple) {
         // Entrance: glazed doors behind a porch, with shallow steps.
         const s = w.length * 0.5, half = style === 'tile' ? 1.4 : Math.min(3.2, w.length * 0.2), d = style === 'tile' ? 1.8 : 3.1

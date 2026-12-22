@@ -120,6 +120,9 @@ export class CampusWorld extends Group {
   private environment: ReturnType<typeof skyEnvironment> | null = null
   private lighting: Lighting = 'day'
   private pools: InstancedMesh | null = null
+  private readonly facades: { center: Vector3; radius: number; detail: Mesh[]; simple: Mesh[] }[] = []
+  private readonly shadowKey = new Vector4()
+  private frame = 0
   private readonly lamps: landmarks.LampPoint[] = []
   readonly fog = new FogExp2('#ffffff', 0.0005)
 
@@ -160,19 +163,23 @@ export class CampusWorld extends Group {
 
     // ---------------------------------------------------------------- structures, merged into districts
     const solidMaterial = own(architectureMaterial(this.shared)), pane = own(glassMaterial(this.shared))
-    const districts = new Map<string, { solid: Mesher; glass: Mesher }>()
+    type District = { solid: Mesher; glass: Mesher; near: { solid: Mesher; glass: Mesher }; far: { solid: Mesher; glass: Mesher } }
+    const districts = new Map<string, District>()
     const district = (x: number, z: number) => {
-      const key = `${Math.floor((x + 900) / 300)}:${Math.floor((z + 450) / 300)}`
-      return districts.get(key) ?? districts.set(key, { solid: new Mesher(), glass: new Mesher() }).get(key)!
+      const key = `${Math.floor((x + 900) / 220)}:${Math.floor((z + 450) / 220)}`, pair = () => ({ solid: new Mesher(), glass: new Mesher() })
+      return districts.get(key) ?? districts.set(key, { ...pair(), near: pair(), far: pair() }).get(key)!
     }
     const signs: Sign[] = [], beds: landmarks.Bed[] = []
     const access = data.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2] as P2)))
     for (const building of world.buildings) {
       const ring = building.polygons[0][0], cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
-      const { solid, glass } = district(cx, cz)
+      const { near: close, far } = district(cx, cz)
       const near = access.reduce((best, p) => Math.hypot(p[0] - cx, p[1] - cz) < Math.hypot(best[0] - cx, best[1] - cz) ? p : best, access[0])
       const dx = near[0] - cx, dz = near[1] - cz, l = Math.hypot(dx, dz) || 1
-      raise(building, solid, glass, signs, (w) => (w.n[0] * dx + w.n[1] * dz) / l * 12 + Math.min(10, w.length * 0.25), low)
+      const facing = (w: { n: P2; length: number }) => (w.n[0] * dx + w.n[1] * dz) / l * 12 + Math.min(10, w.length * 0.25)
+      raise(building, far.solid, far.glass, signs, facing, true)
+      // Phones keep the simple facades everywhere; elsewhere full window depth appears up close.
+      if (!low) raise(building, close.solid, close.glass, [], facing)
     }
     const spot = (id: string) => data.scenicSpots.find((s) => s.id === id)
     const sinkAt = (p: P2): landmarks.Sink => ({ ...district(p[0], p[1]), signs, beds })
@@ -184,9 +191,13 @@ export class CampusWorld extends Group {
     if (cafe) landmarks.metroCafe(cafe.position, sinkAt(cafe.position))
     landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
     this.buildStreet(data, world, district, low)
-    for (const { solid, glass } of districts.values()) {
-      if (!solid.empty) add(solid.build(), solidMaterial, { cast: true })
-      if (!glass.empty) add(glass.build(), pane)
+    for (const { solid, glass, near, far } of districts.values()) {
+      const place = (pair: { solid: Mesher; glass: Mesher }) => [
+        ...(pair.solid.empty ? [] : [add(pair.solid.build(), solidMaterial, { cast: true })]), ...(pair.glass.empty ? [] : [add(pair.glass.build(), pane)]),
+      ]
+      place({ solid, glass })
+      const detail = place(near), simple = place(far)
+      if (detail.length && simple.length) this.facades.push({ center: simple[0].geometry.boundingSphere!.center, radius: simple[0].geometry.boundingSphere!.radius, detail, simple })
     }
     for (const sign of signs) {
       const map = own(signTexture(sign))
@@ -380,13 +391,18 @@ export class CampusWorld extends Group {
   }
 
   /** `focus` is what the shadow map should cover; `reach` its half-width in metres. */
-  update(camera: PerspectiveCamera, elapsed: number, focus: Vector3, reach: number) {
+  update(camera: PerspectiveCamera, elapsed: number, focus: Vector3, reach: number, street: boolean) {
     this.time.value = elapsed
     this.foliage.wind.value = elapsed
     this.sky.tick(elapsed)
     const rig = rigs[this.lighting], shadow = this.sun.shadow.camera
     // Haze thins with altitude, as it does over the coast.
     this.fog.density = rig.fogDensity / (1 + camera.position.y / 320)
+    for (const f of this.facades) {
+      const close = f.center.distanceTo(camera.position) - f.radius < 130
+      for (const m of f.detail) m.visible = close
+      for (const m of f.simple) m.visible = !close
+    }
     if (Math.abs(shadow.right - reach) > reach * 0.12) {
       shadow.left = shadow.bottom = -reach
       shadow.right = shadow.top = reach
@@ -396,11 +412,17 @@ export class CampusWorld extends Group {
       this.sun.shadow.normalBias = Math.min(0.5, reach * 2 / this.sun.shadow.mapSize.x * 1.6)
     }
     // Snap to shadow texels so edges do not crawl as the camera moves.
-    const texel = reach * 2 / this.sun.shadow.mapSize.x * 4
+    const texel = street ? reach * 2 / this.sun.shadow.mapSize.x * 4 : shadow.right * 0.16
     const x = Math.round(focus.x / texel) * texel, z = Math.round(focus.z / texel) * texel
     this.sun.target.position.set(x, 0, z)
     this.sun.position.copy(rig.sun).multiplyScalar(reach * 1.4 + 120).add(this.sun.target.position)
     this.sun.target.updateMatrixWorld()
+    // From the air nothing that casts a shadow moves, so the map is redrawn only when its frame does.
+    const settled = this.shadowKey.x === x && this.shadowKey.y === z && this.shadowKey.z === shadow.right && this.shadowKey.w === rig.sun.x
+    this.sun.shadow.autoUpdate = false
+    this.frame++
+    if (!settled || (street ? this.frame % 2 === 0 : this.frame < 5 || this.frame % 240 === 0)) this.sun.shadow.needsUpdate = true
+    this.shadowKey.set(x, z, shadow.right, rig.sun.x)
     this.shared.range.value.x = this.sun.castShadow ? Math.max(20, camera.position.distanceTo(focus) + reach * 0.82) : 1
     this.forest.update(camera)
     this.grass?.update(camera)
@@ -461,11 +483,11 @@ export function World({ data, lighting, quality, street, onReady }: { data: Camp
     if (street) {
       const reach = quality === 'ultra' ? 70 : 52
       focus.copy(camera.position).addScaledVector(ahead, reach * 0.55).setY(0)
-      world.update(camera as PerspectiveCamera, clock.elapsedTime, focus, reach)
+      world.update(camera as PerspectiveCamera, clock.elapsedTime, focus, reach, true)
     } else {
       const distance = Math.min(900, camera.position.y / Math.max(0.12, -ahead.y))
       focus.copy(camera.position).addScaledVector(ahead, distance).setY(0)
-      world.update(camera as PerspectiveCamera, clock.elapsedTime, focus, Math.max(70, Math.min(420, distance * 0.95)))
+      world.update(camera as PerspectiveCamera, clock.elapsedTime, focus, Math.max(70, Math.min(420, distance * 0.95)), false)
     }
     if (!ready.current) { ready.current = true; onReady?.() }
   }, -1)

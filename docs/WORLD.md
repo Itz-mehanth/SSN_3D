@@ -40,10 +40,10 @@ Measured with `?debug` at 1280 × 720 in software Chrome. The totals describe th
 
 | View | Tier | Draw calls | Triangles |
 | --- | --- | ---: | ---: |
-| Opening view | Balanced | 110 | 1.06 million |
-| Main road, street level | Balanced | 140 | 1.16 million |
-| Whole campus | Balanced | 134 | 1.36 million |
+| Opening view | Balanced | 105 | 0.30 million |
+| Fountain garden | Balanced | 74 | 0.35 million |
+| Driving, start point | Balanced | 164 | 0.53 million |
 | Opening view, phone size | Low | 81 | 0.18 million |
 | Driving, phone size | Low | 132 | 0.27 million |
 
-The first visit downloads 2 to 3 MB before compression savings on code. Auto quality starts from the hardware it finds, lowers resolution first, then steps down a tier if frames stay slow.
+The first visit downloads 2 to 3 MB before compression savings on code. Distant districts switch to simpler facades beyond 130 m, and the shadow map is reused in the air until the view moves. Auto quality starts from the hardware it finds, lowers resolution first, then steps down a tier if frames stay slow.

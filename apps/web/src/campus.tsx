@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CampusScene, type CampusData, type MapView, type Place } from './campus-scene'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
@@ -107,6 +107,14 @@ function CampusSplash({ready,error}:{ready:boolean;error:boolean}) {
   </div>
 }
 
+/** Browsers without WebGL 2 get an explanation instead of a blank page. */
+class GraphicsBoundary extends Component<{children:ReactNode;onError:()=>void},{failed:boolean}>{
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(){this.props.onError()}
+  render(){return this.state.failed?<div className="map-message" role="alert">The campus could not start 3D graphics here. Turn on hardware acceleration in your browser settings, or open this page on another device.</div>:this.props.children}
+}
+
 export function CampusApp() {
   const [data, setData] = useState<CampusData>()
   const [error, setError] = useState(false)
@@ -157,6 +165,7 @@ export function CampusApp() {
   const [renderEpoch,setRenderEpoch]=useState(0)
   const [worldReady,setWorldReady]=useState(false)
   const onWorldReady=useCallback(()=>setWorldReady(true),[])
+  const [unsupported,setUnsupported]=useState(false)
   const pinHost=useRef<HTMLDivElement>(null)
   const [contextLost,setContextLost]=useState(false)
   const activeGraphicsCanvas=useRef<HTMLCanvasElement|null>(null)
@@ -475,12 +484,12 @@ export function CampusApp() {
         @keyframes ssn-panel-in{from{opacity:0;transform:translateX(35px) scale(.98)}to{opacity:1;transform:none}}
         @media(prefers-reduced-motion:reduce){.ssn-pastel-world .ssn-settings{animation:none}}
       `}</style>
-      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error}/>
+      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error||unsupported}/>
       <main style={{width:'100%',height:'100%'}} data-view={view}>
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom} data-mode={driving ? drive.mode : undefined} data-vehicle={driving ? drive.vehicle : undefined} data-player-position={driving ? drive.position?.join(",") : undefined} data-player-yaw={driving ? drive.yaw : undefined} data-walk-heading={driving ? drive.walkHeading : undefined} data-rideables={driving && drive.rideables ? JSON.stringify(drive.rideables) : undefined}>
             {data ? (
-              <Canvas key={'world-'+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
+              <GraphicsBoundary key={'boundary-'+renderEpoch} onError={()=>setUnsupported(true)}><Canvas key={'world-'+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
                   const canvas=gl.domElement
                   activeGraphicsCanvas.current=canvas
                   if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)
@@ -510,7 +519,7 @@ export function CampusApp() {
                 {!driving && worldReady && !photoMode && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} onError={setPhotoError}/>
                 {showPerformance && <PerformanceMonitor continuous={driving} onReport={setMetrics}/>}
-              </Canvas>
+              </Canvas></GraphicsBoundary>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
               {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
             </div>}
@@ -524,7 +533,7 @@ export function CampusApp() {
             {driving && !settingsOpen && discoveryToast && <div role="status" style={{position:'absolute',top:74,left:'50%',transform:'translateX(-50%)',zIndex:35,background:'#fff',color:'#252333',borderRadius:18,padding:'12px 18px',boxShadow:'0 8px 30px #30204430',textAlign:'center',pointerEvents:'none',maxWidth:'75%',font:'600 14px system-ui'}}><span style={{display:'block',fontSize:11,color:'#7661a4',letterSpacing:1}}>LOCATION DISCOVERED</span>{discoveryToast}<span style={{display:'block',fontSize:11,color:'#726b83',marginTop:4}}>{discoveryCount} / {discoverable.length} locations</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?16:86,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>PERFORMANCE · {effectiveQuality.toUpperCase()}</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:!driving||metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{driving?(metrics.fps===null?'—':metrics.fps+' FPS'):'On demand'}</div><div>Frame: {driving&&metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
-            {!driving && !settingsOpen && data && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
+            {!driving && !settingsOpen && data && !unsupported && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
               onSelect={(place)=>{setSelected(place?.id);setView('landscape');setReset(v=>v+1)}}
               onOverview={()=>{setSelected(undefined);setView(view==='aerial'?'landscape':'aerial')}}
               onAbout={()=>{setSettingsTab('about');setSettingsOpen(true)}}
