@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { Place } from './campus-scene'
+import { DevelopmentTag } from './notice'
 
 export type Pin = Place & { short: string }
 /** The places a visitor is most likely to look for first, in walking order from the gate. */
@@ -58,12 +59,13 @@ export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObjec
 }
 const point = new Vector3()
 
-export function Landing({ places, focus, lighting, overview, onLighting, onSelect, onOverview, onAbout, onExplore }: {
+export function Landing({ places, focus, lighting, overview, onLighting, onSelect, onOverview, onAbout, onNotice, onExplore }: {
   places: Pin[]; focus?: Place; lighting: 'day' | 'sunset' | 'night'; overview: boolean
   onLighting: (lighting: 'day' | 'sunset' | 'night') => void
   onSelect: (place?: Pin) => void
   onOverview: () => void
   onAbout: () => void
+  onNotice: () => void
   onExplore: (onFoot: boolean) => void
 }) {
   const at = places.findIndex((p) => p.id === focus?.id)
@@ -74,11 +76,12 @@ export function Landing({ places, focus, lighting, overview, onLighting, onSelec
         <button type="button" className="landing-brand" onClick={onAbout}>
           <strong>SSN World</strong><span>Kalavakkam, Chennai</span>
         </button>
+        <DevelopmentTag onOpen={onNotice} />
       </header>
       <section aria-label="Explore the campus">
         <div className="landing-title">
           <h1>{focus ? focus.name : overview ? 'The whole campus' : 'Walk through SSN'}</h1>
-          <p>{focus ? 'Drag to look around, or step in at ground level.' : 'Mapped footprints and roads, at true scale. Drag to look around.'}</p>
+          <p>{focus ? 'Drag to look around, or step in at ground level.' : 'A student-made 3D campus. Drag to look around, or step inside and explore.'}</p>
           <div className="landing-actions">
             <button type="button" className="landing-primary" aria-label="Explore campus on foot" onClick={() => onExplore(true)}>Walk here</button>
             <button type="button" className="landing-secondary" onClick={() => onExplore(false)}>Drive</button>

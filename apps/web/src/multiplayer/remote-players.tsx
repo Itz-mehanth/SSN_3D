@@ -1,12 +1,12 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react'
-import { useFrame, useLoader } from '@react-three/fiber'
-import { Box3, CanvasTexture, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, type Sprite } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { CanvasTexture, SRGBColorSpace, type Group, type Sprite } from 'three'
+import { asRide, type RideId } from '../rides'
+import { driveRig, useRide, type RideRig } from '../vehicle-models'
 import { PlayerCharacter, type PlayerPose } from '../player-character'
 import type { MultiplayerManager } from './network'
 import { lerpAngle, type AvatarId, type KenneySkinId } from './types'
 
-const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 const TELEPORT_DISTANCE_M = 15
 
 function makeLabelTexture(name: string, accent: string) {
@@ -26,7 +26,7 @@ function makeLabelTexture(name: string, accent: string) {
   ctx.beginPath()
   ctx.arc(34, 32, 7, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#252333'
+  ctx.fillStyle = '#16243a'
   ctx.font = '600 22px system-ui, -apple-system, sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
@@ -82,7 +82,7 @@ function makeBubbleTexture(text: string): CanvasTexture {
   ctx.closePath()
   ctx.fill()
 
-  ctx.fillStyle = '#252333'
+  ctx.fillStyle = '#16243a'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   lines.forEach((line, i) => {
@@ -94,57 +94,15 @@ function makeBubbleTexture(text: string): CanvasTexture {
   return texture
 }
 
-function RemoteVehicle({
-  carGroupRef,
-  wheelsRef,
-  color,
-}: {
+function RemoteVehicle({ carGroupRef, rigRef, ride, color }: {
   carGroupRef: React.RefObject<Group | null>
-  wheelsRef: React.MutableRefObject<Group[]>
+  rigRef: React.MutableRefObject<RideRig | null>
+  ride: RideId
   color: string
 }) {
-  const { scene } = useLoader(GLTFLoader, carUrl)
-  const { model, wheels } = useMemo(() => {
-    const root = new Group()
-    const body = scene.clone()
-    root.add(body)
-    root.updateMatrixWorld(true)
-    root.traverse((obj) => {
-      if (!(obj instanceof Mesh)) return
-      obj.castShadow = true
-      obj.receiveShadow = true
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-      const next = mats.map((m) => {
-        if (m instanceof MeshStandardMaterial && /body|paint|car/i.test(obj.name + ' ' + m.name)) {
-          const copy = m.clone()
-          copy.color.set(color)
-          return copy
-        }
-        return m
-      })
-      obj.material = Array.isArray(obj.material) ? next : next[0]
-    })
-    const wheelList = ['FL', 'FR', 'RL', 'RR'].flatMap((corner) => {
-      const tire = root.getObjectByName(`Wheel_${corner}`)
-      if (!tire) return []
-      const pivot = new Group()
-      new Box3().setFromObject(tire, true).getCenter(pivot.position)
-      root.add(pivot)
-      pivot.attach(tire)
-      return [pivot]
-    })
-    return { model: root, wheels: wheelList }
-  }, [scene, color])
-
-  useEffect(() => {
-    wheelsRef.current = wheels
-  }, [wheels, wheelsRef])
-
-  return (
-    <group ref={carGroupRef} visible={false}>
-      <primitive object={model} />
-    </group>
-  )
+  const rig = useRide(ride, color)
+  rigRef.current = rig
+  return <group ref={carGroupRef} visible={false}><primitive object={rig.root} /></group>
 }
 
 function RemotePlayerItem({
@@ -168,7 +126,8 @@ function RemotePlayerItem({
 }) {
   const poseRef = useRef<PlayerPose>({ x: 0, y: -100, z: 0, yaw: 0, speed: 0 })
   const carGroupRef = useRef<Group | null>(null)
-  const wheelsRef = useRef<Group[]>([])
+  const rigRef = useRef<RideRig | null>(null)
+  const [ride, setRide] = useState<RideId>('hatch')
   const labelRef = useRef<Sprite>(null)
   const bubbleRef = useRef<Sprite>(null)
   const bubbleTextRef = useRef('')
@@ -233,9 +192,9 @@ function RemotePlayerItem({
         }
         carGroupRef.current.position.set(current.carX, current.carY + 0.002, current.carZ)
         carGroupRef.current.rotation.y = current.carYaw
-        for (const wheel of wheelsRef.current) {
-          wheel.rotation.x += (current.carSpeed * dt) / 0.34
-        }
+        if (rigRef.current) driveRig(rigRef.current, { spin: current.carSpeed * dt, steer: 0, braking: false, night: false, time: 0, signal: 0 })
+        const theirs = asRide(v.vehicleId?.replace('ride-', ''))
+        if (theirs !== ride) setRide(theirs)
       }
     }
 
@@ -274,7 +233,7 @@ function RemotePlayerItem({
     <group onClick={onSelectPlayer ? (e) => { e.stopPropagation(); onSelectPlayer(id) } : undefined}>
       <PlayerCharacter pose={poseRef} avatar={avatar} skinId={skinId} shirtColor={shirtColor} />
       <Suspense fallback={null}>
-        <RemoteVehicle carGroupRef={carGroupRef} wheelsRef={wheelsRef} color={carColor} />
+        <RemoteVehicle carGroupRef={carGroupRef} rigRef={rigRef} ride={ride} color={carColor} />
       </Suspense>
       <sprite ref={labelRef} scale={[2.3, 0.58, 1]} raycast={() => null}>
         <spriteMaterial map={labelTexture} transparent depthTest={false} />

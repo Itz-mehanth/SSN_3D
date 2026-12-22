@@ -1,20 +1,21 @@
+@import "@fontsource-variable/instrument-sans/standard.css";
 :root {
-  font-family: "Instrument Sans", "Segoe UI", sans-serif;
-  color: #252333;
+  font-family: "Instrument Sans Variable", "Segoe UI", sans-serif;
+  color: #16243a;
   background: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --ink: #252333;
-  --muted: #726b83;
-  --line: #e8e5ee;
+  --ink: #16243a;
+  --muted: #566579;
+  --line: #dbe3ec;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 300px; }
 button, select { font: inherit; }
 button:not(:disabled), select:not(:disabled) { cursor: pointer; }
-button:focus-visible, select:focus-visible { outline: 2px solid #ae6d42; outline-offset: 3px; }
+button:focus-visible, select:focus-visible { outline: 2px solid #1f5aa6; outline-offset: 3px; }
 button:disabled { opacity: 0.5; }
 
 .shell { max-width: 1660px; margin: auto; padding: 0 clamp(18px, 4.5vw, 76px) 30px; }
@@ -258,156 +259,37 @@ h1 span { display: block; }
   .drive-hud { bottom: 9px; left: 9px; }
 }
 
-/* Destination picker: compact map control with an independently scrolling panel. */
-.map-spot-controls.hotspot-picker { width: min(290px, calc(100% - 18px)); z-index: 8; display: block; padding: 0; background: transparent; }
-.hotspot-picker .hotspot-trigger { width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:12px; border:1px solid #aabcac; border-radius:14px; background:#f7f8f2; color:#263f34; box-shadow:0 6px 24px #263f3418; }
-.hotspot-trigger > span:nth-child(2) { flex:1; min-width:0; }
-.hotspot-trigger small,.hotspot-trigger strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.hotspot-trigger small { font-size:9px; letter-spacing:.12em; color:#30483e; margin-bottom:4px; }
-.hotspot-trigger strong { font-size:13px; font-weight:600; }
-.hotspot-pin { display:grid; place-items:center; width:32px; height:32px; border-radius:10px; background:#e3e9dd; color:#30483e; font-size:22px; }
-.hotspot-panel { margin-top:7px; padding:10px; border:1px solid #aabcac; border-radius:14px; background:#f7f8f2; color:#263f34; box-shadow:0 12px 36px #263f3428; }
-.hotspot-panel input { box-sizing:border-box; width:100%; padding:10px; border:1px solid #aabcac; border-radius:9px; background:white; color:#263f34; font:inherit; font-size:13px; }
-.hotspot-results { max-height:min(260px,32dvh); overflow-y:auto; margin:7px 0; overscroll-behavior:contain; }
-.hotspot-picker .hotspot-results button { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; text-align:left; border:0; border-radius:8px; padding:10px; background:transparent; color:#263f34; font-size:13px; }
-.hotspot-picker .hotspot-results button:hover,.hotspot-picker .hotspot-results button[aria-pressed=true] { background:#e3e9dd; color:#263f34; }
-.hotspot-picker .hotspot-clear { width:100%; border:0; border-top:1px solid #aabcac; border-radius:0; background:transparent; color:#30483e; padding:9px; font-size:12px; }
-.hotspot-picker button:focus-visible,.hotspot-picker input:focus-visible { outline:2px solid #52775d; outline-offset:2px; }
-.hotspot-results p { padding:8px; font-size:13px; }
-@media(max-width:740px){ .map-spot-controls.hotspot-picker { width:min(260px,calc(100% - 18px)); } .hotspot-trigger { min-height:48px; } }
-
-/* Keep map controls in separate lanes, including on narrow phones. */
-.map-spot-controls.hotspot-picker { right:64px; width: min(200px, calc(100% - 80px)); }
-.hotspot-picker .hotspot-trigger { min-height:40px; padding:7px 9px; gap:7px; border-radius:9px; }
-.hotspot-trigger small { display:none; }
-.hotspot-trigger strong { font-size:12px; }
-.hotspot-pin { width:22px; height:22px; font-size:16px; border-radius:6px; flex-shrink:0; }
-.hotspot-panel { position:absolute; right:0; top:100%; width:min(260px, calc(100vw - 85px)); box-sizing:border-box; }
-@media(max-width:740px) {
-  .map-spot-controls.hotspot-picker { top:105px; right:10px; width:min(172px, calc(100% - 20px)); }
-  .hotspot-picker .hotspot-trigger { min-height:36px; padding:6px 8px; }
-  .hotspot-panel { width:min(250px, calc(100vw - 55px)); }
-}
-
-/* Explore HUD: non-overlapping navigation and thumb zones. */
-.game-stage {
-  --hud-bg:rgba(24,43,36,.88); --hud-ink:#f5f6ee; --hud-edge:rgba(235,242,224,.32);
-  --movement-size:52px;
-  --movement-gap:8px;
-  --movement-bottom:max(16px, calc(env(safe-area-inset-bottom) + 12px));
-  --movement-right:max(12px, env(safe-area-inset-right));
-}
-.game-stage .map-toolbar { display:flex; justify-content:space-between; gap:6px; }
-.game-stage .map-spot-controls.hotspot-picker { top:60px; left:12px; right:auto; width:190px; z-index:9; }
-.game-stage .hotspot-panel { left:0; right:auto; width:min(260px,calc(100vw - 30px)); }
-.game-stage .drive-map-overlay { top:60px; right:12px; width:clamp(125px,24%,220px); }
-.game-stage .drive-hud { position:absolute; left:12px; bottom:12px; display:grid; grid-template-columns:auto auto; align-items:center; gap:4px 12px; padding:9px 12px; border:1px solid var(--hud-edge); border-radius:14px; background:var(--hud-bg); color:var(--hud-ink); backdrop-filter:blur(8px); z-index:4; }
-.game-stage .drive-hud { top:12px; bottom:auto; grid-template-columns:1fr; font-variant-numeric:tabular-nums; }
-.game-stage .drive-hud[hidden] { display:none; }
-.game-stage .drive-telemetry,.game-stage .drive-hud-telemetry-only { position:absolute; width:1px; height:1px; padding:0; clip-path:inset(50%); overflow:hidden; white-space:nowrap; pointer-events:none; }
-@media(max-width:480px) {
-  .game-stage .drive-hud { top:68px; }
-}
-.drive-ignition { display:grid; place-items:center; width:44px; height:44px; color:inherit; background:transparent; border:1px solid currentColor; border-radius:10px; cursor:pointer; touch-action:manipulation; pointer-events:auto; }
-.drive-ignition[aria-pressed="true"] { color:#9aefb2; }
-.game-stage .drive-speed { gap:5px; }
-.game-stage .drive-speed strong { font-size:30px; font-weight:700; }
-.game-stage .drive-speed span,.game-stage [data-testid="drive-distance"] { font-size:10px; color:#d3dfce; }
-.game-stage [data-testid="drive-distance"] { grid-column:1/-1; }
-.game-stage .game-interact { border:1px solid var(--hud-edge); border-radius:9px; background:#e8eddf; color:#263f34; font:inherit; font-size:12px; font-weight:700; min-height:36px; padding:0 12px; }
-.game-stage .game-interact:disabled { opacity:.45; }
-.game-stage .drive-touch-controls { position:absolute; left:max(12px, env(safe-area-inset-left)); right:var(--movement-right); bottom:var(--movement-bottom); display:flex; justify-content:space-between; align-items:end; pointer-events:none; z-index:3; }
-.game-steering,.game-pedals { display:flex; align-items:end; gap:var(--movement-gap); pointer-events:auto; }
-.game-stage .game-pedal,.game-stage .game-reset,.game-stage .drive-camera button { touch-action:none; user-select:none; display:grid; place-items:center; border:1px solid var(--hud-edge); background:var(--hud-bg); color:var(--hud-ink); border-radius:50%; font:600 24px/1 system-ui; box-shadow:0 3px 12px #0002; }
-.game-stage .game-pedal { width:var(--movement-size); height:var(--movement-size); }
-.game-stage .game-pedal:active { background:#e1ebd8; color:#263f34; transform:scale(.94); }
-.game-stage .game-reset { position:absolute; right:12px; bottom:12px; width:40px; height:40px; font-size:20px; z-index:4; }
-.game-stage .drive-camera { bottom:12px; right:62px; padding:0; border:0; background:none; display:flex; gap:6px; }
-.game-stage .drive-camera button { width:40px; height:40px; font-size:19px; }
-@media(max-width:740px) {
- .game-stage { --movement-size:44px; --movement-gap:6px; }
- .game-stage .map-spot-controls.hotspot-picker { top:105px; left:9px; width:min(155px,44%); }
- .game-stage .drive-map-overlay { top:105px; right:9px; width:min(145px,43%); }
- .game-stage .drive-hud { gap:3px 7px; padding:7px; }
- .game-stage .drive-speed strong { font-size:24px; }
- .game-stage .drive-camera { right:48px; gap:3px; }
- .game-stage .drive-camera button,.game-stage .game-reset { width:32px; height:32px; }
-}
-@media(orientation:landscape) and (max-height:500px) {
- .game-stage .map-spot-controls.hotspot-picker { top:60px; left:12px; width:175px; }
- .game-stage .drive-map-overlay { top:60px; right:12px; width:clamp(120px,21%,180px); }
-}
-
-.game-stage .game-audio {position:absolute;right:12px;top:calc(60px + clamp(125px,24%,220px) * .8 + 12px);z-index:5;border:1px solid var(--hud-edge);background:var(--hud-bg);color:var(--hud-ink);border-radius:20px;padding:7px 11px;font:600 11px system-ui;}
-@media(max-width:740px){.game-stage .game-audio{top:230px;right:9px;}}
-@media(orientation:landscape) and (max-height:500px){.game-stage .game-audio{top:60px;right:calc(clamp(120px,21%,180px) + 22px);}}
-
-/* HUD itself passes through camera input, but its interaction button must receive taps. */
-.game-stage .drive-hud .game-interact { pointer-events: auto; touch-action: manipulation; cursor: pointer; }
-.game-stage .drive-hud .game-interact:active:not(:disabled) { background: #b9d0b6; transform: scale(.97); }
-
-.game-stage .game-stick{position:absolute;left:0;bottom:0;width:116px;height:116px;border-radius:50%;background:#172b2599;border:2px solid #e0eee65c;touch-action:none;pointer-events:auto;display:grid;place-items:center}
-.game-stick-thumb{width:48px;height:48px;border-radius:50%;background:#dce8dfb0;border:1px solid #fff8;pointer-events:none}
-.game-stage .game-walk-actions{position:absolute;right:0;bottom:0;display:flex;gap:var(--movement-gap);align-items:center;pointer-events:auto}
-.game-stage .game-walk-actions button{touch-action:none}
-@media(max-height:500px){.game-stage .game-stick{width:100px;height:100px}.game-stick-thumb{width:40px;height:40px}}
-
-/* Explore HUD: translucent game controls, independent contextual vehicle action. */
-.game-stage .game-vehicle-action{position:absolute;z-index:8;right:var(--movement-right);bottom:calc(var(--movement-bottom) + var(--movement-size) + var(--movement-gap));background:none;border:0;padding:0;color:white;pointer-events:auto;touch-action:manipulation}
-.game-stage[data-mode="walk"] .game-vehicle-action{bottom:calc(var(--movement-bottom) + 3 * (var(--movement-size) + var(--movement-gap)))}
-.game-action-disc{display:grid;place-items:center;width:var(--movement-size);height:var(--movement-size);border-radius:50%;background:#111a1c80;border:1px solid #ffffff60}
-.game-action-disc svg{width:30px;height:30px}
-.game-stage .game-vehicle-action:disabled{opacity:.4}
-.game-stage .game-steering .game-pedal{background:#161c2090;border:2px solid #ffffff90;color:white;font-size:36px}
-.game-stage .game-pedals .game-pedal{background:#18221d66;border:1px solid #ffffff45;color:#fff;border-radius:12px}
-.game-stage .game-pedals .game-pedal svg{width:26px;height:34px}
-.game-stage .game-pedals .game-pedal:active,.game-stage .game-steering .game-pedal:active{background:#ffffff70}
-.game-stage .game-walk-actions{flex-direction:column;align-items:flex-end}
-.game-stage .game-walk-actions .game-pedal{background:#111a1c80;border:1px solid #ffffff60}
-
-.game-stage .game-lighting{position:absolute;z-index:7;right:12px;top:calc(50% - 36px);display:flex;align-items:center;gap:6px;border:1px solid #ffffff60;border-radius:24px;padding:7px 12px;background:#182a25b8;color:white;font:600 12px system-ui;touch-action:manipulation;pointer-events:auto}
-@media(orientation:landscape){.game-stage .game-lighting{top:12px;right:12px}}
-
-/* White-first campus interface; physical scene materials are independent. */
-.ssn-pastel-world { color-scheme: light; --map-ink:#252333; --map-muted:#726b83; color:#252333; }
-.ssn-pastel-world .campus-map,.ssn-pastel-world .map-stage { background:#fff; }
-.ssn-pastel-world .map-message { color:#252333; background:#fff; }
-.ssn-pastel-world .game-stick { background:#ffffff9e; border-color:#fff; box-shadow:0 4px 18px #30204422; }
-.ssn-pastel-world .game-stick-thumb { background:#d9cdf9; border-color:#fff; box-shadow:0 3px 10px #30204422; }
-.ssn-pastel-world .drive-map { background:#fff; color:#252333; border-color:#e8e5ee; }
-.ssn-pastel-world .drive-map header,.ssn-pastel-world .drive-map button { background:#fff; color:#252333; border-color:#e8e5ee; }
-
 /* Multiplayer status pill and popover */
 .mp-picker{position:absolute;top:14px;right:66px;z-index:30}
-.mp-pill{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 13px;border-radius:14px;border:1px solid #fff;background:#ffffffed;color:#35264e;box-shadow:0 4px 18px #30204426;font:600 12px/1 system-ui;cursor:pointer}
-.mp-pill:hover{background:#f5f1fc}
-.mp-dot{width:8px;height:8px;border-radius:50%;background:#8b879a;flex-shrink:0}
+.mp-pill{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 13px;border-radius:11px;border:0;background:#ffffffeb;color:#12305c;font:600 12px/1 "Instrument Sans Variable","Segoe UI",sans-serif;cursor:pointer}
+.mp-pill:hover{background:#edf3fb}
+.mp-dot{width:8px;height:8px;border-radius:50%;background:#8494a6;flex-shrink:0}
 .mp-pill[data-status="connected"] .mp-dot{background:#2d8a5b;box-shadow:0 0 0 3px #2d8a5b26}
 .mp-pill[data-status="connecting"] .mp-dot,.mp-pill[data-status="reconnecting"] .mp-dot{background:#c58a2b}
-.mp-panel{position:absolute;right:0;top:calc(100% + 8px);width:248px;padding:12px;border-radius:16px;border:1px solid #e8e5ee;background:#fffffffa;color:#252333;box-shadow:0 12px 30px #30204428;z-index:40;display:flex;flex-direction:column;gap:10px;font-size:12px}
+.mp-panel{position:absolute;right:0;top:calc(100% + 8px);width:248px;padding:12px;border-radius:16px;border:1px solid #dbe3ec;background:#fffffffa;color:#16243a;box-shadow:0 12px 30px #0a1a3028;z-index:40;display:flex;flex-direction:column;gap:10px;font-size:12px}
 .mp-panel-head{display:flex;justify-content:space-between;align-items:center}
-.mp-panel-head span{font-size:11px;color:#726b83}
-.mp-field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#726b83}
-.mp-field input{padding:6px 8px;border-radius:10px;border:1px solid #e7e4ef;background:#fff;color:#252333;font:600 12px system-ui}
+.mp-panel-head span{font-size:11px;color:#566579}
+.mp-field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#566579}
+.mp-field input{padding:6px 8px;border-radius:10px;border:1px solid #dbe3ec;background:#fff;color:#16243a;font:600 12px "Instrument Sans Variable","Segoe UI",sans-serif}
 .mp-colors{display:flex;gap:6px}
 .mp-swatch{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
-.mp-swatch[aria-pressed="true"]{border-color:#35264e;transform:scale(1.1)}
-.mp-roster{display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;border-top:1px solid #edeaf4;padding-top:8px}
+.mp-swatch[aria-pressed="true"]{border-color:#12305c;transform:scale(1.1)}
+.mp-roster{display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;border-top:1px solid #dbe3ec;padding-top:8px}
 .mp-roster-item{display:flex;align-items:center;gap:7px;font-size:12px}
 
 /* Phase 2 Social HUD, Wardrobe, Chat, Emote Wheel */
-.ssn-social-bar{position:absolute;top:14px;right:66px;z-index:30;display:flex;align-items:center;gap:6px}
-.ssn-social-icon{position:relative;width:40px;height:40px;border-radius:13px;border:1px solid #fff;background:#ffffffed;color:#35264e;box-shadow:0 4px 16px #30204422;display:grid;place-items:center;font-size:17px;cursor:pointer;padding:0;transition:transform .14s,background .14s}
-.ssn-social-icon:hover,.ssn-social-icon[aria-pressed="true"]{background:#eae2fb;transform:translateY(-1px)}
-.ssn-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:999px;background:#d94c64;color:#fff;font:700 10px/17px system-ui;text-align:center;padding:0 4px}
-.ssn-social-panel{position:absolute;top:64px;right:12px;width:min(310px,calc(100% - 24px));max-height:min(420px,calc(100dvh - 140px));overflow-y:auto;padding:14px;border-radius:18px;border:1px solid #ebe6f4;background:#fffffff5;backdrop-filter:blur(14px);color:#252333;box-shadow:0 14px 36px #3020442a;z-index:38;display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 system-ui}
+.ssn-social-bar{position:absolute;top:14px;right:64px;z-index:30;display:flex;align-items:center;gap:6px}
+.ssn-social-icon{position:relative;width:42px;height:42px;border-radius:11px;border:0;background:#ffffffeb;color:#12305c;display:grid;place-items:center;font-size:17px;cursor:pointer;padding:0;transition:transform .14s,background .14s}
+.ssn-social-icon:hover,.ssn-social-icon[aria-pressed="true"]{background:#dbe9f9;transform:translateY(-1px)}
+.ssn-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:999px;background:#d94c64;color:#fff;font:700 10px/17px "Instrument Sans Variable","Segoe UI",sans-serif;text-align:center;padding:0 4px}
+.ssn-social-panel{position:absolute;top:64px;right:12px;width:min(310px,calc(100% - 24px));max-height:min(420px,calc(100dvh - 140px));overflow-y:auto;padding:14px;border-radius:14px;border:0;background:#fff;color:#16243a;box-shadow:0 14px 36px #0a1a302a;z-index:38;display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 "Instrument Sans Variable","Segoe UI",sans-serif}
 .ssn-panel-head{display:flex;justify-content:space-between;align-items:center}
-.ssn-close-btn{border:0;background:transparent;color:#6c637e;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer}
-.ssn-radius-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#726b83}
-.ssn-radius-row input{flex:1;accent-color:#8b74c7}
-.ssn-chat-log{display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;padding:6px;border-radius:12px;background:#f7f5fb}
-.ssn-chat-msg{display:flex;flex-direction:column;gap:1px;padding:6px 9px;border-radius:10px;background:#fff;border:1px solid #ece8f3}
-.ssn-chat-msg strong{font-size:11px;color:#5a4983}
+.ssn-close-btn{border:0;background:transparent;color:#566579;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer}
+.ssn-radius-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#566579}
+.ssn-radius-row input{flex:1;accent-color:#1f5aa6}
+.ssn-chat-log{display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;padding:6px;border-radius:12px;background:#f3f6fa}
+.ssn-chat-msg{display:flex;flex-direction:column;gap:1px;padding:6px 9px;border-radius:10px;background:#fff;border:1px solid #dbe3ec}
+.ssn-chat-msg strong{font-size:11px;color:#1f5aa6}
 .ssn-chat-msg span{font-size:13px;word-break:break-word}
 .ssn-chat-input-row{display:flex;gap:6px}
 @media (orientation:landscape) and (max-height:500px) {
@@ -420,41 +302,33 @@ h1 span { display: block; }
   }
   .ssn-chat-panel .ssn-chat-input-row { flex-shrink:0; }
 }
-.ssn-chat-input-row input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid #e2dced;background:#fff;color:#252333;font:500 13px system-ui}
-.ssn-empty{font-size:12px;color:#726b83;margin:4px 0}
+.ssn-chat-input-row input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid #ccd7e3;background:#fff;color:#16243a;font:500 13px "Instrument Sans Variable","Segoe UI",sans-serif}
+.ssn-empty{font-size:12px;color:#566579;margin:4px 0}
 .ssn-list{display:flex;flex-direction:column;gap:6px}
-.ssn-list-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;border:1px solid #ece8f3;background:#faf9fd;text-align:left;color:#252333}
+.ssn-list-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;border:1px solid #dbe3ec;background:#f8fafc;text-align:left;color:#16243a}
 .ssn-list-btn{cursor:pointer;width:100%}
-.ssn-list-btn:hover{background:#efeaf9}
+.ssn-list-btn:hover{background:#e8f0fa}
 .ssn-list-meta{flex:1;min-width:0;display:flex;flex-direction:column}
-.ssn-list-meta small{font-size:11px;color:#726b83}
+.ssn-list-meta small{font-size:11px;color:#566579}
 .ssn-inline-actions{display:flex;gap:6px}
 .ssn-subsec{display:flex;flex-direction:column;gap:6px}
-.ssn-subsec select,.ssn-subsec input{padding:7px 9px;border-radius:10px;border:1px solid #e2dced;background:#fff;color:#252333;font:500 12px system-ui}
-.ssn-emote-wheel{position:absolute;right:12px;top:64px;z-index:39;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;border-radius:18px;border:1px solid #ebe6f4;background:#fffffff2;backdrop-filter:blur(12px);box-shadow:0 12px 32px #30204426}
-.ssn-emote-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;border:1px solid #ece8f3;background:#f8f6fc;color:#252333;cursor:pointer;min-width:58px}
-.ssn-emote-btn:hover{background:#e6def8}
+.ssn-subsec select,.ssn-subsec input{padding:7px 9px;border-radius:10px;border:1px solid #ccd7e3;background:#fff;color:#16243a;font:500 12px "Instrument Sans Variable","Segoe UI",sans-serif}
+.ssn-emote-wheel{position:absolute;right:12px;top:64px;z-index:39;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;border-radius:18px;border:1px solid #dbe3ec;background:#fffffff2;backdrop-filter:blur(12px);box-shadow:0 12px 32px #0a1a3026}
+.ssn-emote-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;border:1px solid #dbe3ec;background:#f3f6fa;color:#16243a;cursor:pointer;min-width:58px}
+.ssn-emote-btn:hover{background:#dbe9f9}
 .ssn-emote-btn span{font-size:20px}
 .ssn-emote-btn small{font-size:10px;font-weight:600}
-.ssn-social-toast{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:45;padding:8px 14px;border-radius:999px;background:#252333e6;color:#fff;font:600 12px system-ui;pointer-events:none;box-shadow:0 6px 20px #0003}
-.ssn-modal-backdrop{position:fixed;inset:0;z-index:90;background:#1e192a66;backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
-.ssn-wardrobe-card{width:min(720px,100%);max-height:92dvh;overflow-y:auto;border-radius:24px;background:#fff;color:#252333;padding:20px;box-shadow:0 24px 64px #1d142c44;display:flex;flex-direction:column;gap:14px}
-.ssn-wardrobe-head{display:flex;justify-content:space-between;align-items:flex-start}
-.ssn-wardrobe-head h2{margin:2px 0 0;font-size:22px;letter-spacing:-.5px}
-.ssn-wardrobe-body{display:grid;grid-template-columns:240px 1fr;gap:18px}
-.ssn-wardrobe-preview{position:relative;height:280px;border-radius:18px;background:linear-gradient(180deg,#f0ebfa 0%,#e5f2ea 100%);overflow:hidden}
-.ssn-preview-hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font:600 11px system-ui;color:#5f5675;background:#ffffffcc;padding:3px 9px;border-radius:999px;pointer-events:none}
-.ssn-wardrobe-form{display:flex;flex-direction:column;gap:12px}
-.ssn-form-field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#5f5675}
-.ssn-form-field input{padding:9px 11px;border-radius:12px;border:1px solid #e2dced;background:#faf9fd;color:#252333;font:500 13px system-ui}
+.ssn-social-toast{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:45;padding:8px 14px;border-radius:999px;background:#16243ae6;color:#fff;font:600 12px "Instrument Sans Variable","Segoe UI",sans-serif;pointer-events:none;box-shadow:0 6px 20px #0003}
+.ssn-form-field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#4a5a70}
+.ssn-form-field input{padding:9px 11px;border-radius:12px;border:1px solid #ccd7e3;background:#f8fafc;color:#16243a;font:500 13px "Instrument Sans Variable","Segoe UI",sans-serif}
 .ssn-chip-row{display:flex;flex-wrap:wrap;gap:6px}
-.ssn-chip{padding:6px 10px;border-radius:10px;border:1px solid #e2dced;background:#f7f5fb;color:#252333;font:600 12px system-ui;cursor:pointer}
-.ssn-chip[aria-pressed="true"]{background:#d9cdf9;border-color:#a892e6;color:#2e2048}
+.ssn-chip{padding:6px 10px;border-radius:10px;border:1px solid #ccd7e3;background:#f3f6fa;color:#16243a;font:600 12px "Instrument Sans Variable","Segoe UI",sans-serif;cursor:pointer}
+.ssn-chip[aria-pressed="true"]{background:#cfe1f7;border-color:#5b93d6;color:#12305c}
 .ssn-field-error{color:#b82d44;font-size:11px;font-weight:600}
-.ssn-anon-note{font-size:11px;color:#726b83;margin:0;line-height:1.4}
+.ssn-anon-note{font-size:11px;color:#566579;margin:0;line-height:1.4}
 .ssn-wardrobe-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
-.ssn-btn-primary{padding:9px 15px;border-radius:12px;border:0;background:#7661a4;color:#fff;font:600 13px system-ui;cursor:pointer}
-.ssn-btn-secondary{padding:9px 14px;border-radius:12px;border:1px solid #dfd8ee;background:#f7f5fb;color:#35264e;font:600 13px system-ui;cursor:pointer}
+.ssn-btn-primary{padding:9px 15px;border-radius:12px;border:0;background:#1f5aa6;color:#fff;font:600 13px "Instrument Sans Variable","Segoe UI",sans-serif;cursor:pointer}
+.ssn-btn-secondary{padding:9px 14px;border-radius:12px;border:1px solid #ccd7e3;background:#f3f6fa;color:#12305c;font:600 13px "Instrument Sans Variable","Segoe UI",sans-serif;cursor:pointer}
 @media(max-width:640px){
   .ssn-wardrobe-body{grid-template-columns:1fr}
   .ssn-wardrobe-preview{height:210px}
@@ -468,11 +342,11 @@ h1 span { display: block; }
 .campus-pins { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
 .campus-pin {
   position: absolute; left: 0; top: 0; border: 0; padding: 5px 11px 6px; border-radius: 7px; background: #fffffff0; color: #1d2433;
-  font: 650 12.5px/1.2 "Instrument Sans", "Segoe UI", sans-serif; box-shadow: 0 2px 10px #0a183040; opacity: 0; transition: opacity 0.25s; will-change: transform;
+  font: 650 12.5px/1.2 "Instrument Sans Variable", "Segoe UI", sans-serif; box-shadow: 0 2px 10px #0a183040; opacity: 0; transition: opacity 0.25s; will-change: transform;
 }
 .campus-pin::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 18px; margin-left: -0.75px; background: linear-gradient(#ffffffe6, #ffffff00); }
 .campus-pin:hover { background: #1f4f8f; color: #fff; }
-.campus-landing { position: absolute; inset: 0; z-index: 24; pointer-events: none; color: #fff; font-family: "Instrument Sans", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
+.campus-landing { position: absolute; inset: 0; z-index: 24; pointer-events: none; color: #fff; font-family: "Instrument Sans Variable", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
 .campus-landing button { pointer-events: auto; color: inherit; border: 0; background: none; }
 .campus-landing button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .campus-landing header { padding: max(16px, env(safe-area-inset-top)) 20px 40px; }
@@ -481,7 +355,7 @@ h1 span { display: block; }
 .landing-brand span { font-size: 12.5px; opacity: 0.92; }
 .campus-landing section { padding: 90px 20px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(#0a1a3000, #0a1a30b8 72%); }
 .landing-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 24px; }
-.landing-title h1 { grid-column: 1; margin: 0; font: 700 clamp(28px, 4.2vw, 52px)/1.04 "Instrument Sans", "Segoe UI", sans-serif; letter-spacing: -0.035em; text-wrap: balance; }
+.landing-title h1 { grid-column: 1; margin: 0; font: 700 clamp(28px, 4.2vw, 52px)/1.04 "Instrument Sans Variable", "Segoe UI", sans-serif; letter-spacing: -0.035em; text-wrap: balance; }
 .landing-title p { grid-column: 1; margin: 2px 0 0; font-size: 15px; line-height: 1.45; opacity: 0.9; max-width: 52ch; }
 .landing-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
 .campus-landing .landing-actions button { min-height: 48px; padding: 0 24px; border-radius: 10px; font-size: 16px; font-weight: 700; white-space: nowrap; }
@@ -511,3 +385,6 @@ h1 span { display: block; }
   .campus-landing nav button { padding: 0 11px; }
 }
 @media (max-height: 460px) { .campus-landing section { padding-top: 30px; } .landing-title p { display: none; } }
+
+.menu-open { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 30; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 11px; background: #ffffffeb; color: #12305c; }
+.menu-open:hover { background: #fff; }

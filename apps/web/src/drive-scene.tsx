@@ -1,7 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { useFrame, useLoader, useThree } from '@react-three/fiber'
-import { Box3, Group, Mesh, PerspectiveCamera, Vector3, Raycaster, Object3D } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Group, PerspectiveCamera, Vector3, Raycaster, Object3D } from 'three'
 import { findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, stepCombat, punchTargets } from './combat-model'
 import { RideableModel } from './rideable-models'
@@ -13,6 +12,8 @@ import { PlayerCharacter, type PlayerPose } from './player-character'
 import type { CampusData, Place, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
 import type { MovementState } from './multiplayer/types'
+import { asRide, rides, type RideId } from './rides'
+import { driveRig, useRide } from './vehicle-models'
 
 export type DriveAction = 'forward' | 'reverse' | 'left' | 'right' | 'brake' | 'handbrake'
 export interface DriveControls {
@@ -28,6 +29,15 @@ export interface DriveControls {
   punch?: number
   sprint?: boolean
   stick?: {forward:number; lateral:number}
+  /** Proportional steering from the touch bar, -1 to 1. */
+  steer?: number
+  /** Game controller: left stick, plus the triggers as one pedal axis. */
+  pad?: {forward:number; lateral:number; pedal:number}
+  /** Counts presses of the camera button. */
+  camera?: number
+  /** When the player last turned the camera by hand. */
+  looked?: number
+  ride?: RideId
 }
 export interface DriveReport {
   mode?: 'walk' | 'drive'
@@ -50,6 +60,11 @@ export interface DriveReport {
   cameraDistance: number
   cameraOrbit: number
   walkHeading?: number
+  /** Direction the camera faces. */
+  heading?: number
+  body?: RideId
+  topSpeed?: number
+  surface?: 'grass' | 'paving' | 'road'
 }
 const feedback=(kind:string)=>window.dispatchEvent(new CustomEvent('ssn-game-feedback',{detail:kind}))
 const defaultView = { orbit: 0.19, pitch: 0.11, distance: 5.8 }
@@ -63,7 +78,6 @@ function parkingSide(pose: DriveState, vehicles: RideableState[]) {
 }
 export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, yaw: 0, blocked: false,
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
-const carUrl = `${import.meta.env.BASE_URL}vehicles/race-car-01.glb`
 
 export function CampusDrive({ data, destination, walkEntry, controls, reset, onReport, onZoom, night = false, multiplayer }: {
   data: CampusData
@@ -76,7 +90,10 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   onZoom: (zoom: number) => void
   multiplayer?: MultiplayerManager
 }) {
-  const { scene } = useLoader(GLTFLoader, carUrl)
+  const [ride, setRide] = useState<RideId>(() => asRide(controls.current.ride))
+  const spec = rides[ride]
+  const appearance = multiplayer?.getAppearance()
+  const rig = useRide(ride, appearance?.carColor ?? '#2f6b88')
   const { camera, size, scene: world } = useThree()
   const cameraRay = useMemo(()=>new Raycaster(),[])
   const cameraOrigin = useMemo(()=>new Vector3(),[])
@@ -111,6 +128,12 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], data.trunks ?? []), [data])
+  /** Long bodies are checked at several points along their length. */
+  const fitsRide = (pose: Pick<DriveState, 'x' | 'z' | 'yaw'>, body: RideId) => {
+    const reach = Math.max(0, rides[body].length / 2 - 1.9), count = Math.ceil(reach / 1.5)
+    for (let i = -count; i <= count; i++) { const o = count ? reach * i / count : 0; if (!fits({ yaw: pose.yaw, x: pose.x + Math.sin(pose.yaw) * o, z: pose.z + Math.cos(pose.yaw) * o })) return false }
+    return true
+  }
   const bikeAccess = useMemo(() => makeWalkArea(data.boundary.ring,data.landscape.pedestrianOnly ?? []),
     [data.boundary.ring,data.landscape.pedestrianOnly])
   const walker = useRef<WalkState>({ x:0,z:0,yaw:0,speed:0 })
@@ -167,6 +190,10 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const vehicles = useRef(controls.current.rideables ?? startingRideables)
   const occupied = useRef<VehicleId>('car')
   const state = useRef<DriveState>(null)
+  const steerInput = useRef(0)
+  const clock = useRef(0)
+  const lastCamera = useRef(0)
+  const cameraMode = useRef(0)
   const suspensionHeight = useRef(0)
   const suspensionVelocity = useRef(0)
   const bodyPitch = useRef(0)
@@ -176,46 +203,6 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const reportClock = useRef(0)
   const lastReport = useRef(idleDrive)
   const target = useMemo(() => new Vector3(), [])
-  const { model, wheels, doors } = useMemo(() => {
-    const model = new Group()
-    const body = scene.clone()
-    body.scale.setScalar(1.0)
-    model.add(body)
-    model.updateMatrixWorld(true)
-    model.traverse((object) => {
-      if (object instanceof Mesh) {
-        object.castShadow = true
-        object.receiveShadow = true
-      }
-    })
-    const wheels = ['FL','FR','RL','RR'].flatMap(corner=>{
-      const tire=model.getObjectByName(`Wheel_${corner}`)
-      if(!tire)return []
-      const pivot=new Group()
-      new Box3().setFromObject(tire,true).getCenter(pivot.position)
-      const steeringPivot = new Group()
-      steeringPivot.position.copy(pivot.position)
-      model.add(steeringPivot)
-      steeringPivot.add(pivot)
-      pivot.position.set(0, 0, 0)
-      steeringPivot.updateMatrixWorld(true)
-      pivot.attach(tire)
-      return [{ spin: pivot, steer: steeringPivot, front: corner.startsWith('F') }]
-    })
-    const doors = [-1,1].map(side => {
-      const panel = model.getObjectByName(side<0?'door_l':'door_r')
-      if (!panel) return null
-      const center = new Box3().setFromObject(panel,true).getCenter(new Vector3())
-      const pivot = new Group()
-      pivot.position.copy(center)
-      pivot.position.z += 0.61
-      model.add(pivot)
-      pivot.attach(panel)
-      return pivot
-    })
-    return { model, wheels, doors }
-  }, [scene])
-
   useLayoutEffect(() => {
     if (!spawn) return
     controls.current.rideables = vehicles.current
@@ -241,7 +228,6 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       }
     }
     transition.current = null
-    doors.forEach(door => { if (door) door.rotation.y = 0 })
     walked.current = 0
     jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
@@ -258,11 +244,10 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     suspensionVelocity.current = 0
     bodyPitch.current = 0
     bodyRoll.current = 0
-    cameraView.current = walkEntry && walking.current ? { orbit:0, pitch:0.24, distance:4.7 } : { ...defaultView }
+    cameraView.current = walkEntry && walking.current ? { orbit:0, pitch:0.24, distance:4.7 } : walking.current ? { ...defaultView } : { ...defaultView, distance: rides[asRide(controls.current.ride)].camera }
     cameraInitialized.current = false
     cameraSafeDistance.current = Infinity
     wheelSteering.current = 0
-    for (const wheel of wheels) { wheel.spin.rotation.x = 0; wheel.steer.rotation.y = 0 }
     const initialPosition = walking.current ? walker.current : spawn
     const initial: DriveReport = {
       ...idleDrive, mode: walking.current ? 'walk' : 'drive', vehicle: 'car',
@@ -270,7 +255,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     }
     lastReport.current = initial
     onReport(initial)
-  }, [spawn, walkEntry, reset, onReport, wheels, doors, rideHeight, walkFits, controls])
+  }, [spawn, walkEntry, reset, onReport, rideHeight, walkFits, controls])
 
   useLayoutEffect(() => {
     if (!spawn || !(camera instanceof PerspectiveCamera)) return
@@ -294,8 +279,14 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const previousYaw = car.yaw
     const steps = Math.max(1, Math.ceil(dt / 0.04))
     const stick = walking.current ? input.stick : undefined
-    const throttle = stick?.forward ?? axis('forward', 'reverse')
-    const steering = stick?.lateral ?? axis('left', 'right')
+    const pad = input.pad
+    const throttle = walking.current ? stick?.forward ?? (axis('forward', 'reverse') || (pad?.forward ?? 0)) : axis('forward', 'reverse') || (pad?.pedal ?? 0)
+    const wheel = walking.current ? stick?.lateral ?? (axis('left', 'right') || (pad?.lateral ?? 0)) : input.steer ?? (axis('left', 'right') || (pad?.lateral ?? 0))
+    // Keys are on or off, so the wheel is turned over a moment instead of jumping to full lock.
+    steerInput.current += Math.max(-dt * 6.5, Math.min(dt * 6.5, wheel - steerInput.current))
+    const steering = walking.current ? wheel : steerInput.current
+    const wanted = asRide(input.ride)
+    if (wanted !== ride && Math.abs(car.speed) < 0.5 && !transition.current && fitsRide(car, wanted)) setRide(wanted)
     const rideable = vehicles.current.find(vehicle => vehicle.id === occupied.current)
     const ignition = input.ignition ?? 0
     if (ignition !== lastIgnition.current) {
@@ -311,7 +302,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       let closest: { id: VehicleId; pose: DriveState } | undefined
       let nearest = 2.8
       for (const candidate of [{ id: 'car' as const, pose: car }, ...vehicles.current.map(vehicle => ({ id: vehicle.id, pose: vehicle }))]) {
-        const distance = Math.hypot(w.x - candidate.pose.x, w.z - candidate.pose.z)
+        const along = (w.x - candidate.pose.x) * Math.sin(candidate.pose.yaw) + (w.z - candidate.pose.z) * Math.cos(candidate.pose.yaw), reach = candidate.id === 'car' ? Math.max(0, spec.length / 2 - 1.6) : 0
+        const near = Math.max(-reach, Math.min(reach, along))
+        const distance = Math.hypot(w.x - candidate.pose.x - Math.sin(candidate.pose.yaw) * near, w.z - candidate.pose.z - Math.cos(candidate.pose.yaw) * near)
         if (distance < nearest) {
           nearest = distance
           closest = candidate
@@ -320,7 +313,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       return closest
     }
     const outsideVehicles = (px: number, pz: number, ignore?: VehicleId) =>
-      (ignore === 'car' || !vehicleContains(car, px, pz, 1.65, 3.7, 0.26)) &&
+      (ignore === 'car' || !vehicleContains(car, px, pz, spec.width, spec.length, 0.26)) &&
       vehicles.current.every(vehicle => vehicle.id === ignore || !vehicleContains(
         vehicle, px, pz, rideableProfiles[vehicle.id].width, rideableProfiles[vehicle.id].length, 0.26))
     const interaction = input.interact ?? 0
@@ -339,8 +332,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       } else if (Math.abs(movingVehicle.speed)<0.8) {
         movingVehicle.speed = 0
         const { x, z, yaw } = movingVehicle
+        const out = spec.width / 2 + 0.78, at = ride === 'bus' ? 3.9 : 0
         const offsets = rideable ? [[1,0.95,0],[-1,0.95,0],[1,1.35,0],[-1,1.35,0],[1,0,-1.6],[1,0,1.6]]
-          : [[1,1.6,0],[-1,1.6,0],[1,2.1,0],[-1,2.1,0],[1,1.6,-1.2],[-1,1.6,-1.2],[1,1.6,1.2],[-1,1.6,1.2],[1,0,-2.3],[1,0,2.3]]
+          : [[1,out,at],[-1,out,at],[1,out+.5,at],[-1,out+.5,at],[1,out,at-1.2],[-1,out,at-1.2],[1,out,at+1.2],[-1,out,at+1.2],[1,0,-spec.length/2-.5],[1,0,spec.length/2+.5]]
         const preferredSide = parkingSide(movingVehicle,vehicles.current.filter(vehicle => vehicle.id !== occupied.current))
         for (const [offsetSide, lateral, longitudinal] of offsets) {
           const side = offsetSide * preferredSide
@@ -352,6 +346,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
           walkHeading.current = yaw
           cameraView.current.orbit = 0
           cameraView.current.pitch = 0.24
+          cameraView.current.distance = 4.7
           break
         }
       }
@@ -365,10 +360,6 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       car.speed = 0
       active.elapsed += Math.max(0, delta)
       const t = Math.min(1,active.elapsed/transitionDuration)
-      const doorProgress = Math.max(0, Math.min(1, t / 0.25, (1 - t) / 0.25))
-      const opening = doorProgress * doorProgress * (3 - 2 * doorProgress)
-      const door = transitionRideable ? null : doors[active.side<0?0:1]
-      if (door) door.rotation.y = -active.side*opening*1.05
       if (t>=1) {
         walking.current = !active.entering
         input.stick = undefined
@@ -377,7 +368,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
           if (transitionRideable) {
             setRideableOccupied(transitionRideable, true)
             cameraView.current.distance = rideableProfiles[transitionRideable.id].cameraDistance
-          } else cameraView.current.distance = defaultView.distance
+          } else cameraView.current = { orbit: 0, pitch: 0.13, distance: spec.camera }
         } else if (transitionRideable) setRideableOccupied(transitionRideable, false)
         walker.current = {x:active.x,z:active.z,yaw:transitionVehicle.yaw,speed:0}
         transition.current = null
@@ -399,8 +390,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       if (rideable.id === 'motorcycle') followMotorcycleGround(rideable,dt,rideHeight)
       if (rideable.blocked && previous > 1.5) feedback('collision')
     } else {
-      for (let step=0;step<steps;step++) stepDrive(car,dt/steps,throttle,steering,actions.has('brake'),
-        pose => fits(pose) && vehicleFootprint(pose, 1.65, 3.7, (x,z) => outsideVehicles(x,z,'car')),actions.has('handbrake'))
+      for (let step=0;step<steps;step++) stepDrive(car,dt/steps,throttle,steering,false,
+        pose => fitsRide(pose, ride) && vehicleFootprint(pose, spec.width, spec.length, (x,z) => outsideVehicles(x,z,'car')),actions.has('handbrake') || actions.has('brake'), spec)
     }
     if(car.blocked&&!wasBlocked&&Math.abs(previousSpeed)>1.5&&!walking.current)feedback('collision')
     const { x, z, yaw } = car
@@ -422,20 +413,31 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const blend = 1 - Math.exp(-dt * 9)
     bodyPitch.current += (pitchTarget - bodyPitch.current) * blend
     bodyRoll.current += (rollTarget - bodyRoll.current) * blend
-    model.position.set(x, suspensionHeight.current + 0.002, z)
-    model.rotation.set(bodyPitch.current, yaw, bodyRoll.current, 'YXZ')
-    const steerTarget = walking.current || transition.current ? 0 : Math.max(-1, Math.min(1, steering)) * 0.52 / (1 + 0.85 * (Math.abs(car.speed) / 9.5) ** 2)
+    const driven = !walking.current && !rideable && !transition.current
+    clock.current += dt
+    const shake = driven && ride === 'auto' ? Math.sin(clock.current * 58) * 0.004 : 0
+    rig.root.position.set(x, suspensionHeight.current + 0.002 + shake, z)
+    rig.root.rotation.set(bodyPitch.current, yaw, bodyRoll.current * (ride === 'auto' ? 1.5 : 1), 'YXZ')
+    const steerTarget = driven ? Math.max(-1, Math.min(1, steering)) * 0.52 / (1 + 0.85 * (Math.abs(car.speed) / 9.5) ** 2) : 0
     wheelSteering.current += (steerTarget - wheelSteering.current) * (1 - Math.exp(-dt * 12))
-    for (const wheel of wheels) {
-      wheel.steer.rotation.y = wheel.front ? wheelSteering.current : 0
-      wheel.spin.rotation.x = (wheel.spin.rotation.x + car.speed * dt / 0.34) % (2 * Math.PI)
-    }
+    const slowing = driven && (actions.has('brake') || actions.has('handbrake') || throttle * car.speed < -0.05)
+    driveRig(rig, { spin: car.speed * dt, steer: wheelSteering.current, braking: slowing, night, time: clock.current, signal: driven && Math.abs(steering) > 0.55 && Math.abs(car.speed) < 7 ? Math.sign(steering) : 0 })
 
     const view = cameraView.current
     view.orbit += input.orbit
     view.orbit = Math.atan2(Math.sin(view.orbit), Math.cos(view.orbit))
     view.pitch = Math.min(Math.PI / 2 - 0.01, Math.max(-0.08, view.pitch + input.pitch))
-    view.distance = Math.min(95, Math.max(3.6, view.distance * Math.exp(input.zoom)))
+    view.distance = Math.min(95, Math.max(2.6, view.distance * Math.exp(input.zoom)))
+    if ((input.camera ?? 0) !== lastCamera.current) {
+      lastCamera.current = input.camera ?? 0
+      cameraMode.current = (cameraMode.current + 1) % 3
+      const base = walking.current ? 4.7 : rideable ? rideableProfiles[rideable.id].cameraDistance : spec.camera
+      Object.assign(view, { orbit: 0, ...[{ distance: base, pitch: 0.18 }, { distance: base * 1.9, pitch: 0.3 }, { distance: Math.max(2.8, base * 0.62), pitch: 0.06 }][cameraMode.current] })
+    }
+    // Once the player lets go, the camera drifts back behind whatever is moving.
+    const free = performance.now() - (input.looked ?? 0) > 1400
+    if (free && !walking.current && Math.abs(rideable ? rideable.speed : car.speed) > 1.5) view.orbit *= Math.exp(-dt * 1.7)
+    if (free && walking.current && walker.current.speed > 0.4) view.orbit -= Math.max(-1, Math.min(1, wheel)) * dt * 0.85
     input.orbit = 0
     input.pitch = 0
     input.zoom = 0
@@ -464,6 +466,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       pose.current.yaw = ridden.yaw
       pose.current.seated = true
       pose.current.ride = { id:ridden.id, lean:ridden.lean, pitch:ridden.pitch, steer:ridden.steer, crank:ridden.crankAngle, blend:1 }
+    }
+    if (!onFoot && !ridden && ride === 'auto' && !transition.current) {
+      Object.assign(pose.current, { y: suspensionHeight.current + 0.002, yaw: car.yaw, seated: true, ride: { id: 'auto', lean: 0, steer: wheelSteering.current * 0.8, crank: 0, blend: 1 } })
     }
     const punch = input.punch ?? 0
     if (!onFoot || transition.current || j.height > 0) combat.current = createCombatState()
@@ -557,6 +562,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
           yaw,
           speed: car.speed,
           color: multiplayer.getAppearance().carColor,
+          vehicleId: `ride-${ride}`,
         },
       })
     }
@@ -565,7 +571,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const followDistance = onFoot ? view.distance : view.distance * (1 + (1 - viewportLead) * 0.6)
     const planarDistance = Math.cos(view.pitch) * followDistance
     const lead = onFoot ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * (ridden ? 2.4 : 7) * Math.cos(view.pitch) ** 4 * viewportLead
-    cameraDesired.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot || ridden ? walkHeight(px,pz)+1.5 : 0.9) + Math.sin(view.pitch) * followDistance),
+    cameraDesired.set(px - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot || ridden ? walkHeight(px,pz)+1.5 : spec.eye) + Math.sin(view.pitch) * followDistance),
       pz - Math.cos(cameraYaw) * planarDistance)
     cameraOrigin.set(px, onFoot ? walkHeight(px,pz)+1.45 : rideHeight(px,pz)+1.15, pz)
     cameraDirection.copy(cameraDesired).sub(cameraOrigin)
@@ -588,7 +594,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     }
     cameraSafeDistance.current = Math.min(safeDistance, cameraSafeDistance.current + dt * 5)
     cameraDesired.copy(cameraOrigin).addScaledVector(cameraDirection, cameraSafeDistance.current)
-    const lookTarget = target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : rideHeight(px,pz)+1.25, pz + Math.cos(heading) * lead)
+    const lookTarget = target.set(px + Math.sin(heading) * lead, onFoot ? walkHeight(px,pz)+1.25 : rideHeight(px,pz)+(ridden ? 1.25 : spec.eye + 0.1), pz + Math.cos(heading) * lead)
     if (!cameraInitialized.current || camera.position.distanceTo(cameraDesired) > 120) {
       camera.position.copy(cameraDesired)
       smoothTarget.copy(lookTarget)
@@ -614,6 +620,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     if (reportClock.current >= 0.12) {
       reportClock.current = 0
       const nearby = onFoot ? nearestVehicle() : undefined
+      const groundHeight = rideHeight(px, pz)
       const report: DriveReport = {
         mode: onFoot ? 'walk' : 'drive',
         vehicle: onFoot ? undefined : occupied.current,
@@ -629,15 +636,18 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         position: displayPoint(px, pz),
         yaw: displayHeading(onFoot ? w.yaw : controlled.yaw), blocked: !onFoot && controlled.blocked,
         throttle: onFoot ? 0 : Math.round(Math.abs(throttle)*20)/20,
-        braking: !onFoot && (actions.has('brake') || actions.has('handbrake')),
+        braking: !onFoot && (actions.has('brake') || actions.has('handbrake') || throttle * controlled.speed < -0.05),
         slipAngle: onFoot || ridden ? 0 : Math.round(Math.abs(car.slipAngle ?? 0)*100)/100,
+        body: ride, topSpeed: Math.round((ridden ? rideableProfiles[ridden.id].speedLimit : spec.top) * 3.6),
+        surface: groundHeight <= 0.175 ? 'grass' : groundHeight > 0.195 ? 'paving' : 'road',
+        heading: displayHeading(cameraYaw),
         cameraDistance: Math.round(view.distance * 100) / 100,
         cameraOrbit: Math.round(view.orbit * 1000) / 1000,
         walkHeading: onFoot ? displayHeading(cameraYaw) : undefined,
       }
       const last = lastReport.current
       if (report.vehicle !== last.vehicle || report.interactionVehicle !== last.interactionVehicle || report.rpm !== last.rpm || report.ignition !== last.ignition
-        || report.airborne !== last.airborne || report.doorMoving !== last.doorMoving || report.mode !== last.mode || report.canEnter !== last.canEnter || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
+        || report.airborne !== last.airborne || report.doorMoving !== last.doorMoving || report.mode !== last.mode || report.canEnter !== last.canEnter || report.body !== last.body || report.surface !== last.surface || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
         || report.yaw !== last.yaw || report.position?.[0] !== last.position?.[0] || report.position?.[1] !== last.position?.[1]
         || report.throttle !== last.throttle || report.braking !== last.braking || report.slipAngle !== last.slipAngle
         || report.cameraDistance !== last.cameraDistance || report.cameraOrbit !== last.cameraOrbit) {
@@ -647,10 +657,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     }
   })
 
-  const localAppearance = multiplayer?.getAppearance()
   return spawn ? <>
-    <primitive object={model}>{night&&<><primitive object={headlightTarget}/><spotLight position={[-.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/><spotLight position={[.65,.55,1.6]} target={headlightTarget} color="#fff1cf" intensity={85} distance={28} angle={.36} penumbra={.65}/></>}</primitive>
-    <group ref={playerGroup}><PlayerCharacter pose={pose} avatar={localAppearance?.avatar} skinId={localAppearance?.skin} shirtColor={localAppearance?.shirtColor}/></group>
+    <primitive object={rig.root}>{night && <><primitive object={headlightTarget}/>{rig.headlights.map((at, i) => <spotLight key={`${ride}-${i}`} position={at} target={headlightTarget} color="#fff1cf" intensity={rig.headlights.length > 1 ? 85 : 130} distance={30} angle={.38} penumbra={.65}/>)}</>}</primitive>
+    <group ref={playerGroup}><PlayerCharacter pose={pose} avatar={appearance?.avatar} skinId={appearance?.skin} shirtColor={appearance?.shirtColor}/></group>
     <group ref={practiceAvatarGroup}><PlayerCharacter pose={practicePose} avatar="kenney-medium" /></group>
     <PracticeRagdoll pose={practicePose} reaction={practice} />
     <CampusPedestrians spawn={spawn} fits={walkFits} height={walkHeight} vehicle={state} />

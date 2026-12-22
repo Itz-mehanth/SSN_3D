@@ -1,16 +1,17 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { rideIds, rides, type RideId } from '../rides'
 import { PlayerCharacter, type PlayerPose } from '../player-character'
 import {
   AVATAR_OPTIONS,
   KENNEY_SKIN_OPTIONS,
   validateDisplayName,
   type PlayerAppearance,
+  bodyFor,
+  CAR_PALETTE,
+  SHIRT_PALETTE,
 } from './types'
-
-const ACCENT_COLORS = ['#42677d', '#3e6e58', '#8d5b4c', '#5b567a', '#356a75', '#7e693c']
-const CAR_COLORS = ['#c93b32', '#2f6b88', '#3c7a57', '#c78a2c', '#5d4d7a', '#485966']
 
 function PreviewOrbit() {
   const { camera, gl } = useThree()
@@ -48,7 +49,7 @@ function PreviewStage({ appearance }: { appearance: PlayerAppearance }) {
       <directionalLight position={[3, 5, 4]} intensity={1.4} />
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <circleGeometry args={[1.05, 32]} />
-        <meshStandardMaterial color="#e8e3f4" roughness={0.95} />
+        <meshStandardMaterial color="#b9cbe0" roughness={0.95} />
       </mesh>
       <PlayerCharacter
         preview
@@ -65,15 +66,20 @@ function PreviewStage({ appearance }: { appearance: PlayerAppearance }) {
 export function WardrobeModal({
   initial,
   onboarding,
+  ride,
+  onRide,
   onSave,
   onClose,
 }: {
   initial: PlayerAppearance
   onboarding: boolean
+  ride: RideId
+  onRide: (ride: RideId) => void
   onSave: (next: PlayerAppearance) => void
   onClose: () => void
 }) {
   const [draft, setDraft] = useState<PlayerAppearance>(initial)
+  const [nextRide, setNextRide] = useState(ride)
   const [loading, setLoading] = useState(true)
   const [nameError, setNameError] = useState<string | null>(null)
 
@@ -84,150 +90,46 @@ export function WardrobeModal({
       return
     }
     setNameError(null)
+    onRide(nextRide)
     onSave({ ...draft, name: check.value })
   }
 
+  const colours = (label: string, value: string, options: string[], onPick: (colour: string) => void) => <fieldset className="dress-field">
+    <legend>{label}</legend>
+    <div className="dress-colours">{options.map((colour) => <button key={colour} type="button" aria-label={`Colour ${colour}`} aria-pressed={value.toLowerCase() === colour} style={{ background: colour }} onClick={() => onPick(colour)} />)}</div>
+  </fieldset>
+  const choice = <T extends string>(label: string, value: T, options: { id: T; label: string }[], onPick: (id: T) => void) => <fieldset className="dress-field">
+    <legend>{label}</legend>
+    <div className="dress-choices">{options.map((o) => <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onPick(o.id)}>{o.label}</button>)}</div>
+  </fieldset>
   return (
-    <div className="ssn-modal-backdrop" role="dialog" aria-modal="true" aria-label={onboarding ? 'Welcome to SSN World' : 'Character wardrobe'}>
-      <div className="ssn-wardrobe-card">
-        <div className="ssn-wardrobe-head">
-          <div>
-            <span className="ssn-kicker">{onboarding ? 'WELCOME TO SSN WORLD' : 'WARDROBE & PROFILE'}</span>
-            <h2>{onboarding ? 'Create your explorer' : 'Customize appearance'}</h2>
-          </div>
-          {!onboarding && (
-            <button type="button" className="ssn-close-btn" aria-label="Close wardrobe" onClick={onClose}>
-              ×
-            </button>
-          )}
+    <div className="dress-shade" role="dialog" aria-modal="true" aria-label={onboarding ? 'Choose your character' : 'Your character and ride'} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); event.stopPropagation() }}>
+      <form className="dress" onSubmit={(event) => { event.preventDefault(); submit() }}>
+        <div className="dress-stage" aria-label="Your character. Drag to turn.">
+          <Canvas camera={{ position: [0, 1.15, 3.5], fov: 37 }} dpr={[1, 1.75]} gl={{ alpha: true }}>
+            <Suspense key={`${draft.avatar}:${draft.skin}`} fallback={<PreviewLoading onLoading={setLoading} />}>
+              <PreviewStage appearance={draft} />
+              <PreviewReady onLoading={setLoading} />
+            </Suspense>
+          </Canvas>
+          {loading && <span role="status">Loading character</span>}
         </div>
-
-        <div className="ssn-wardrobe-body">
-          <div className="ssn-wardrobe-preview" aria-label="3D character preview (drag to rotate)">
-            <Canvas camera={{ position: [0, 1.35, 2.75], fov: 40 }} dpr={[1, 1.5]}>
-              <Suspense key={`${draft.avatar}:${draft.skin}`} fallback={<PreviewLoading onLoading={setLoading} />}>
-                <PreviewStage appearance={draft} />
-                <PreviewReady onLoading={setLoading} />
-              </Suspense>
-            </Canvas>
-            {loading ? (
-              <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, background: 'linear-gradient(160deg, #eee9f7, #e6f0eb)', color: '#514765', pointerEvents: 'none' }}>
-                <progress aria-label="Loading character" style={{ width: 96, height: 5, accentColor: '#8c79bb' }} />
-                <strong style={{ fontSize: 13 }}>Loading character…</strong>
-              </div>
-            ) : <span className="ssn-preview-hint">Drag to rotate</span>}
-          </div>
-
-          <div className="ssn-wardrobe-form">
-            <label className="ssn-form-field">
-              <span>Display name</span>
-              <input
-                value={draft.name}
-                maxLength={20}
-                placeholder="Your campus name"
-                onChange={(e) => {
-                  setDraft((d) => ({ ...d, name: e.target.value }))
-                  setNameError(null)
-                }}
-              />
-              {nameError && <small className="ssn-field-error" role="alert">{nameError}</small>}
-            </label>
-
-            <label className="ssn-form-field">
-              <span>Bio (optional)</span>
-              <input
-                value={draft.bio}
-                maxLength={140}
-                placeholder="CSE '27 · Exploring campus"
-                onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value }))}
-              />
-            </label>
-
-            <div className="ssn-form-field">
-              <span>Character model</span>
-              <div className="ssn-chip-row">
-                {AVATAR_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className="ssn-chip"
-                    aria-pressed={draft.avatar === opt.id}
-                    onClick={() => setDraft((d) => ({ ...d, avatar: opt.id }))}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {draft.avatar !== 'casual-hoodie' ? (
-              <div className="ssn-form-field">
-                <span>Outfit skin</span>
-                <div className="ssn-chip-row">
-                  {KENNEY_SKIN_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className="ssn-chip"
-                      aria-pressed={draft.skin === opt.id}
-                      onClick={() => setDraft((d) => ({ ...d, skin: opt.id }))}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="ssn-form-field">
-                <span>Hoodie tint</span>
-                <div className="mp-colors">
-                  {ACCENT_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={`Hoodie color ${color}`}
-                      className="mp-swatch"
-                      style={{ background: color }}
-                      aria-pressed={draft.shirtColor === color}
-                      onClick={() => setDraft((d) => ({ ...d, shirtColor: color }))}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="ssn-form-field">
-              <span>Accent &amp; car color</span>
-              <div className="mp-colors">
-                {CAR_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={`Car color ${color}`}
-                    className="mp-swatch"
-                    style={{ background: color }}
-                    aria-pressed={draft.carColor === color}
-                    onClick={() => setDraft((d) => ({ ...d, carColor: color, shirtColor: draft.avatar !== 'casual-hoodie' ? color : d.shirtColor }))}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <p className="ssn-anon-note">
-              Anonymous session: your profile persists in this browser and Supabase, and may be lost if browser storage is cleared.
-            </p>
-
-            <div className="ssn-wardrobe-actions">
-              <button type="button" className="ssn-btn-secondary" onClick={onClose}>
-                {onboarding ? 'Skip as guest' : 'Cancel'}
-              </button>
-              <button type="button" className="ssn-btn-primary" onClick={submit}>
-                {onboarding ? 'Enter campus' : 'Save appearance'}
-              </button>
-            </div>
-          </div>
+        <div className="dress-form">
+          <h2>{onboarding ? 'Who are you today?' : 'Your character and ride'}</h2>
+          <label className="dress-field"><span>Name other people see</span>
+            <input value={draft.name} maxLength={20} autoComplete="nickname" aria-invalid={Boolean(nameError)} onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); setNameError(null) }} />
+            {nameError && <small role="alert">{nameError}</small>}
+          </label>
+          {choice('Outfit', draft.skin, KENNEY_SKIN_OPTIONS, (skin) => setDraft((d) => ({ ...d, skin, avatar: bodyFor(skin) })))}
+          {colours('Outfit colour', draft.shirtColor, SHIRT_PALETTE, (shirtColor) => setDraft((d) => ({ ...d, shirtColor })))}
+          {choice('Build', draft.avatar, AVATAR_OPTIONS, (avatar) => setDraft((d) => ({ ...d, avatar })))}
+          {choice('Ride', nextRide, rideIds.map((id) => ({ id, label: rides[id].label })), setNextRide)}
+          {nextRide === 'hatch' && colours('Car colour', draft.carColor, CAR_PALETTE, (carColor) => setDraft((d) => ({ ...d, carColor })))}
+          {!onboarding && <label className="dress-field"><span>About you, optional</span>
+            <input value={draft.bio} maxLength={140} placeholder="Department and batch, for example" onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value }))} /></label>}
+          <div className="dress-actions"><button type="submit" className="ui-primary">{onboarding ? 'Enter the campus' : 'Save'}</button><button type="button" className="ui-quiet" onClick={onClose}>{onboarding ? 'Skip' : 'Cancel'}</button></div>
         </div>
-      </div>
+      </form>
     </div>
   )
 }

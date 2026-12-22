@@ -18,20 +18,22 @@ export type KenneySkinId =
 export type EmoteId = 'wave' | 'greeting' | 'celebrate' | 'dance' | 'sit' | 'clap' | 'laugh'
 
 export const AVATAR_OPTIONS: { id: AvatarId; label: string }[] = [
-  { id: 'kenney-medium', label: 'Classic' },
+  { id: 'kenney-medium', label: 'Medium' },
   { id: 'kenney-feminine', label: 'Slim' },
-  { id: 'kenney-large', label: 'Athletic' },
-  { id: 'kenney-small', label: 'Compact' },
-  { id: 'casual-hoodie', label: 'Hoodie' },
+  { id: 'kenney-large', label: 'Broad' },
+  { id: 'kenney-small', label: 'Small' },
 ]
 
 export const KENNEY_SKIN_OPTIONS: { id: KenneySkinId; label: string }[] = [
-  { id: 'skater-masculine', label: 'Skater Blue' },
-  { id: 'skater-feminine', label: 'Skater Coral' },
-  { id: 'adventurer', label: 'Adventurer' },
-  { id: 'cyborg-feminine', label: 'Cyborg' },
-  { id: 'criminal-masculine', label: 'Streetwear' },
+  { id: 'skater-masculine', label: 'College tee' },
+  { id: 'skater-feminine', label: 'Kurti' },
+  { id: 'adventurer', label: 'Formals' },
+  { id: 'cyborg-feminine', label: 'Hoodie' },
+  { id: 'criminal-masculine', label: 'Lab coat' },
 ]
+
+/** The body each outfit was drawn for. Players can still choose another. */
+export const bodyFor = (skin: KenneySkinId): AvatarId => skin.endsWith('feminine') ? 'kenney-feminine' : 'kenney-medium'
 
 export const EMOTE_OPTIONS: { id: EmoteId; label: string; icon: string; durationMs: number }[] = [
   { id: 'wave', label: 'Wave', icon: '👋', durationMs: 2600 },
@@ -170,8 +172,8 @@ export interface MultiplayerSnapshot {
 }
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
-const SHIRT_PALETTE = ['#42677d', '#3e6e58', '#8d5b4c', '#5b567a', '#356a75', '#7e693c']
-const CAR_PALETTE = ['#c93b32', '#2f6b88', '#3c7a57', '#c78a2c', '#5d4d7a', '#485966']
+export const SHIRT_PALETTE = ['#2f6fb0', '#1f7a5c', '#b8322a', '#d99a26', '#6a4c93', '#e6e2d8', '#2b3038']
+export const CAR_PALETTE = ['#b3221d', '#e9ebec', '#1f5f9e', '#8b939b', '#20242a', '#c76a1c', '#2c6b4a']
 const VALID_STATES = new Set<MovementState>(['idle', 'walk', 'run', 'jump', 'drive'])
 const VALID_AVATARS = new Set<AvatarId>(['casual-hoodie', 'kenney-medium', 'kenney-feminine', 'kenney-large', 'kenney-small'])
 const VALID_SKINS = new Set<KenneySkinId>(['adventurer', 'skater-masculine', 'skater-feminine', 'cyborg-feminine', 'criminal-masculine'])
@@ -250,7 +252,7 @@ export function createDefaultAppearance(seed?: string): PlayerAppearance {
   const tag = String((hash % 8999) + 1000)
   const appearance: PlayerAppearance = {
     name: `Explorer-${tag}`,
-    avatar: 'kenney-medium',
+    avatar: bodyFor(KENNEY_SKIN_OPTIONS[hash % KENNEY_SKIN_OPTIONS.length].id),
     skin: KENNEY_SKIN_OPTIONS[hash % KENNEY_SKIN_OPTIONS.length].id,
     shirtColor: SHIRT_PALETTE[hash % SHIRT_PALETTE.length],
     carColor: CAR_PALETTE[(hash >>> 3) % CAR_PALETTE.length],

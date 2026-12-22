@@ -2,111 +2,98 @@ import { useEffect, useRef, useState } from 'react'
 import type { CampusData, Place, Point } from './campus-scene'
 import type { DriveReport } from './drive-scene'
 
-const width = 320
-const height = 185
-
-export function DriveMap({ data, drive, places }: { data: CampusData; drive: DriveReport; places: Place[] }) {
+/** Small map that follows the player, or the whole campus with places to pick when `full` is set. */
+export function DriveMap({ data, drive, places, target, full = false, onPick }: {
+  data: CampusData; drive: DriveReport; places: Place[]; target?: Place; full?: boolean; onPick?: (place?: Place) => void
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [follow, setFollow] = useState(true)
+  const project = useRef<(point: Point) => Point>((p) => p)
+  const [size, setSize] = useState<[number, number]>([200, 124])
   useEffect(() => {
-    const context = canvas.current?.getContext('2d')
-    if (!context) return
+    const node = canvas.current
+    if (!node) return
+    const observer = new ResizeObserver(([entry]) => { const { width, height } = entry.contentRect; if (width > 1) setSize([Math.round(width), Math.round(height)]) })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    const node = canvas.current, context = node?.getContext('2d')
+    if (!node || !context) return
+    const [width, height] = size, ratio = Math.min(2, window.devicePixelRatio || 1)
+    node.width = width * ratio; node.height = height * ratio
+    context.setTransform(ratio, 0, 0, ratio, 0, 0)
     const [[west, east], [north, south]] = data.boundary.bounds
-    const overview = !follow || !drive.position
+    const overview = full || !drive.position
     const center = overview ? [(west + east) / 2, (north + south) / 2] : drive.position!
-    const scale = overview ? Math.min((width - 28) / (east - west), (height - 28) / (south - north)) : 1.18
+    const pad = full ? Math.min(60, width * 0.06) : 10
+    const scale = overview ? Math.min((width - pad * 2) / (east - west), (height - pad) / (south - north)) : 0.92
     const screen = ([x, z]: Point): Point => [width / 2 + (x - center[0]) * scale, height / 2 + (z - center[1]) * scale]
+    project.current = screen
     const trace = (line: Point[], close = false) => {
-      if (line.length === 0) return
+      if (!line.length) return
       context.moveTo(...screen(line[0]))
       for (const point of line.slice(1)) context.lineTo(...screen(point))
       if (close) context.closePath()
     }
-
-    context.fillStyle = '#ffffff'
-    context.fillRect(0, 0, width, height)
-    context.beginPath()
-    trace(data.boundary.ring, true)
-    context.fillStyle = '#e4f1e6'
-    context.fill()
-    context.strokeStyle = '#c8d7cc'
-    context.lineWidth = 1.2
-    context.stroke()
-
-    context.lineJoin = 'round'
-    context.lineCap = 'round'
+    context.fillStyle = '#e4ebe1'; context.fillRect(0, 0, width, height)
+    context.beginPath(); trace(data.boundary.ring, true)
+    context.fillStyle = '#cfe2c6'; context.fill()
+    context.strokeStyle = '#8fae86'; context.lineWidth = 1.2; context.stroke()
+    for (const area of data.areas) if (area.category === 'water') {
+      context.beginPath(); for (const polygon of area.polygons) for (const ring of polygon) trace(ring, true)
+      context.fillStyle = '#9cc7e6'; context.fill('evenodd')
+    }
+    context.lineJoin = 'round'; context.lineCap = 'round'
     for (const route of data.routes) {
-      context.beginPath()
-      for (const line of route.lines) trace(line)
-      context.strokeStyle = route.kind === 'road' ? '#fffdf4' : '#a49476'
-      context.lineWidth = route.kind === 'road' ? Math.max(1.2, route.widthM * scale) : 0.8
+      context.beginPath(); for (const line of route.lines) trace(line)
+      const road = route.kind === 'road'
+      context.strokeStyle = road ? '#ffffff' : '#f3ecd9'
+      context.lineWidth = road ? Math.max(1.6, route.widthM * scale) : Math.max(0.8, 1.6 * scale)
       context.stroke()
     }
     for (const building of data.buildings) {
-      context.beginPath()
-      for (const polygon of building.polygons) for (const ring of polygon) trace(ring, true)
-      context.fillStyle = '#c7b9e7'
+      context.beginPath(); for (const polygon of building.polygons) for (const ring of polygon) trace(ring, true)
+      context.fillStyle = building.id === target?.id ? '#f2b705' : '#7f93ad'
       context.fill('evenodd')
     }
-    for (const place of places) {
-      const [x, y] = screen(place.position)
-      context.beginPath()
-      context.arc(x, y, overview ? 3 : 4.5, 0, Math.PI * 2)
-      context.fillStyle = '#8b70c4'
-      context.fill()
-      context.strokeStyle = '#f7faf4'
-      context.lineWidth = 1.2
-      context.stroke()
+    const labels: [number, number, number, number][] = []
+    context.font = `600 ${full ? 12 : 10}px "Instrument Sans Variable", "Segoe UI", sans-serif`
+    context.textAlign = 'center'; context.textBaseline = 'middle'
+    const ordered = target ? [target, ...places.filter((p) => p.id !== target.id)] : places
+    for (const place of ordered) {
+      const [x, y] = screen(place.position), chosen = place.id === target?.id
+      if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue
+      context.beginPath(); context.arc(x, y, chosen ? 6 : full ? 4 : 3, 0, Math.PI * 2)
+      context.fillStyle = chosen ? '#f2b705' : '#12305c'; context.fill()
+      context.strokeStyle = '#fff'; context.lineWidth = 1.5; context.stroke()
+      if (!full) continue
+      const half = context.measureText(place.name).width / 2 + 3, tx = Math.max(half, Math.min(width - half, x)), ty = y - 13
+      const box: [number, number, number, number] = [tx - half, ty - 8, tx + half, ty + 8]
+      if (labels.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue
+      labels.push(box)
+      context.strokeStyle = '#ffffffe6'; context.lineWidth = 3.5; context.strokeText(place.name, tx, ty)
+      context.fillStyle = '#12305c'; context.fillText(place.name, tx, ty)
     }
     for (const vehicle of drive.rideables ?? []) {
       if (drive.vehicle === vehicle.id) continue
-      const [x,y] = screen(vehicle.position)
-      if (overview) continue
-      context.fillStyle = vehicle.id === 'bicycle' ? '#167c85' : '#a73d56'
-      context.strokeStyle = '#fffdf7'
-      context.lineWidth = 1.5
-      context.beginPath()
-      context.roundRect(x-4,y-4,8,8,2)
-      context.fill()
-      context.stroke()
+      const [x, y] = screen(vehicle.position)
+      context.beginPath(); context.roundRect(x - 3.5, y - 3.5, 7, 7, 2)
+      context.fillStyle = '#c93a64'; context.fill(); context.strokeStyle = '#fff'; context.lineWidth = 1.2; context.stroke()
     }
     if (drive.position) {
       const [x, y] = screen(drive.position)
-      context.save()
-      context.translate(x, y)
-      context.rotate(Math.PI - drive.yaw)
-      context.beginPath()
-      context.moveTo(0, -10)
-      context.lineTo(6, 6)
-      context.lineTo(0, 3)
-      context.lineTo(-6, 6)
-      context.closePath()
-      context.fillStyle = '#ed9a65'
-      context.fill()
-      context.strokeStyle = '#fffdf7'
-      context.lineWidth = 1.8
-      context.stroke()
+      context.save(); context.translate(x, y); context.rotate(Math.PI - drive.yaw)
+      context.beginPath(); context.moveTo(0, -10); context.lineTo(7, 7); context.lineTo(0, 3.5); context.lineTo(-7, 7); context.closePath()
+      context.fillStyle = '#1f5aa6'; context.fill(); context.strokeStyle = '#fff'; context.lineWidth = 2; context.stroke()
       context.restore()
     }
-    context.fillStyle = '#35264e'
-    context.font = 'bold 11px system-ui'
-    context.textAlign = 'center'
-    context.fillText('N', width - 16, 16)
-    context.fillText('↑', width - 16, 29)
-    const metres = overview ? 250 : 25
-    context.fillRect(11, height - 12, metres * scale, 2)
-    context.textAlign = 'left'
-    context.fillText(`${metres} m`, 11, height - 17)
-  }, [data, drive.position, drive.rideables, drive.vehicle, drive.yaw, follow, places])
+  }, [data, drive.position, drive.rideables, drive.vehicle, drive.yaw, full, places, target, size])
 
-  return <section className="drive-map" aria-labelledby="drive-map-title">
-    <header>
-      <h2 id="drive-map-title">Live map</h2>
-      <button type="button" aria-label={follow ? 'Show full campus on minimap' : 'Follow player on minimap'}
-        onClick={() => setFollow(!follow)}>{follow ? 'Full campus' : 'Follow player'}</button>
-    </header>
-    <canvas ref={canvas} width={width} height={height} role="img"
-      aria-label="North-up minimap showing your location and heading"
-      data-position={drive.position?.join(',')} />
-  </section>
+  return <canvas ref={canvas} className={full ? 'map-full' : 'map-small'} role="img"
+    aria-label={full ? 'Map of the whole campus, north at the top' : 'Map around you, north at the top'} data-position={drive.position?.join(',')}
+    onClick={onPick && ((event) => {
+      const box = event.currentTarget.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top
+      const hit = places.map((place) => { const [px, py] = project.current(place.position); return { place, d: Math.min(Math.hypot(px - x, py - y), Math.hypot((px - x) / 3, py - 13 - y)) } }).sort((a, b) => a.d - b.d)[0]
+      onPick(hit && hit.d < 26 ? hit.place : undefined)
+    })} />
 }

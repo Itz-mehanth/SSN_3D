@@ -170,10 +170,12 @@ export function SocialHud({
           </span>
         </button>
 
+        {driving && <>
         <button
           type="button"
           className="ssn-social-icon"
-          aria-label="Proximity chat"
+          aria-label="Chat with people nearby"
+          title="Chat (Enter)"
           aria-pressed={panel === 'chat'}
           onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
         >
@@ -184,6 +186,7 @@ export function SocialHud({
           type="button"
           className="ssn-social-icon"
           aria-label="Friends"
+          title="Friends"
           aria-pressed={panel === 'friends'}
           onClick={() => {
             setPanel(panel === 'friends' ? null : 'friends')
@@ -194,11 +197,13 @@ export function SocialHud({
           {pendingIncoming.length > 0 && <span className="ssn-badge">{pendingIncoming.length}</span>}
         </button>
 
+        </>}
         {driving && (
           <button
             type="button"
             className="ssn-social-icon"
-            aria-label="Emotes"
+            aria-label="Gestures"
+            title="Gestures (B)"
             aria-pressed={panel === 'emotes'}
             onClick={() => setPanel(panel === 'emotes' ? null : 'emotes')}
           >
@@ -209,7 +214,8 @@ export function SocialHud({
         <button
           type="button"
           className="ssn-social-icon"
-          aria-label="Wardrobe and profile"
+          aria-label="Your character and ride"
+          title="Your character and ride"
           onClick={onOpenWardrobe}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><path d="m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z"/></svg>
@@ -240,11 +246,11 @@ export function SocialHud({
       {panel === 'chat' && (
         <section className="ssn-social-panel ssn-chat-panel" style={keyboardViewport ? { position: 'fixed', top: keyboardViewport.top + 4, left: keyboardViewport.left + 4, right: 'auto', width: keyboardViewport.width - 8, maxHeight: keyboardViewport.height - 8, height: keyboardViewport.height - 8, boxSizing: 'border-box', zIndex: 100 } : undefined} role="dialog" aria-label="Proximity chat">
           <div className="ssn-panel-head">
-            <strong>Proximity chat ({social.chatRadiusM} m)</strong>
+            <strong>Chat within {social.chatRadiusM} m</strong>
             <button type="button" className="ssn-close-btn" aria-label="Close chat" onClick={() => setPanel(null)}>×</button>
           </div>
           <label className="ssn-radius-row">
-            <span>Radius</span>
+            <span>How far your messages reach</span>
             <input
               type="range"
               min={10}
@@ -256,7 +262,7 @@ export function SocialHud({
           </label>
           <div ref={chatLog} className="ssn-chat-log" style={{ minHeight: 0, flex: '1 1 auto', overscrollBehavior: 'contain' }} aria-live="polite" onScroll={(e) => { const el = e.currentTarget; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 32; followLatest.current = near; setAtLatest(near) }}>
             {social.chatMessages.length === 0 ? (
-              <p className="ssn-empty">No nearby messages yet. Say hello in English or தமிழ்!</p>
+              <p className="ssn-empty">No messages yet. Say hello in English or தமிழ்.</p>
             ) : (
               social.chatMessages.map((m) => (
                 <div key={m.id} className="ssn-chat-msg">
@@ -295,7 +301,7 @@ export function SocialHud({
       {panel === 'nearby' && (
         <section className="ssn-social-panel" role="dialog" aria-label="Nearby players">
           <div className="ssn-panel-head">
-            <strong>Nearby explorers ({nearbyPlayers.length})</strong>
+            <strong>People here ({nearbyPlayers.length + 1})</strong>
             <button type="button" className="ssn-close-btn" aria-label="Close nearby list" onClick={() => setPanel(null)}>×</button>
           </div>
           <div className="ssn-list">
@@ -336,7 +342,7 @@ export function SocialHud({
           </div>
           {pendingIncoming.length > 0 && (
             <div className="ssn-subsec">
-              <span className="ssn-kicker">INCOMING REQUESTS</span>
+              <span className="ssn-kicker">Wants to be friends</span>
               {pendingIncoming.map((r) => (
                 <div key={r.id} className="ssn-list-item">
                   <div className="ssn-list-meta"><strong>{r.other_name}</strong></div>
@@ -350,7 +356,7 @@ export function SocialHud({
           )}
           {pendingOutgoing.length > 0 && (
             <div className="ssn-subsec">
-              <span className="ssn-kicker">OUTGOING</span>
+              <span className="ssn-kicker">Waiting for a reply</span>
               {pendingOutgoing.map((r) => (
                 <div key={r.id} className="ssn-list-item">
                   <div className="ssn-list-meta"><strong>{r.other_name}</strong></div>

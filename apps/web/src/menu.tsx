@@ -1,0 +1,77 @@
+import { useState, type ReactNode } from 'react'
+import type { CampusData, Place } from './campus-scene'
+import { ControlsList } from './hud'
+import { issuesUrl } from './notice'
+
+export type MenuTab = 'settings' | 'places' | 'controls' | 'challenges' | 'about'
+export type Challenge = { id: string; name: string; description: string; value: number; target: number }
+const tabs: [MenuTab, string][] = [['settings', 'Settings'], ['places', 'Places'], ['controls', 'Controls'], ['challenges', 'Challenges'], ['about', 'About']]
+
+function Choice<T extends string>({ label, value, options, onChange, note }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; note?: string }) {
+  return <fieldset className="menu-choice"><legend>{label}</legend><div>{options.map(([id, name]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>{note && <p>{note}</p>}</fieldset>
+}
+function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: () => void }) {
+  return <button type="button" role="switch" aria-checked={on} className="menu-switch" onClick={onChange}>{label}<i aria-hidden="true" /></button>
+}
+
+export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, performance, onPerformance, fullscreen, onFullscreen, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave }: {
+  tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; data?: CampusData; driving: boolean; touch: boolean
+  places: Place[]; discovered: string[]; challenges: Challenge[]
+  quality: 'auto' | 'low' | 'balanced' | 'ultra'; tier: string; onQuality: (q: 'auto' | 'low' | 'balanced' | 'ultra') => void
+  lighting: 'day' | 'sunset' | 'night'; onLighting: (l: 'day' | 'sunset' | 'night') => void
+  view: string; onView: (view: 'aerial' | 'plan' | 'landscape') => void
+  sound: boolean; volume: number; onSound: () => void; onVolume: (v: number) => void; haptics: boolean; onHaptics: () => void
+  performance: boolean; onPerformance: () => void; fullscreen: boolean; onFullscreen: () => void
+  onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const found = places.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const link = (href: string, text: ReactNode) => <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>
+  return <>
+    <div className="menu-shade" onClick={onClose} />
+    <aside className="menu" role="dialog" aria-label="Menu">
+      <header><h2>{tabs.find(([id]) => id === tab)![1]}</h2><button type="button" className="ui-close" aria-label="Close menu" onClick={onClose}>×</button></header>
+      <nav aria-label="Menu sections">{tabs.map(([id, name]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>{name}</button>)}</nav>
+      <div className="menu-body">
+        {tab === 'settings' && <>
+          <Choice label="Time of day" value={lighting} onChange={onLighting} options={[['day', 'Morning'], ['sunset', 'Sunset'], ['night', 'Night']]} />
+          <Choice label="Graphics" value={quality} onChange={onQuality} options={[['auto', 'Automatic'], ['low', 'Low'], ['balanced', 'Balanced'], ['ultra', 'High']]}
+            note={quality === 'auto' ? `Lowers detail by itself if the campus runs slowly. Now: ${tier === 'ultra' ? 'high' : tier}.` : quality === 'low' ? 'Best for older phones and laptops. Shadows are off.' : quality === 'ultra' ? 'Sharpest picture. Needs a good graphics card.' : 'Works well on most laptops.'} />
+          <div className="menu-group">
+            <Switch label="Sound" on={sound} onChange={onSound} />
+            <label className="menu-range">Volume<input type="range" min="0" max="1" step="0.05" value={volume} disabled={!sound} onChange={(e) => onVolume(Number(e.target.value))} /></label>
+            {touch && <Switch label="Vibration" on={haptics} onChange={onHaptics} />}
+            <Switch label="Full screen" on={fullscreen} onChange={onFullscreen} />
+            <Switch label="Show frame rate" on={performance} onChange={onPerformance} />
+          </div>
+          {driving ? <div className="menu-actions">
+            <button type="button" onClick={onPhoto}>Take a photo</button><button type="button" onClick={onReset}>Back to the start</button><button type="button" onClick={onLeave}>Leave to the campus view</button>
+          </div> : <Choice label="Camera" value={view as 'aerial'} onChange={onView} options={[['landscape', 'Fly around'], ['aerial', 'Whole campus'], ['plan', 'From above']]} />}
+          <button type="button" className="menu-link" onClick={onRestart}>Picture broken? Restart graphics on Low</button>
+        </>}
+        {tab === 'places' && <>
+          <input className="menu-search" type="search" aria-label="Search places" placeholder="Search places" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <p>{driving ? 'Pick a place to be guided there, or jump straight to it.' : 'Pick a place to fly to it.'} You have visited {places.filter((p) => discovered.includes(p.id)).length} of {places.length}.</p>
+          <ul className="menu-places">{found.map((place) => <li key={place.id}>
+            <button type="button" onClick={() => onPlace(place)}><i data-seen={discovered.includes(place.id)} aria-label={discovered.includes(place.id) ? 'Visited' : 'Not visited'} />{place.name}</button>
+            {driving && <button type="button" className="ui-quiet" aria-label={`Jump to ${place.name}`} onClick={() => onTravel(place)}>Jump</button>}
+          </li>)}</ul>
+          {!found.length && <p>No place matches “{query}”. Try a department or building name.</p>}
+        </>}
+        {tab === 'controls' && <ControlsList touch={touch} />}
+        {tab === 'challenges' && <><p>Progress is saved on this device.</p><ul className="menu-challenges">{challenges.map((c) => { const done = c.value >= c.target; return <li key={c.id} data-done={done}><strong>{c.name}</strong><span>{done ? 'Done' : `${Math.floor(c.value)} of ${c.target}`}</span><p>{c.description}</p><progress aria-label={c.name} value={Math.min(c.value, c.target)} max={c.target} /></li> })}</ul></>}
+        {tab === 'about' && <div className="menu-about">
+          <p>SSN World is made by students, for students. It is an independent project, not an official college service, and it is still under development.</p>
+          <button type="button" className="menu-link" onClick={onNotice}>What is accurate and what is not</button>
+          <h3>Help us get it right</h3>
+          <p>If you know the campus, tell us what is wrong or missing. Photos of buildings help most. Please leave out anything private and any faces.</p>
+          <p>{link(issuesUrl, 'Report something wrong')}</p>
+          <p>Designers and developers are welcome too: {link('https://github.com/Itz-mehanth/SSN_3D#readme', 'read how it is built')} or {link('https://github.com/Itz-mehanth/SSN_3D', 'see the source on GitHub')}.</p>
+          <h3>Credits</h3>
+          <p>Characters by Kenney (CC0), with outfits redrawn for this project.</p>
+          {data && <p><a href={data.source.licenseUrl}>{data.source.attribution}</a></p>}
+        </div>}
+      </div>
+    </aside>
+  </>
+}

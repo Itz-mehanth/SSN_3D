@@ -1,8 +1,15 @@
 import { Group, Object3D, Quaternion, Vector3 } from 'three'
 import { rideableProfiles, type RideableKind } from './rideables'
 
+/** Seat, handlebar and foot positions for everything that shows its rider. */
+const seats: Record<RideableKind | 'auto', { seat: readonly number[]; grip: readonly number[]; peg: readonly number[]; axis: number; tilt: number }> = {
+  bicycle: { ...rideableProfiles.bicycle, axis: 0.42, tilt: 0.25 },
+  motorcycle: { ...rideableProfiles.motorcycle, axis: 0.49, tilt: 0.28 },
+  auto: { seat: [0, 0.6, -0.04], grip: [0.27, 1.02, 0.5], peg: [0.15, 0.42, 0.42], axis: 0.56, tilt: 0.06 },
+}
+
 export interface RiderPose {
-  id: RideableKind
+  id: RideableKind | 'auto'
   steer: number
   lean: number
   pitch?: number
@@ -61,7 +68,7 @@ export function createRiderRig(model: Object3D) {
 
   const apply = (root: Group, ride: RiderPose) => {
     if (!hips?.parent || ride.blend <= 0) return
-    const profile = rideableProfiles[ride.id]
+    const profile = seats[ride.id]
     const weight = ride.blend
     for (const bone of animated) {
       bone.position.copy(bone.node.position)
@@ -71,10 +78,10 @@ export function createRiderRig(model: Object3D) {
     root.getWorldQuaternion(direction)
     target.set(profile.seat[0], profile.seat[1] + 0.11, profile.seat[2] + 0.06)
     hips.position.lerp(hips.parent.worldToLocal(root.localToWorld(target)), weight)
-    if (spine) spine.rotateX((ride.id === 'motorcycle' ? 0.28 : 0.25) * weight)
+    if (spine) spine.rotateX(profile.tilt * weight)
     hips.updateWorldMatrix(true, true)
     for (const limb of limbs) {
-      const steeringAxis = ride.id === 'bicycle' ? 0.42 : 0.49
+      const steeringAxis = profile.axis
       target.set(limb.sign * profile.grip[0], profile.grip[1], profile.grip[2] - steeringAxis)
       target.applyAxisAngle(verticalAxis, ride.steer)
       target.z += steeringAxis
@@ -93,8 +100,27 @@ export function createRiderRig(model: Object3D) {
       }
     }
   }
+  const hand = new Vector3()
+  /** Reaches for hand positions given in metres from the character's feet, facing +Z. */
+  const gesture = (root: Group, kind: string, t: number, weight: number) => {
+    if (kind === 'sit') return
+    for (const bone of animated) { bone.position.copy(bone.node.position); bone.rotation.copy(bone.node.quaternion) }
+    applied = true
+    root.getWorldQuaternion(direction)
+    for (const limb of limbs) {
+      const s = limb.sign, beat = Math.sin(t * 8)
+      if (kind === 'wave') { if (s > 0) continue; hand.set(-0.42 + Math.sin(t * 9) * 0.13, 1.62, 0.16) }
+      else if (kind === 'greeting') hand.set(s * 0.035, 1.16, 0.3)
+      else if (kind === 'clap') hand.set(s * (0.05 + Math.abs(Math.sin(t * 9)) * 0.16), 1.14, 0.34)
+      else if (kind === 'celebrate') hand.set(s * 0.36, 1.68 + Math.sin(t * 7) * 0.1, 0.06)
+      else if (kind === 'dance') hand.set(s * 0.4, 1.32 + s * beat * 0.3, 0.2)
+      else hand.set(s * 0.12, 0.98 + Math.sin(t * 12) * 0.02, 0.26)
+      solve(limb.arm, root.localToWorld(hand), bend.set(s * 0.8, -0.6, -0.1).applyQuaternion(direction), weight)
+    }
+  }
   return {
     apply,
+    gesture,
     restore() {
       if (!applied) return
       for (const bone of animated) {
