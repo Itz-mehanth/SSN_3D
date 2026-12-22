@@ -49,7 +49,7 @@ async function main() {
     await page.goto(`${url}/?view=drive`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     const snapshot = await (await dataset).json()
     await page.locator('.map-stage[data-ready=true] canvas').first().waitFor({ timeout: 90_000 })
-    await page.locator('.ssn-ink-splash').waitFor({ state: 'detached', timeout: 30_000 })
+    await page.locator('#splash').waitFor({ state: 'detached', timeout: 30_000 })
     if (lighting !== 'Sunset') {
       const settings = page.getByRole('button', { name: 'Settings', exact: true })
       await settings.click()

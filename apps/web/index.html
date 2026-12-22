@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/brand/icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#F8F7FC" />
+    <meta name="theme-color" content="#2f74b5" />
     <title>SSN 3D — Campus Reimagined</title>
     <meta name="description" content="Explore SSN's campus in an interactive 3D world. Built by students, for students." />
     <link rel="canonical" href="https://ssn-3d.vercel.app/" />
@@ -27,8 +27,87 @@
     <meta name="twitter:description" content="Explore SSN's campus in an interactive 3D world. Built by students, for students." />
     <meta name="twitter:image" content="https://ssn-3d.vercel.app/brand/social-preview.png" />
     <meta name="twitter:image:alt" content="SSN 3D clock tower emblem and Campus Reimagined wordmark" />
+    <link rel="preload" as="image" href="/splash/sky-tall.avif" type="image/avif" media="(orientation: portrait)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/splash/sky-wide.avif" type="image/avif" media="(orientation: landscape)" fetchpriority="high" />
+    <style>
+      /* The opening screen is plain HTML so it paints before any script arrives. Every moving part uses only
+         transform or opacity, which keeps it smooth while the campus is being built on the main thread. */
+      #splash { --line: 57vh; --line: 57dvh; position: fixed; inset: 0; z-index: 20000; overflow: hidden; color: #fff; background: linear-gradient(#2f74b5, #a9cbe2 57%, #14507f 57%, #04172f); font: 500 15px/1.4 "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+      #splash img { display: block; }
+      .sp-sky, .sp-deep { position: absolute; left: 0; right: 0; }
+      .sp-sky { top: 0; height: calc(var(--line) + 16px); overflow: hidden; }
+      .sp-sky img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transform-origin: 50% 100%; animation: sp-near 26s ease-out both; }
+      .sp-water { position: absolute; left: 0; right: 0; top: var(--line); height: 100vh; height: 100dvh; }
+      .sp-deep { inset: 0; background: linear-gradient(#1b6ea6, #04172f 60%); }
+      .sp-deep img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+      .sp-deep::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#04172f00 4%, #04172f8c 30%, #04172fd9 62%, #04172f); }
+      .sp-edge { position: absolute; left: 0; top: -15px; width: 200%; height: 74px; animation: sp-drift 9s linear infinite; }
+      .sp-edge svg { display: block; width: 100%; height: 100%; }
+      .sp-edge.back { top: -21px; animation-duration: 14s; animation-direction: reverse; opacity: .75; }
+      .sp-boat { position: absolute; left: 50%; bottom: 0; width: min(94vw, 600px); animation: sp-bob 5.2s ease-in-out infinite alternate; }
+      .sp-boat img { width: 100%; height: auto; }
+      .sp-lotus { position: absolute; width: min(76vw, 640px); animation: sp-sway 6.5s ease-in-out infinite alternate; } .sp-lotus img { width: 100%; height: auto; }
+      .sp-float { position: absolute; left: 0; right: 0; top: var(--line); height: 0; }
+      .sp-word { position: absolute; left: 50%; top: calc(max(env(safe-area-inset-top), 0px) + var(--line) * .085); width: min(66vw, 400px, 62vh); transform: translateX(-50%); }
+      .sp-word img { width: 100%; height: auto; }
+      .sp-text { position: absolute; left: 0; right: 0; top: calc(var(--line) + 11.5%); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 20px; }
+      #splash h1 { margin: 0; font: 700 clamp(27px, 4.4vh, 40px)/1.1 "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
+      .sp-meta { margin: 9px 0 16px; display: flex; gap: 0; font-size: 15px; } .sp-meta span + span { margin-left: 11px; padding-left: 11px; border-left: 1.5px solid #ffffff8c; }
+      .sp-go { position: relative; flex-shrink: 0; width: 88px; height: 88px; margin: auto 0 0; opacity: 1 !important; padding: 0; border: 0; border-radius: 50%; background: #ffffff38; color: #0b3a66; overflow: hidden; -webkit-mask-image: radial-gradient(#000 70%, #000 100%); isolation: isolate; cursor: default; }
+      .sp-go i { position: absolute; left: 0; top: 0; width: 200%; height: 230%; transform: translateY(43%); transition: transform 1.1s cubic-bezier(.3, .6, .3, 1); will-change: transform; }
+      .sp-go i svg { display: block; width: 100%; height: 100%; animation: sp-drift 2.6s linear infinite; }
+      .sp-go b { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: scale(.6); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.5, .4, 1); } .sp-go b svg { width: 40px; height: 40px; margin-left: 6px; }
+      .sp-go::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffffff8c; }
+      .sp-go:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+      #splash[data-ready] .sp-go { cursor: pointer; } #splash[data-ready] .sp-go b { opacity: 1; transform: none; }
+      .sp-status { margin: 11px 0 auto; font-size: 14.5px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+      .sp-note { margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: #c9ddee; max-width: 46ch; }
+      .sp-bubble { position: absolute; bottom: 0; border-radius: 50%; border: 1px solid #d9f0ff99; background: #d9f0ff1f; animation: sp-rise linear infinite; }
+      @keyframes sp-near { from { transform: scale(1.0); } to { transform: scale(1.055); } }
+      @keyframes sp-drift { to { transform: translateX(-50%); } }
+      @keyframes sp-bob { from { transform: translate(-50%, 16.6%) rotate(-1.3deg); } to { transform: translate(-50.6%, 18.4%) rotate(1.5deg); } }
+      @keyframes sp-sway { from { transform: translateY(calc(var(--up) - .5%)) rotate(-.35deg); } to { transform: translateY(calc(var(--up) + .5%)) rotate(.4deg); } }
+      @keyframes sp-rise { from { transform: translate(0, 0); opacity: 0; } 12% { opacity: .8; } 88% { opacity: .5; } to { transform: translate(14px, -46vh); opacity: 0; } }
+      /* Leaving: the water rises over the camera, then clears to the campus. */
+      #splash[data-leaving] { pointer-events: none; background: none; opacity: 0; transition: opacity .55s ease .72s; }
+      #splash[data-leaving] .sp-water { transform: translateY(-64vh); transition: transform .95s cubic-bezier(.6, 0, .3, 1); }
+      #splash[data-leaving] .sp-text, #splash[data-leaving] .sp-word { opacity: 0; transition: opacity .3s; }
+      #splash[data-leaving] .sp-float { transform: translateY(-74vh) scale(1.12); transition: transform .95s cubic-bezier(.6, 0, .4, 1); }
+      @media (orientation: landscape) { .sp-sky img { transform-origin: 38% 100%; } .sp-boat { width: min(56vh, 40vw, 600px); } .sp-lotus { width: min(74vh, 44vw); } .sp-text { top: calc(var(--line) + 9%); } }
+      @media (min-aspect-ratio: 3/2) { .sp-sky img { width: 134%; margin-left: 0; } .sp-word { left: 47%; width: min(40vw, 380px, 50vh); } .sp-boat { left: 47%; } .sp-text { padding-right: 6%; } }
+      @media (max-height: 480px) { #splash { --line: 53vh; } .sp-word { left: 24%; width: 24vw; } .sp-boat { width: 58vh; } .sp-text { top: calc(var(--line) + 9%); bottom: 8px; } #splash h1 { font-size: 22px; } .sp-meta { margin: 2px 0 7px; font-size: 13px; } .sp-go { width: 50px; height: 50px; } .sp-go b svg { width: 25px; height: 25px; } .sp-status { margin: 4px 0 auto; font-size: 12.5px; } .sp-note { display: none; } }
+      @media (prefers-reduced-motion: reduce) { #splash *, #splash *::before { animation-duration: 0s !important; animation-iteration-count: 1 !important; } .sp-bubble { display: none; } #splash[data-leaving] .sp-water, #splash[data-leaving] .sp-float { transform: none; } }
+    </style>
   </head>
   <body>
+    <div id="splash" role="progressbar" aria-label="Loading SSN World" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="sp-sky"><picture>
+        <source type="image/avif" media="(orientation: portrait)" srcset="/splash/sky-tall.avif" /><source type="image/avif" srcset="/splash/sky-wide.avif" />
+        <source media="(orientation: portrait)" srcset="/splash/sky-tall.webp" /><img src="/splash/sky-wide.webp" alt="" fetchpriority="high" /></picture></div>
+      <div class="sp-water"><div class="sp-edge back"><svg viewBox="0 0 2400 74" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfeaf5" stop-opacity="0.8"/><stop offset=".1" stop-color="#3f93bd" stop-opacity="0.8"/><stop offset=".34" stop-color="#1c6a9c" stop-opacity="0.8"/><stop offset="1" stop-color="#1c6a9c" stop-opacity="0"/></linearGradient></defs><path d="M0 13q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0V74H0Z" fill="url(#g5)"/><path d="M0 13q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0q120.0 -10 240.0 0t240.0 0" fill="none" stroke="#f2fbff" stroke-opacity="0.4" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div><div class="sp-deep"><picture><source type="image/avif" srcset="/splash/deep.avif" /><img src="/splash/deep.webp" alt="" decoding="async" /></picture><span class="sp-bubble" style="left:14%;width:7px;height:7px;animation-duration:9s;animation-delay:-1s"></span><span class="sp-bubble" style="left:22%;width:4px;height:4px;animation-duration:7s;animation-delay:-4s"></span><span class="sp-bubble" style="left:36%;width:5px;height:5px;animation-duration:11s;animation-delay:-7s"></span><span class="sp-bubble" style="left:63%;width:6px;height:6px;animation-duration:8s;animation-delay:-3s"></span><span class="sp-bubble" style="left:71%;width:4px;height:4px;animation-duration:10s;animation-delay:-6s"></span><span class="sp-bubble" style="left:84%;width:8px;height:8px;animation-duration:12s;animation-delay:-2s"></span><span class="sp-bubble" style="left:90%;width:4px;height:4px;animation-duration:7s;animation-delay:-5s"></span></div></div>
+      <div class="sp-float">
+        <div class="sp-lotus" style="left:max(-32vw,-170px);top:0;--up:-40.4%" id="sp-left"><picture><source type="image/avif" srcset="/splash/lotus-left.avif" /><img src="/splash/lotus-left.webp" alt="" decoding="async" /></picture></div><div class="sp-lotus" style="right:max(-32vw,-190px);top:0;--up:-40.5%" id="sp-right"><picture><source type="image/avif" srcset="/splash/lotus-right.avif" /><img src="/splash/lotus-right.webp" alt="" decoding="async" /></picture></div>
+        <div class="sp-boat"><picture><source type="image/avif" srcset="/splash/boat.avif" /><img src="/splash/boat.webp" alt="" decoding="async" /></picture></div>
+      </div>
+      <div class="sp-water" style="height:0"><div class="sp-edge"><svg viewBox="0 0 2400 74" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfeaf5" stop-opacity="1"/><stop offset=".1" stop-color="#3f93bd" stop-opacity="1"/><stop offset=".34" stop-color="#1c6a9c" stop-opacity="1"/><stop offset="1" stop-color="#1c6a9c" stop-opacity="0"/></linearGradient></defs><path d="M0 13q150.0 -12 300.0 0t300.0 0q150.0 -12 300.0 0t300.0 0q150.0 -12 300.0 0t300.0 0q150.0 -12 300.0 0t300.0 0V74H0Z" fill="url(#g4)"/><path d="M0 13q150.0 -12 300.0 0t300.0 0q150.0 -12 300.0 0t300.0 0q150.0 -12 300.0 0t300.0 0q150.0 -12 300.0 0t300.0 0" fill="none" stroke="#f2fbff" stroke-opacity="0.85" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div></div>
+      <div class="sp-word"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/splash/word-still.webp" /><img src="/splash/word.webp" alt="SSN" width="760" height="388" fetchpriority="high" /></picture></div>
+      <div class="sp-text">
+        <h1>SSN World</h1>
+        <p class="sp-meta"><span>Kalavakkam</span><span>3D campus</span><span>Made by students</span></p>
+        <button class="sp-go" type="button" aria-label="Loading" disabled><i><svg viewBox="0 0 200 230" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8q12.5 -11 25 0t25 0q12.5 -11 25 0t25 0q12.5 -11 25 0t25 0q12.5 -11 25 0t25 0V230H0Z" fill="#fff"/></svg></i><b><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.300v15.400c0 1 1.1 1.6 2 1.100l12.2-7.700c.8-.5.8-1.7 0-2.200L8 3.200c-.9-.5-2 .1-2 1.100Z"/></svg></b></button>
+        <p class="sp-status">Loading</p>
+        <p class="sp-note">Still being built, so some details are missing or wrong. Not an official SSN website.</p>
+      </div>
+    </div>
+    <script>
+      // Progress starts here and is taken over by src/splash.ts. The liquid level eases between steps by itself.
+      (function () {
+        var s = document.getElementById('splash'), level = s.querySelector('.sp-go i'), text = s.querySelector('.sp-status'), at = 0
+        if (new URLSearchParams(location.search).get('view') === 'fixtures') { s.remove(); window.ssnSplash = { step: function () {} }; return }
+        window.ssnSplash = { step: function (n) { if (n <= at) return; at = n; s.setAttribute('aria-valuenow', n); level.style.transform = 'translateY(' + (43 - n * .45) + '%)'; text.textContent = 'Loading ' + n + '%' } }
+        window.ssnSplash.step(6)
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

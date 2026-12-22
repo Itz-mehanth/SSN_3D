@@ -71,7 +71,7 @@ def frond():
             f = (i + .5) / 84; x = 60 + f * 900; y = m + math.sin(f * math.pi) * -14
             L = 232 * (math.sin(math.pi * min(1, f * .86 + .15)) ** .7) * rng.uniform(.9, 1.05)
             for sd in (-1, 1):
-                ang = sd * (1.22 - f * .62) + rng.normal(0, .035); col = mix(hexc('#38501f'), hexc('#8a9c48'), .22 + .45 * layer + rng.uniform(0, .3))
+                ang = sd * (1.22 - f * .62) + rng.normal(0, .035); col = mix(hexc('#2c451c'), hexc('#667f38'), .22 + .45 * layer + rng.uniform(0, .3))
                 leaf(c, x + layer * 4, y, ang, L, 5.6, col, vein=False, tip=.3)
     c.move_to(10, m); c.curve_to(300, m - 12, 700, m - 16, 985, m); c.set_line_width(7); c.set_source_rgb(.55, .53, .29); c.stroke()
     return to_rgba(s)

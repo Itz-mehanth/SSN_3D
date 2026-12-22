@@ -6,8 +6,8 @@
   "start_url": "/?view=drive",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#F8F7FC",
+  "background_color": "#2f74b5",
+  "theme_color": "#2f74b5",
   "icons": [
     {
       "src": "/brand/icon-192.png",

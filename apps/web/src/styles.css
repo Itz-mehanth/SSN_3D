@@ -353,10 +353,11 @@ h1 span { display: block; }
 .landing-brand { text-align: left; padding: 4px 2px; text-shadow: 0 1px 12px #06142a99; }
 .landing-brand strong { display: block; font-size: 19px; letter-spacing: -0.02em; }
 .landing-brand span { font-size: 12.5px; opacity: 0.92; }
-.campus-landing section { padding: 90px 20px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(#0a1a3000, #0a1a30b8 72%); }
+.campus-landing section { padding: 72px 20px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(#0a162400, #0a162480 44%, #0a1624c9); }
 .landing-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 24px; }
 .landing-title h1 { grid-column: 1; margin: 0; font: 700 clamp(28px, 4.2vw, 52px)/1.04 "Instrument Sans Variable", "Segoe UI", sans-serif; letter-spacing: -0.035em; text-wrap: balance; }
-.landing-title p { grid-column: 1; margin: 2px 0 0; font-size: 15px; line-height: 1.45; opacity: 0.9; max-width: 52ch; }
+.landing-title h1, .landing-title p { text-shadow: 0 1px 14px #06140a8c; }
+.landing-title p { grid-column: 1; margin: 2px 0 0; font-size: 15px; line-height: 1.45; opacity: 0.96; max-width: 52ch; }
 .landing-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
 .campus-landing .landing-actions button { min-height: 48px; padding: 0 24px; border-radius: 10px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .campus-landing .landing-primary { background: #fff; color: #12305c; }

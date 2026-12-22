@@ -1,10 +1,10 @@
-"""Draws the opening wordmark: one stream of ink that fills S, S and N in turn.
+"""Draws the opening wordmark: one stream of white liquid that fills S, S and N in turn.
 
 The final letters are true Instrument Sans outlines (OFL). Inside them the ink advances by geodesic distance,
-so it follows each stroke the way liquid follows a channel. The leading edge is rounded and slightly swollen,
+so it follows each stroke the way liquid follows a channel. A wave runs underneath in the same liquid. The leading edge is rounded and slightly swollen,
 necks join neighbouring letters and then pinch off. Everything is one signed distance field, so edges stay sharp.
 
-Writes apps/web/public/brand/splash.webp, splash-still.webp and the outline used by the exit in src/splash.ts.
+Writes apps/web/public/splash/word.webp and word-still.webp, white with transparency.
 Needs: fonttools brotli scikit-fmm cairocffi scipy numpy Pillow
 """
 from pathlib import Path
@@ -12,16 +12,13 @@ import math, sys
 import numpy as np
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from PIL import Image
 import cairocffi as cairo, skfmm
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
-root = Path(__file__).resolve().parents[2]; brand = root / 'apps/web/public/brand'
-W, H, FPS = 960, 400, 50
-INK = np.array([15, 22, 36], np.float32)
+root = Path(__file__).resolve().parents[2]; brand = root / 'apps/web/public/splash'; brand.mkdir(exist_ok=True)
+W, H, FPS, SIZE = 900, 460, 40, int(sys.argv[1]) if len(sys.argv) > 1 else 760
 font = instantiateVariableFont(TTFont(root / 'node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2'), {'wght': 700, 'wdth': 100})
 glyphs, cmap = font.getGlyphSet(), font.getBestCmap()
 cap = font['OS/2'].sCapHeight; scale = 268 / cap; tracking = -10
@@ -46,7 +43,7 @@ def flatten(name, x0, y0):
     return lines
 
 names = [cmap[ord(c)] for c in 'SSN']; advance = [glyphs[n].width + tracking for n in names]
-start = (W - (sum(advance) - tracking) * scale) / 2; base = H / 2 + 134; xs = [start + sum(advance[:i]) * scale for i in range(3)]
+start = (W - (sum(advance) - tracking) * scale) / 2; base = 306; xs = [start + sum(advance[:i]) * scale for i in range(3)]
 K = 4
 def signed(lines):
     surface = cairo.ImageSurface(cairo.FORMAT_A8, W * K, H * K); c = cairo.Context(surface); c.scale(K, K)
@@ -79,6 +76,11 @@ near = distance_transform_edt(~np.isfinite(travel), return_distances=False, retu
 travel = travel[tuple(near)].astype(np.float32); travel = gaussian_filter(travel, 3)
 longest = float(travel[inside].max())
 
+# The wave: three crests that taper to a point at each end, like one brush of the same liquid.
+left, right = xs[0] + 6, xs[2] + advance[2] * scale - 26; run = (xx - left) / (right - left)
+crest = base + 58 + 13 * np.sin(run * math.pi * 6.0 + .5) * (1 - .25 * run); slope = 13 * math.pi * 6 / (right - left) * np.cos(run * math.pi * 6 + .5)
+half = 7.5 * np.clip(np.sin(np.clip(run, 0, 1) * math.pi), 0, 1) ** .55
+wave = np.abs(yy - crest) / np.sqrt(1 + slope ** 2) - half; wave = np.maximum(wave, np.maximum(left - xx, xx - right))
 def smin(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
 def meet(a, b, r): u, v = a + r, b + r; return np.minimum(np.maximum(u, v), 0) + np.hypot(np.maximum(u, 0), np.maximum(v, 0)) - r
 smooth = lambda t: t * t * (3 - 2 * t); unit = lambda t: min(1., max(0., t))
@@ -101,19 +103,24 @@ def frame(t):
         neck = np.hypot(xx - (x0 + along * (x1 - x0)), yy - y) - radius
         neck = meet(neck, travel - reach, stroke * .5); grip = stroke * .85 * smooth(unit((width / stroke + .42) / .6))
         if grip > .5: field = smin(field, neck, grip)
+    # Surface tension: corners in the moving liquid are rounded off, and nothing smaller than a drop survives.
+    if calm > 0: field = gaussian_filter(field, 5) * calm + field * (1 - calm)
+    along = left + (right - left) * smooth(unit((t - .62) / 1.15)); head = xx - along
+    field = np.minimum(field, meet(wave - 5 * calm * np.exp(-np.maximum(-head, 0) / 34) * (head < 20), head, np.maximum(half * .98, .5)))
+    islands, n = label(field < 0)
+    if n > 1:
+        size = np.bincount(islands.ravel()); field = np.where((size[islands] < 160) & (islands > 0), 1, field)
     return field
 
 def shade(field):
-    a = np.clip(.5 - field, 0, 1)[..., None]; return (255 * (1 - a) + INK * a + .5).astype(np.uint8)
+    a = np.clip(.5 - field, 0, 1); out = np.full((H, W, 4), 255, np.uint8); out[..., 3] = a * 255 + .5; return out
 
 count = int((FLOW + SETTLE + .02) * FPS); frames = [Image.fromarray(shade(frame(i / FPS))) for i in range(count)]
-still = Image.fromarray(shade(np.minimum.reduce(sdf))); frames.append(still)
-frames[0].save(brand / 'splash.webp', save_all=True, append_images=frames[1:], duration=[1000 // FPS] * count + [1000], loop=1, quality=int(sys.argv[1]) if len(sys.argv) > 1 else 82, method=6, minimize_size=True)
-still.save(brand / 'splash-still.webp', quality=90, method=6)
-
-pen = SVGPathPen(glyphs, ntos=lambda v: f'{v:.1f}'.rstrip('0').rstrip('.'))
-for n, x in zip(names, xs): glyphs[n].draw(TransformPen(pen, (scale, 0, 0, -scale, x, base)))
-# The exit moves through the widest part of a stroke, so find it in the middle letter.
-hole = np.unravel_index(np.argmin(sdf[1]), sdf[1].shape)
-(root / 'apps/web/src/wordmark.ts').write_text(f"/** Written by scripts/art/make-splash.py: the same outline the ink settles into. */\nexport const wordmark = {{ width: {W}, height: {H}, seconds: {count / FPS}, through: [{hole[1]}, {hole[0]}] as const, path: '{pen.getCommands()}' }}\n")
-print(count, 'frames', (brand / 'splash.webp').stat().st_size // 1024, 'KB', 'half stroke', round(float(stroke), 1), 'necks', necks)
+still = Image.fromarray(shade(np.minimum(np.minimum.reduce(sdf), wave))); frames.append(still)
+# Eight steps of edge softness are indistinguishable in motion and halve the download.
+def pack(im):
+    im = im.resize((SIZE, round(H * SIZE / W)), Image.LANCZOS); a = np.array(im); a[..., 3] = np.round(a[..., 3] / 255 * 7) / 7 * 255; a[..., :3] = 255; return Image.fromarray(a)
+small = [pack(f) for f in frames]
+small[0].save(brand / 'word.webp', save_all=True, append_images=small[1:], duration=[1000 // FPS] * count + [1000], loop=1, lossless=True, quality=100, method=6, minimize_size=True)
+still.save(brand / 'word-still.webp', quality=1, alpha_quality=90, method=6)
+print(count, 'frames', (brand / 'word.webp').stat().st_size // 1024, 'KB')

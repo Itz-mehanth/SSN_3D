@@ -34,3 +34,6 @@ apps/web/public/brand/social-preview.png
 ssn-capture-*.zip
 .env.local
 
+
+apps/web/public/brand/icon-192.png
+apps/web/public/brand/icon-512.png

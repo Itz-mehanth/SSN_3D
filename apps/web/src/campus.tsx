@@ -12,6 +12,7 @@ import { commands } from './life/campus-life'
 import { game, useGame } from './life/game'
 import { live } from './life/live'
 import { savedRide, saveRide, type RideId } from './rides'
+import { splashReady, splashStep } from './splash'
 import './hud.css'
 import { featured, Landing, Pins } from './landing'
 import { worldObstacles } from './world/world'
@@ -90,22 +91,14 @@ const driveKeys: Partial<Record<string, DriveAction>> = {
 
 const shortcuts: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help', KeyT: 'talk', KeyJ: 'job', KeyQ: 'radio' }
 
-function CampusSplash({ready,error,onDone}:{ready:boolean;error:boolean;onDone:()=>void}) {
+/** Drives the opening screen in index.html, which is already on show by the time React starts. */
+function CampusSplash({ready,error,loaded,onDone}:{ready:boolean;error:boolean;loaded:boolean;onDone:()=>void}) {
+  // Long enough for the lettering to finish pouring, even when everything is already cached.
   const [minimum,setMinimum]=useState(false)
-  const [leaving,setLeaving]=useState(false)
-  const [done,setDone]=useState(false)
-  useEffect(()=>{const t=window.setTimeout(()=>setMinimum(true),2000);return()=>window.clearTimeout(t)},[])
-  useEffect(()=>{if(!minimum||(!ready&&!error))return;setLeaving(true);const t=window.setTimeout(()=>{setDone(true);onDone()},650);return()=>window.clearTimeout(t)},[minimum,ready,error,onDone])
-  if(done)return null
-  return <div className={'ssn-ink-splash'+(leaving?' ssn-ink-exit':'')} role="status" aria-label="Loading SSN">
-    <style>{`
-      .ssn-ink-splash{position:fixed;inset:0;z-index:20000;background:#fff;display:grid;place-items:center;overflow:hidden}
-      .ssn-ink-splash img{width:min(80vw,400px);height:auto;display:block}
-      .ssn-ink-exit{transition:opacity .65s ease;opacity:0;pointer-events:none}
-      @media(prefers-reduced-motion:reduce){.ssn-ink-exit{transition:none}}
-    `}</style>
-    <picture><source media="(prefers-reduced-motion: reduce)" srcSet="/brand/splash-still.webp"/><img src="/brand/splash.webp" alt="" width={400} height={200} fetchPriority="high"/></picture>
-  </div>
+  useEffect(()=>{splashStep(22);const t=window.setTimeout(()=>setMinimum(true),Math.max(0,3000-performance.now()));return()=>window.clearTimeout(t)},[])
+  useEffect(()=>{if(loaded)splashStep(38)},[loaded])
+  useEffect(()=>{if(minimum&&(ready||error))return splashReady(onDone,error?0:1700)},[minimum,ready,error,onDone])
+  return null
 }
 
 /** Browsers without WebGL 2 get an explanation instead of a blank page. */
@@ -500,7 +493,7 @@ export function CampusApp() {
 
   return (
     <div className="ssn-pastel-world" style={{position:'fixed',inset:0,background:'#ffffff'}}>
-      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error||unsupported} onDone={onSplashDone}/>
+      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error||unsupported} loaded={Boolean(data)} onDone={onSplashDone}/>
       {noticeOpen && splashDone && <DevelopmentNotice onClose={()=>setNoticeOpen(false)}/>}
       <main style={{width:'100%',height:'100%'}} data-view={view}>
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
