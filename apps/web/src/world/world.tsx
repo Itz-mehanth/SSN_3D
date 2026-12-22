@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   NoColorSpace, Path, PlaneGeometry, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three'
 import type { CampusData } from '../campus-scene'
@@ -119,6 +119,8 @@ export class CampusWorld extends Group {
   private readonly owned: { dispose(): void }[] = []
   private environment: ReturnType<typeof skyEnvironment> | null = null
   private lighting: Lighting = 'day'
+  private pools: InstancedMesh | null = null
+  private readonly lamps: landmarks.LampPoint[] = []
   readonly fog = new FogExp2('#ffffff', 0.0005)
 
   constructor(private gl: WebGLRenderer, assets: Assets, data: CampusData, quality: Quality) {
@@ -194,12 +196,14 @@ export class CampusWorld extends Group {
       mesh.updateMatrix()
     }
 
+    this.lightPools(own)
+
     // ---------------------------------------------------------------- planting
     this.forest = new Forest(gl, assets.forest, world.species, this.foliage, forestQuality[quality])
     this.add(this.forest)
     this.plantBeds(beds, own, low)
     for (const median of data.landscape.park.medians) this.edge(median, district)
-    this.grass = low ? null : new GrassField(this.foliage, this.shared, quality === 'ultra' ? 34000 : 16000, quality === 'ultra' ? 46 : 32)
+    this.grass = low ? null : new GrassField(this.foliage, this.shared, quality === 'ultra' ? 60000 : 26000, quality === 'ultra' ? 42 : 26)
     if (this.grass) this.add(this.grass)
 
     this.sun.castShadow = !low
@@ -297,6 +301,8 @@ export class CampusWorld extends Group {
             const side = Math.round(next / 10) % 2 ? 1 : -1, o = side * (route.widthM / 2 + (road ? 1.9 : 1.1)), x = ax + ux * next - uz * o, z = az + uz * next + ux * o
             if (inBuilding(x, z) || near(x, z, allRoads)) continue
             // Arms reach back over the carriageway.
+            if (Math.hypot(x - 835, z - 66) < 46) continue
+            this.lamps.push({ x, z, yaw: Math.atan2(-ux * -side, -uz * -side), tall: road })
             landmarks.lamp(district(x, z).solid, { x, z, yaw: Math.atan2(-ux * -side, -uz * -side), tall: road })
           }
           next -= l
@@ -311,6 +317,27 @@ export class CampusWorld extends Group {
     // Staff cars on the paved forecourt between the park and Administration.
     const random = randomFrom('parking'), paints = ['#e9e9e6', '#b7babd', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#1d4e7a'].map(rgb)
     for (let i = 0; i < 16; i++) { if (random() < 0.2) continue; const x = -58 + i * 2.75, z = 30 - (i > 14 ? 3 : 0) + (i / 16) * -4, d = district(x, z); if (!near(x, z, allRoads, 1)) landmarks.car(d.solid, d.glass, x, z, Math.PI / 2 + 0.06, paints[Math.floor(random() * paints.length)]) }
+  }
+
+  /** Soft discs under each lamp: the glow of three hundred lights for one draw call. */
+  private lightPools(own: <T extends { dispose(): void }>(t: T) => T) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    g.addColorStop(0, 'rgba(255,214,150,.85)'); g.addColorStop(0.35, 'rgba(255,196,120,.34)'); g.addColorStop(1, 'rgba(255,180,100,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 128, 128)
+    const map = own(new CanvasTexture(canvas))
+    map.colorSpace = SRGBColorSpace
+    const mesh = new InstancedMesh(own(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), own(new MeshBasicMaterial({ map, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.5, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -40 })), this.lamps.length)
+    const m = new Matrix4()
+    this.lamps.forEach((l, i) => { const r = l.tall ? 19 : 9, d = l.tall ? 1.5 : 0; mesh.setMatrixAt(i, m.makeScale(r, 1, r).setPosition(l.x + Math.cos(l.yaw) * d, 0.24, l.z - Math.sin(l.yaw) * d)) })
+    mesh.visible = false
+    mesh.renderOrder = 1
+    mesh.computeBoundingSphere()
+    this.pools = mesh
+    this.owned.push(mesh)
+    this.add(mesh)
   }
 
   private plantBeds(beds: landmarks.Bed[], own: <T extends { dispose(): void }>(t: T) => T, low: boolean) {
@@ -342,7 +369,8 @@ export class CampusWorld extends Group {
     this.shared.bakedSun.value = lighting === 'day' ? 1 : 0
     this.foliage.sun.value.copy(rig.sun)
     this.foliage.sunLight.value.copy(rig.sunColor).multiplyScalar(rig.sunIntensity)
-    this.fog.color.copy(rig.fog)
+    this.fog.color.copy(displayed(rig.fog, rig.exposure))
+    if (this.pools) this.pools.visible = rig.night > 0.5
     this.fog.density = rig.fogDensity
     this.forest.setLight(rig)
     this.environment?.dispose()
@@ -357,6 +385,8 @@ export class CampusWorld extends Group {
     this.foliage.wind.value = elapsed
     this.sky.tick(elapsed)
     const rig = rigs[this.lighting], shadow = this.sun.shadow.camera
+    // Haze thins with altitude, as it does over the coast.
+    this.fog.density = rig.fogDensity / (1 + camera.position.y / 320)
     if (Math.abs(shadow.right - reach) > reach * 0.12) {
       shadow.left = shadow.bottom = -reach
       shadow.right = shadow.top = reach
@@ -387,6 +417,14 @@ export class CampusWorld extends Group {
 }
 const scaleVector = new Vector3()
 
+/** three.js blends fog after tone mapping, so give it the colour the sky ends up on screen. */
+function displayed(color: Color, exposure: number) {
+  const [r, g, b] = [color.r, color.g, color.b].map((v) => v * exposure / 0.6)
+  const a = [0.59719 * r + 0.35458 * g + 0.04823 * b, 0.076 * r + 0.90834 * g + 0.01566 * b, 0.0284 * r + 0.13383 * g + 0.83777 * b]
+    .map((v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081))
+  return new Color(Math.min(1, Math.max(0, 1.60475 * a[0] - 0.53108 * a[1] - 0.07367 * a[2])), Math.min(1, Math.max(0, -0.10208 * a[0] + 1.10813 * a[1] - 0.00605 * a[2])), Math.min(1, Math.max(0, -0.00327 * a[0] - 0.07276 * a[1] + 1.07602 * a[2])))
+}
+
 /** Mounts the generated campus into the React scene and drives it each frame. */
 export function World({ data, lighting, quality, street, onReady }: { data: CampusData; lighting: Lighting; quality: Quality; street: boolean; onReady?: () => void }) {
   const { gl, scene, invalidate } = useThree()
@@ -397,7 +435,13 @@ export function World({ data, lighting, quality, street, onReady }: { data: Camp
     loadWorld(compactAssets()).then((a) => { if (live) setAssets(a) }, (e: Error) => { if (live) setError(e) })
     return () => { live = false }
   }, [])
-  const world = useMemo(() => assets && new CampusWorld(gl, assets, data, quality), [assets, data, gl, quality])
+  const world = useMemo(() => {
+    if (!assets) return null
+    const started = performance.now(), built = new CampusWorld(gl, assets, data, quality)
+    performance.measure('ssn-world-build', { start: started, end: performance.now() })
+    return built
+  }, [assets, data, gl, quality])
+  useEffect(() => { if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { ssnWorld: { gl, world } }) }, [gl, world])
   useEffect(() => () => world?.dispose(), [world])
   useEffect(() => {
     if (!world) return

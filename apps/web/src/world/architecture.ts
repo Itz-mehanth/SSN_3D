@@ -258,9 +258,12 @@ export function raise(building: StyledBuilding, solid: Mesher, glass: Mesher, si
     // ---------------------------------------------------------------- roof
     const outer = tidy(orient(polygon[0], true))
     if (style === 'tile') {
-      const eave = offset(outer, 0.85), shrink = Math.min(3.4, Math.sqrt(Math.abs(signedArea(outer))) * 0.2)
+      const eave = offset(outer, 0.85)
+      // Take the deepest slope whose ridge line keeps every edge running the same way as its wall.
+      const sound = (ring: P2[]) => signedArea(ring) > 0 && ring.slice(1).every((p, i) => (p[0] - ring[i][0]) * (outer[i + 1][0] - outer[i][0]) + (p[1] - ring[i][1]) * (outer[i + 1][1] - outer[i][1]) > 0)
+      const shrink = [3.4, 2.6, 1.9, 1.2, 0.6].find((s) => sound(offset(outer, -s))) ?? 0.6
       const inner = offset(outer, -shrink), rise = shrink * 0.62
-      const valid = signedArea(inner) > Math.abs(signedArea(outer)) * 0.12 && inner.slice(1).every((p) => insideRing(p[0], p[1], outer))
+      const valid = sound(inner)
       const crest = valid ? inner : outer
       for (let i = 1; i < outer.length; i++) {
         const [a, c, d, e] = [eave[i - 1], eave[i], crest[i], crest[i - 1]], l = Math.hypot(c[0] - a[0], c[1] - a[1])

@@ -165,7 +165,7 @@ export function CampusApp() {
   const recoverGraphics=()=>{setQuality('low');setAutoTier('low');setContextLost(false);setRenderEpoch(v=>v+1)}
   const effectiveQuality=quality==='auto'?autoTier:quality
   useEffect(()=>{try{localStorage.setItem('ssn-graphics',quality)}catch{}},[quality])
-  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>('day')
+  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>(()=>{const t=new URLSearchParams(window.location.search).get('light');return t==='sunset'||t==='night'?t:'day'})
   const [sprintEnabled, setSprintEnabled] = useState(false)
   const sprintLock = useRef(false)
   const [destination, setDestination] = useState<Place>()

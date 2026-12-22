@@ -107,7 +107,7 @@ const tower = scenic('clock-tower'), fountain = scenic('water-fountain')
 for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...landscape.park.vegetation]) {
   const [x, z] = p.position
   if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 31) continue
-  if (allFootprints.some((poly) => inPoly([x, z], poly)) || extras.lawns.slice(1).some((r) => inRing([x, z], close(r))) || inRing([x, z], close(extras.plaza))) continue
+  if (allFootprints.some((poly) => inPoly([x, z], poly)) || extras.lawns.slice(1).some((r) => inRing([x, z], close(r))) || [extras.plaza, ...(extras.aprons ?? [])].some((r) => inRing([x, z], close(r)))) continue
   // The fountain lawn keeps its date palms and hedges; canopy trees stay on its edge.
   if (p.kind === 'broadleaf' && Math.hypot(x - fountain[0], z - fountain[1]) < 30) continue
   let species = bySpecies[p.species]
@@ -125,7 +125,7 @@ const kept = plants.length
 const roadSegments = campus.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [l[i], b, r.widthM / 2])))
 const open = [
   ...campus.areas.filter((a) => a.category !== 'green').flatMap((a) => a.polygons),
-  ...extras.soil.map((r) => [close(r)]), [close(extras.plaza)], ...extras.lawns.map((r) => [close(r)]),
+  ...extras.soil.map((r) => [close(r)]), [close(extras.plaza)], ...(extras.aprons ?? []).map((r) => [close(r)]), ...extras.lawns.map((r) => [close(r)]),
   ...landscape.surfaces.filter((s) => s.kind !== 'lawn').flatMap((s) => s.polygons),
   ...landscape.park.paths, ...landscape.park.medians, ...(campus.dividedRoad?.sidewalk ?? []), ...(campus.dividedRoad?.median ?? []),
 ]

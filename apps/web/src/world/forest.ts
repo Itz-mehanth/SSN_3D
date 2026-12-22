@@ -162,7 +162,7 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
-      }`.replace('#include <tonemapping_fragment>\n        #include <colorspace_fragment>\n        #include <fog_fragment>', '#include <fog_fragment>\n        #include <tonemapping_fragment>\n        #include <colorspace_fragment>'),
+      }`,
   })
 }
 

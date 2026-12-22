@@ -24,18 +24,18 @@ export const rigs: Record<Lighting, LightRig> = {
   // A clear Coromandel-coast morning: sun in the south-east, sea haze on the horizon.
   day: {
     sun: new Vector3(0.56, 0.62, 0.55).normalize(), sunColor: c('#fff1d6'), sunIntensity: 5.2,
-    skyFill: c('#a9cdf2'), groundFill: c('#7d7a4c'), fill: 1.15, fog: c('#a9cbea'), fogDensity: 0.00026,
+    skyFill: c('#c4d9ee'), groundFill: c('#a39a6c'), fill: 1.3, fog: c('#a9cbea'), fogDensity: 0.00034,
     zenith: c('#0d4aa8'), horizon: c('#8fc1ee'), glow: c('#fff1d0'), environment: 0.5, exposure: 0.95, night: 0,
   },
   sunset: {
-    sun: new Vector3(-0.86, 0.27, 0.42).normalize(), sunColor: c('#ffb36b'), sunIntensity: 4.2,
-    skyFill: c('#8fa3d6'), groundFill: c('#8d6f55'), fill: 1.15, fog: c('#e2b392'), fogDensity: 0.00055,
-    zenith: c('#3a5a9c'), horizon: c('#f3b98a'), glow: c('#ff9a4c'), environment: 0.6, exposure: 0.95, night: 0.18,
+    sun: new Vector3(-0.84, 0.34, 0.44).normalize(), sunColor: c('#ffb878'), sunIntensity: 5.4,
+    skyFill: c('#b3b4d8'), groundFill: c('#a8876a'), fill: 2.1, fog: c('#e0a883'), fogDensity: 0.00042,
+    zenith: c('#3a5a9c'), horizon: c('#f3b98a'), glow: c('#ff9a4c'), environment: 0.7, exposure: 1.0, night: 0.22,
   },
   night: {
-    sun: new Vector3(-0.35, 0.72, -0.5).normalize(), sunColor: c('#8fb0ff'), sunIntensity: 0.55,
-    skyFill: c('#31456f'), groundFill: c('#1b2230'), fill: 0.75, fog: c('#0d1628'), fogDensity: 0.0008,
-    zenith: c('#050a1a'), horizon: c('#1b2c4a'), glow: c('#6f8fd0'), environment: 0.3, exposure: 1.15, night: 1,
+    sun: new Vector3(-0.35, 0.72, -0.5).normalize(), sunColor: c('#9db9ff'), sunIntensity: 1.15,
+    skyFill: c('#4a639c'), groundFill: c('#2a3242'), fill: 1.5, fog: c('#121f38'), fogDensity: 0.0006,
+    zenith: c('#050a1a'), horizon: c('#1b2c4a'), glow: c('#6f8fd0'), environment: 0.45, exposure: 1.3, night: 1,
   },
 }
 

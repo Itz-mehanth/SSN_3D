@@ -60,7 +60,7 @@ export function DroneCamera({ view, focus, reset, onZoom }: { view: 'aerial' | '
     let to: Shot
     if (focus) to = shots[focus.id] ?? shot(focus.position[0], 6, focus.position[1], 105, 0.75, 0.5)
     else if (view === 'landscape') to = shots.home
-    else to = view === 'plan' ? shot(20, 0, 20, portrait ? 2100 : 1250, 0, 1.5607) : shot(20, 0, 0, portrait ? 1450 : 900, 0.35, 0.72)
+    else to = view === 'plan' ? shot(20, 0, 20, portrait ? 2100 : 1250, 0, 1.5607) : shot(30, 0, 70, portrait ? 2300 : 1230, 0.3, 0.74)
     if (top && focus) to = shot(focus.position[0], 0, focus.position[1], 330, 0, 1.5607)
     // ?cam=x,y,z,tx,ty,tz reproduces an exact view, for sharing and visual review.
     const pose = first.current ? new URLSearchParams(location.search).get('cam')?.split(',').map(Number) : undefined

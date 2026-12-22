@@ -125,8 +125,8 @@ def put(col, row, im): h, w = im.shape[:2]; A[row * CELL:row * CELL + h, col * C
 put(0, 0, cluster(['#1f3514', '#456b26', '#8aa844'], 420))                                                   # broad leaf
 put(1, 0, cluster(['#1c3116', '#3a5f2a', '#6d9142'], 560, L=(28, 48), aspect=.42))                           # small dark leaf
 put(2, 0, cluster(['#223914', '#4d7329', '#93ad4c'], 165, L=(88, 140), compound=True))                       # feathery
-put(3, 0, cluster(['#223914', '#4d7329', '#8fa84c'], 100, L=(84, 130), compound=True, flowers=['#e0401c', '#f0622a', '#c92c14'], nf=48, fr=16))
-put(0, 1, cluster(['#223914', '#4d7329', '#93ad4c'], 105, L=(84, 130), compound=True, flowers=['#f0bd24', '#e5a51a', '#f6d048'], nf=42, fr=13))
+put(3, 0, cluster(['#223914', '#4d7329', '#8fa84c'], 100, L=(84, 130), compound=True, flowers=['#e0401c', '#f0622a', '#c92c14'], nf=110, fr=10))
+put(0, 1, cluster(['#223914', '#4d7329', '#93ad4c'], 105, L=(84, 130), compound=True, flowers=['#f0bd24', '#e5a51a', '#f6d048'], nf=85, fr=9))
 put(1, 1, cluster(['#1f3a18', '#4a7030', '#7e9c48'], 95, L=(30, 50), aspect=.5, flowers=['#c0208c', '#d93aa2', '#a61a80', '#e65bb4'], nf=420, fr=19))
 put(2, 1, cluster(['#24401a', '#4f7c2c', '#9bbd4e'], 1100, L=(20, 34), aspect=.55, radius=.485))              # clipped hedge
 put(3, 1, cluster(['#4a4a14', '#92942a', '#d6cf56'], 480, L=(28, 50), aspect=.38))                           # yellow croton

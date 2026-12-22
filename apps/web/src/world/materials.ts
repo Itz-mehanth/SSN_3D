@@ -67,7 +67,7 @@ export function terrainMaterial(shared: GroundShared) {
     float pick = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), bund = smoothstep(.0, .025, min(min(pf.x, 1. - pf.x), min(pf.y, 1. - pf.y)));
     vec3 field = pick < .3 ? vec3(.115, .2, .04) : pick < .5 ? vec3(.3, .25, .12) : pick < .68 ? vec3(.17, .215, .065) : scrub;
     field *= .82 + .36 * mid.r + .12 * sin(plot.y * 60. + mid.g * 4.) * detailFade;
-    scrub = mix(scrub, mix(vec3(.09, .12, .035), field, bund), smoothstep(.36, .5, macro.b + pick * .25));
+    scrub = mix(scrub, mix(vec3(.09, .12, .035), field, bund), smoothstep(.36, .5, macro.b + pick * .25) * (1. - smoothstep(700., 2600., dist) * .85));
     vec3 pave = vec3(.46, .42, .36) * (.8 + .4 * texture2D(uPaving, w / 7.).r);
     base = floorTone;
     float wild = smoothstep(.1, .18, cover.r) * smoothstep(.14, .24, cover.g) * (1. - step(.6, cover.g)) * (1. - step(.45, cover.r));

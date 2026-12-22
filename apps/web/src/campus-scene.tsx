@@ -318,6 +318,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const night = lighting === 'night'
   const sunset = lighting === 'sunset'
   const fountain = data.scenicSpots.find(({ id }) => id === 'water-fountain')
+  const tower = data.scenicSpots.find(({ id }) => id === 'clock-tower')
   return (
     <>
       <World data={data} lighting={lighting} quality={quality} street={driving} onReady={onReady} />
@@ -331,7 +332,10 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <RemotePlayers manager={multiplayer} players={remotePlayers} onSelectPlayer={onSelectPlayer} />
       )}
       {fountain && <FountainWater model={fountain.model} animated night={night} sunset={sunset} />}
-      {night && <CampusNightLights data={data} />}
+      {night && driving && <CampusNightLights data={data} />}
+      {night && tower && [[13, 0], [-13, 0], [0, 13], [0, -13]].map(([x, z], i) => (
+        <pointLight key={i} position={[tower.position[0] + x, 4.4, tower.position[1] + z]} color="#ffe6bf" intensity={520} distance={46} decay={1.9} />
+      ))}
       {driving && quality !== 'low' && <WorldLocationLabels data={data} />}
       {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality} /></Suspense>}
     </>

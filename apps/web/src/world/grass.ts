@@ -36,11 +36,11 @@ export class GrassField extends Mesh<InstancedBufferGeometry, MeshLambertMateria
           at += span * floor((cameraPosition.xz - at) / span + .5);
           vec3 cover = textureLod(uCover, vec2((at.x - uExtent.x) / uExtent.z, 1. - (at.y - uExtent.y) / uExtent.w), 0.).rgb;
           float d = distance(at, cameraPosition.xz);
-          float lawn = smoothstep(.55, .85, cover.r + seed.w * .22), rough = step(cover.r, .5) * step(cover.g, .25) * step(cover.b, .2) * step(.7, seed.w);
+          float lawn = smoothstep(.78, .92, cover.r + seed.w * .1), rough = step(cover.r, .16) * step(cover.g, .2) * step(cover.b, .06) * step(.55, seed.w);
           float keep = max(lawn, rough) * (1. - smoothstep(uRadius * .55, uRadius, d + seed.z * 6.));
-          float tall = mix(.09, .19, seed.z) * mix(1., 2.4, rough * (1. - lawn)) * keep;
+          float tall = mix(.05, .11, seed.z) * mix(1., 4., rough * (1. - lawn)) * keep;
           float c = cos(seed.w * 6.283), s = sin(seed.w * 6.283);
-          vec3 p = transformed; p.xz = mat2(c, -s, s, c) * p.xz * (.3 + seed.z * .22) * step(.02, keep);
+          vec3 p = transformed; p.xz = mat2(c, -s, s, c) * p.xz * (.2 + seed.z * .16) * mix(1., 1.8, rough * (1. - lawn)) * step(.02, keep);
           p.y *= tall;
           float gust = sin(uWind * 1.7 + at.x * .32 + at.y * .21) + .5 * sin(uWind * 3.7 + at.y * 1.7);
           p.xz += vec2(.06, .03) * gust * uv.y * position.y * tall * 4.;
