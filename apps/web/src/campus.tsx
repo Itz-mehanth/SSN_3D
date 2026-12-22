@@ -8,7 +8,10 @@ import { BigMap, ExploreHud, type HudAction } from './hud'
 import { useGamepad, useInputKind } from './input'
 import { Menu, type MenuTab } from './menu'
 import { DevelopmentNotice, noticeSeen } from './notice'
-import { rides, savedRide, saveRide, type RideId } from './rides'
+import { commands } from './life/campus-life'
+import { game, useGame } from './life/game'
+import { live } from './life/live'
+import { savedRide, saveRide, type RideId } from './rides'
 import './hud.css'
 import { featured, Landing, Pins } from './landing'
 import { worldObstacles } from './world/world'
@@ -85,7 +88,7 @@ const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', ArrowUp: 'forward', ArrowDown: 'reverse', ArrowLeft: 'left', ArrowRight: 'right', Space: 'brake', KeyX: 'handbrake',
 }
 
-const commands: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help' }
+const shortcuts: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help', KeyT: 'talk', KeyJ: 'job', KeyQ: 'radio' }
 
 function CampusSplash({ready,error,onDone}:{ready:boolean;error:boolean;onDone:()=>void}) {
   const [minimum,setMinimum]=useState(false)
@@ -136,6 +139,9 @@ export function CampusApp() {
   const [travelled,setTravelled]=useState(false)
   const [ride,setRide]=useState<RideId>(savedRide)
   const inputKind=useInputKind()
+  const play=useGame()
+  const [weather,setWeather]=useState<'changing'|'clear'|'rain'>(()=>{const w=new URLSearchParams(window.location.search).get('weather');if(w==='rain'||w==='clear')return w;try{const s=localStorage.getItem('ssn-weather');return s==='clear'||s==='rain'?s:'changing'}catch{return 'changing'}})
+  const [flowing,setFlowing]=useState(()=>{if(new URLSearchParams(window.location.search).has('light'))return false;try{return localStorage.getItem('ssn-time')!=='still'}catch{return true}})
   const [showPerformance,setShowPerformance]=useState(false)
   const [metrics,setMetrics]=useState<RenderMetrics|null>(null)
   useEffect(()=>{
@@ -260,8 +266,11 @@ export function CampusApp() {
     }
     return best
   },[driving,drive.position,data,places])
-  const navigationDistance=drive.position&&navigationTarget?Math.hypot(navigationTarget.position[0]-drive.position[0],navigationTarget.position[1]-drive.position[1]):null
-  const navigationAngle=drive.position&&navigationTarget?Math.atan2(navigationTarget.position[0]-drive.position[0],navigationTarget.position[1]-drive.position[1])-(drive.heading??drive.yaw):0
+  const jobGoal=useMemo<Place|undefined>(()=>play.goal?{id:'job-goal',name:play.goal.label,position:[play.goal.x,play.goal.z],reference:''}:undefined,[play.goal])
+  const guide=jobGoal??navigationTarget
+  const guideDistance=drive.position&&guide?Math.hypot(guide.position[0]-drive.position[0],guide.position[1]-drive.position[1]):null
+  // Headings grow anticlockwise, screen rotation clockwise.
+  const guideAngle=drive.position&&guide?(drive.heading??drive.yaw)-Math.atan2(guide.position[0]-drive.position[0],guide.position[1]-drive.position[1]):0
   const [discovered,setDiscovered]=useState<string[]>(()=>{try{const v=JSON.parse(localStorage.getItem('ssn-discovered-v1')??'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}})
   const [discoveryToast,setDiscoveryToast]=useState<string|null>(null)
   const discoverable=useMemo(()=>places.filter(p=>p.id!==data?.pilot.id),[places,data])
@@ -297,6 +306,23 @@ export function CampusApp() {
     setDiscovered(old=>old.includes(nearby.p.id)?old:[...old,nearby.p.id]);setDiscoveryToast(nearby.p.name)
   },[driving,drive.position,discoverable,discovered])
   useEffect(()=>{if(!discoveryToast)return;const timer=window.setTimeout(()=>setDiscoveryToast(null),3500);return()=>window.clearTimeout(timer)},[discoveryToast])
+  // Time and weather move only while someone is exploring. Showers build and clear over about half a minute.
+  const remember=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{/* Storage is optional. */}}
+  const daylight=useRef(0),shower=useRef({next:240,left:0})
+  useEffect(()=>{daylight.current=0},[lighting])
+  useEffect(()=>{
+    if(!driving)return
+    if(weather==='rain')live.rain=Math.max(live.rain,.5)
+    const timer=window.setInterval(()=>{
+      if(document.hidden)return
+      const s=shower.current
+      if(weather==='changing'){if(s.left>0)s.left-=.25;else if((s.next-=.25)<=0){s.left=110+Math.random()*80;s.next=260+Math.random()*260}}else s.left=0
+      const wanted=weather==='rain'||s.left>0?1:0
+      live.rain=Math.max(0,Math.min(1,live.rain+Math.sign(wanted-live.rain)*Math.min(.0095,Math.abs(wanted-live.rain))))
+      if(flowing&&!noticeOpen&&(daylight.current+=.25)>{day:420,sunset:200,night:260}[lighting])setLighting(({day:'sunset',sunset:'night',night:'day'} as const)[lighting])
+    },250)
+    return()=>window.clearInterval(timer)
+  },[driving,weather,flowing,lighting,noticeOpen])
   const audio = useCampusAudio(driving, drive, data, lighting)
   const [haptics,setHaptics]=useState(() => {
     try { return localStorage.getItem('ssn-vibration') !== 'off' } catch { return true }
@@ -362,7 +388,10 @@ export function CampusApp() {
     else if (action === 'camera') input.camera = (input.camera ?? 0) + 1
     else if (action === 'punch') input.punch = (input.punch ?? 0) + 1
     else if (action === 'ignition') input.ignition = (input.ignition ?? 0) + 1
-    else if (action === 'horn') playSound('horn')
+    else if (action === 'horn') { playSound('horn'); if (drive.mode !== 'walk') live.horns++ }
+    else if (action === 'talk') commands.current?.talk()
+    else if (action === 'job') { if (game.get().job) commands.current?.quit(); else commands.current?.job() }
+    else if (action === 'radio') commands.current?.radio()
     else if (action === 'map') { calm(); setMapOpen((open) => !open) }
     else if (action === 'menu') openMenu('settings')
     else if (action === 'help') openMenu('controls')
@@ -371,6 +400,8 @@ export function CampusApp() {
     else if (action === 'leave') { calm(); setNavigationTarget(undefined); setView('landscape'); setSelected(nearbyBuilding && pins.some((p) => p.id === nearbyBuilding.place.id) ? nearbyBuilding.place.id : undefined); setReset((v) => v + 1) }
     if (!['map', 'menu', 'help'].includes(action)) mapRef.current?.focus({ preventScroll: true })
   }
+  const pendingJob = useRef<string | null>(null)
+  useEffect(() => { if (driving && drive.position && pendingJob.current && commands.current) { commands.current.start(pendingJob.current); pendingJob.current = null } }, [driving, drive.position])
   const actRef = useRef(act)
   actRef.current = act
   const press = useCallback((action: HudAction) => actRef.current(action), [])
@@ -395,7 +426,7 @@ export function CampusApp() {
     const keydown = (event: KeyboardEvent) => {
       if (event.code === 'KeyM' && mapOpen && !event.repeat) { setMapOpen(false); return }
       if (inputBlocked || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
-      const command = commands[event.code]
+      const command = shortcuts[event.code]
       if (command) { if (!event.repeat) { event.preventDefault(); actRef.current(command) } return }
       if (event.code === 'Escape') { if (!event.repeat) actRef.current('menu'); return }
       if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { input.sprint = true; return }
@@ -500,7 +531,7 @@ export function CampusApp() {
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.position} walkEntry={destination?.walkEntry}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
-                  onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} />
+                  onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} />
                 {quality==='auto' && worldReady && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
                 {!driving && worldReady && !photoMode && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} onError={setPhotoError}/>
@@ -512,7 +543,7 @@ export function CampusApp() {
             {contextLost && <div role="alert" style={{position:'absolute',top:'35%',left:'50%',transform:'translateX(-50%)',zIndex:80,background:'#fff',color:'#16243a',padding:18,borderRadius:16,width:'min(300px,80%)',boxShadow:'0 8px 30px #0003'}}><strong>Graphics interrupted</strong><p>Restart the 3D renderer in Low graphics mode.</p><button onClick={recoverGraphics}>Restart graphics</button></div>}
             {photoMode && <div className="photo-bar"><button className="ui-quiet" onClick={()=>setPhotoMode(false)}>Done</button><button className="ui-primary" onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}}>Save photo</button>{photoError&&<span role="alert">{photoError}</span>}</div>}
             <div style={{display:photoMode?'none':'contents'}} className="ssn-photo-ui">
-            {driving && !socialSuspended && discoveryToast && <div className="hud-moment" role="status"><strong>{discoveryToast}</strong><span>New place found, {discoveryCount} of {discoverable.length}</span></div>}
+            {driving && !socialSuspended && discoveryToast && !play.card && !play.job && <div className="hud-moment" role="status"><strong>{discoveryToast}</strong><span>New place found, {discoveryCount} of {discoverable.length}</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?230:96,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>{effectiveQuality==='ultra'?'High':effectiveQuality[0].toUpperCase()+effectiveQuality.slice(1)} graphics</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{metrics.fps===null?'Measuring':metrics.fps+' FPS'}</div><div>Frame: {metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
             {!driving && !settingsOpen && data && !unsupported && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
@@ -550,14 +581,16 @@ export function CampusApp() {
             )}
             <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} sound={audio.enabled} sprint={sprintEnabled} travelled={travelled}
-              target={navigationTarget && navigationDistance !== null ? { place: navigationTarget, distance: navigationDistance, angle: -navigationAngle } : undefined} blocked={inputBlocked}
+              target={guide && guideDistance !== null ? { place: guide, distance: guideDistance, angle: guideAngle, job: guide === jobGoal } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}
-            {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget} onPick={setNavigationTarget} onTravel={(place)=>{setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
+            {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget ?? jobGoal} onPick={setNavigationTarget} onTravel={(place)=>{setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
             {settingsOpen && <Menu tab={settingsTab} onTab={setSettingsTab} onClose={()=>setSettingsOpen(false)} data={data} driving={driving} touch={inputKind==='touch'} places={discoverable} discovered={discovered} challenges={challenges}
               quality={quality} tier={effectiveQuality} onQuality={(level)=>{setAutoTier(startingTier());setQuality(level)}} lighting={lighting} onLighting={setLighting} view={view} onView={(mode)=>{setView(mode);setSettingsOpen(false)}}
               sound={audio.enabled} volume={audio.volume} onSound={audio.toggle} onVolume={audio.setVolume} haptics={haptics} onHaptics={()=>setHaptics(v=>!v)}
               performance={showPerformance} onPerformance={()=>{setMetrics(null);setShowPerformance(v=>!v)}} fullscreen={expanded} onFullscreen={()=>void toggleFullscreen()}
               onPhoto={()=>{calm();setSettingsOpen(false);setPhotoMode(true)}} onRestart={()=>{recoverGraphics();setSettingsOpen(false)}} onReset={()=>{goTo();setSettingsOpen(false)}}
+              weather={weather} onWeather={(next)=>{setWeather(next);remember('ssn-weather',next)}} flowing={flowing} onFlowing={()=>{remember('ssn-time',flowing?'still':'moving');setFlowing(!flowing)}}
+              onJob={(id)=>{setSettingsOpen(false);if(driving)commands.current?.start(id);else{pendingJob.current=id;explore(true)}}}
               onPlace={(place)=>{if(driving)setNavigationTarget(place);else{setSelected(place.id);setView('landscape');setReset(v=>v+1)}setSettingsOpen(false)}}
               onTravel={(place)=>{setNavigationTarget(undefined);goTo(place);setSettingsOpen(false)}} onNotice={()=>{setSettingsOpen(false);setNoticeOpen(true)}} onLeave={()=>{setSettingsOpen(false);act('leave')}}/>}
             </div>

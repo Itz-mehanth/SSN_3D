@@ -110,6 +110,7 @@ export function createRiderRig(model: Object3D) {
     for (const limb of limbs) {
       const s = limb.sign, beat = Math.sin(t * 8)
       if (kind === 'wave') { if (s > 0) continue; hand.set(-0.42 + Math.sin(t * 9) * 0.13, 1.62, 0.16) }
+      else if (kind === 'talk') { const lift = Math.max(0, Math.sin(t * 2.1 + s)) ** 2; hand.set(s * (0.2 + lift * 0.1), 0.98 + lift * 0.26 + Math.sin(t * 6 + s) * 0.02 * lift, 0.24 + lift * 0.12) }
       else if (kind === 'greeting') hand.set(s * 0.035, 1.16, 0.3)
       else if (kind === 'clap') hand.set(s * (0.05 + Math.abs(Math.sin(t * 9)) * 0.16), 1.14, 0.34)
       else if (kind === 'celebrate') hand.set(s * 0.36, 1.68 + Math.sin(t * 7) * 0.1, 0.06)

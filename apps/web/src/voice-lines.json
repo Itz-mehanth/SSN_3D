@@ -1,0 +1,1122 @@
+[
+{
+"id": "priya-hello-1",
+"who": "priya",
+"mood": "hello",
+"text": "Hey! Good to see you here.",
+"seconds": 1.54
+},
+{
+"id": "priya-hello-2",
+"who": "priya",
+"mood": "hello",
+"text": "Hi! New to this side of campus?",
+"seconds": 2.23
+},
+{
+"id": "priya-hello-3",
+"who": "priya",
+"mood": "hello",
+"text": "Vanakkam! Going to class?",
+"seconds": 1.9
+},
+{
+"id": "priya-chat-1",
+"who": "priya",
+"mood": "chat",
+"text": "Meet me near the fountain after class, okay? Everyone meets there anyway.",
+"seconds": 4.73
+},
+{
+"id": "priya-chat-2",
+"who": "priya",
+"mood": "chat",
+"text": "I came early to study. I have been watching birds for one hour.",
+"seconds": 3.91
+},
+{
+"id": "priya-chat-3",
+"who": "priya",
+"mood": "chat",
+"text": "They are still building this world, you know. Some walls are only guesses.",
+"seconds": 4.32
+},
+{
+"id": "priya-chat-4",
+"who": "priya",
+"mood": "chat",
+"text": "My record note is due today. My record note is also not written.",
+"seconds": 4.37
+},
+{
+"id": "priya-chat-5",
+"who": "priya",
+"mood": "chat",
+"text": "Walk down the promenade in the evening. The light is so nice.",
+"seconds": 3.89
+},
+{
+"id": "priya-horn-1",
+"who": "priya",
+"mood": "horn",
+"text": "Okay, okay! I can hear you!",
+"seconds": 1.87
+},
+{
+"id": "priya-horn-2",
+"who": "priya",
+"mood": "horn",
+"text": "Once is enough! I heard you.",
+"seconds": 1.81
+},
+{
+"id": "priya-miss-1",
+"who": "priya",
+"mood": "miss",
+"text": "Hey! Watch where you are going!",
+"seconds": 1.73
+},
+{
+"id": "priya-miss-2",
+"who": "priya",
+"mood": "miss",
+"text": "Aiyo! That was too close!",
+"seconds": 1.58
+},
+{
+"id": "priya-bump-1",
+"who": "priya",
+"mood": "bump",
+"text": "Ouch! Say sorry, at least!",
+"seconds": 1.8
+},
+{
+"id": "priya-punch-1",
+"who": "priya",
+"mood": "punch",
+"text": "Excuse me? What is wrong with you?",
+"seconds": 2.06
+},
+{
+"id": "priya-rain-1",
+"who": "priya",
+"mood": "rain",
+"text": "It is raining! And I forgot my umbrella again.",
+"seconds": 3.14
+},
+{
+"id": "priya-night-1",
+"who": "priya",
+"mood": "night",
+"text": "It is so quiet at night. I like it.",
+"seconds": 2.52
+},
+{
+"id": "kavya-hello-1",
+"who": "kavya",
+"mood": "hello",
+"text": "Yo! What's up?",
+"seconds": 1.01
+},
+{
+"id": "kavya-hello-2",
+"who": "kavya",
+"mood": "hello",
+"text": "Hey, nice ride. Is it yours?",
+"seconds": 1.7
+},
+{
+"id": "kavya-hello-3",
+"who": "kavya",
+"mood": "hello",
+"text": "Oh, hi! I was just debugging in my head.",
+"seconds": 2.33
+},
+{
+"id": "kavya-chat-1",
+"who": "kavya",
+"mood": "chat",
+"text": "My code works, and I have no idea why. So I am not touching it.",
+"seconds": 3.67
+},
+{
+"id": "kavya-chat-2",
+"who": "kavya",
+"mood": "chat",
+"text": "Hackathon plan is simple. First coffee, then panic, then pizza.",
+"seconds": 3.79
+},
+{
+"id": "kavya-chat-3",
+"who": "kavya",
+"mood": "chat",
+"text": "If you find a bug in this campus, take a photo and report it, okay?",
+"seconds": 3.7
+},
+{
+"id": "kavya-chat-4",
+"who": "kavya",
+"mood": "chat",
+"text": "Climb up to the clock tower once. You can see everything from the steps.",
+"seconds": 3.84
+},
+{
+"id": "kavya-chat-5",
+"who": "kavya",
+"mood": "chat",
+"text": "I said I will sleep early today. I also said that yesterday.",
+"seconds": 3.5
+},
+{
+"id": "kavya-horn-1",
+"who": "kavya",
+"mood": "horn",
+"text": "Relax! It is a road, not a race track!",
+"seconds": 2.16
+},
+{
+"id": "kavya-horn-2",
+"who": "kavya",
+"mood": "horn",
+"text": "Nice horn. Now drive nicely also.",
+"seconds": 2.16
+},
+{
+"id": "kavya-miss-1",
+"who": "kavya",
+"mood": "miss",
+"text": "Whoa! Please use the brakes!",
+"seconds": 1.41
+},
+{
+"id": "kavya-miss-2",
+"who": "kavya",
+"mood": "miss",
+"text": "Are you serious? I almost dropped my laptop!",
+"seconds": 2.59
+},
+{
+"id": "kavya-bump-1",
+"who": "kavya",
+"mood": "bump",
+"text": "Hey! I am standing right here!",
+"seconds": 1.58
+},
+{
+"id": "kavya-punch-1",
+"who": "kavya",
+"mood": "punch",
+"text": "Dude! Not cool!",
+"seconds": 1.13
+},
+{
+"id": "kavya-rain-1",
+"who": "kavya",
+"mood": "rain",
+"text": "Rain means bajji and coffee. That is the rule.",
+"seconds": 2.81
+},
+{
+"id": "kavya-night-1",
+"who": "kavya",
+"mood": "night",
+"text": "Night coding is the best coding.",
+"seconds": 1.78
+},
+{
+"id": "arjun-hello-1",
+"who": "arjun",
+"mood": "hello",
+"text": "Dei, machan! Long time!",
+"seconds": 1.63
+},
+{
+"id": "arjun-hello-2",
+"who": "arjun",
+"mood": "hello",
+"text": "Hey brother, all good?",
+"seconds": 1.39
+},
+{
+"id": "arjun-hello-3",
+"who": "arjun",
+"mood": "hello",
+"text": "Vaa da! Come, come!",
+"seconds": 1.3
+},
+{
+"id": "arjun-chat-1",
+"who": "arjun",
+"mood": "chat",
+"text": "Attendance is the real final boss, machan.",
+"seconds": 2.74
+},
+{
+"id": "arjun-chat-2",
+"who": "arjun",
+"mood": "chat",
+"text": "Let us go to Metro Cafe. You are paying, okay?",
+"seconds": 3.1
+},
+{
+"id": "arjun-chat-3",
+"who": "arjun",
+"mood": "chat",
+"text": "I will start studying from tomorrow. This time I am serious.",
+"seconds": 3.65
+},
+{
+"id": "arjun-chat-4",
+"who": "arjun",
+"mood": "chat",
+"text": "The auto here is faster than it looks. Try it once.",
+"seconds": 3.1
+},
+{
+"id": "arjun-chat-5",
+"who": "arjun",
+"mood": "chat",
+"text": "Somebody parked a race car on campus. Semma style!",
+"seconds": 3.31
+},
+{
+"id": "arjun-horn-1",
+"who": "arjun",
+"mood": "horn",
+"text": "Dei! Why are you honking at me?",
+"seconds": 1.7
+},
+{
+"id": "arjun-horn-2",
+"who": "arjun",
+"mood": "horn",
+"text": "Okay da, I am moving, I am moving!",
+"seconds": 2.28
+},
+{
+"id": "arjun-miss-1",
+"who": "arjun",
+"mood": "miss",
+"text": "Dei! Slow down, da!",
+"seconds": 1.37
+},
+{
+"id": "arjun-miss-2",
+"who": "arjun",
+"mood": "miss",
+"text": "Aiyo! My whole life flashed before me!",
+"seconds": 2.23
+},
+{
+"id": "arjun-bump-1",
+"who": "arjun",
+"mood": "bump",
+"text": "Machan, look where you walk!",
+"seconds": 1.68
+},
+{
+"id": "arjun-punch-1",
+"who": "arjun",
+"mood": "punch",
+"text": "Dei! What did I do to you?",
+"seconds": 1.7
+},
+{
+"id": "arjun-rain-1",
+"who": "arjun",
+"mood": "rain",
+"text": "Mazhai! Run to the canteen!",
+"seconds": 1.66
+},
+{
+"id": "arjun-night-1",
+"who": "arjun",
+"mood": "night",
+"text": "Hostel gate will close soon, machan. Hurry up!",
+"seconds": 2.95
+},
+{
+"id": "karthik-hello-1",
+"who": "karthik",
+"mood": "hello",
+"text": "Hello, hello. How are you?",
+"seconds": 1.58
+},
+{
+"id": "karthik-hello-2",
+"who": "karthik",
+"mood": "hello",
+"text": "Enna boss, how is life?",
+"seconds": 1.7
+},
+{
+"id": "karthik-hello-3",
+"who": "karthik",
+"mood": "hello",
+"text": "Morning! Did you eat?",
+"seconds": 1.39
+},
+{
+"id": "karthik-chat-1",
+"who": "karthik",
+"mood": "chat",
+"text": "Two laps around campus every morning. Then six idlis. It balances out.",
+"seconds": 4.8
+},
+{
+"id": "karthik-chat-2",
+"who": "karthik",
+"mood": "chat",
+"text": "Cricket at five. We are one player short, as usual.",
+"seconds": 3.29
+},
+{
+"id": "karthik-chat-3",
+"who": "karthik",
+"mood": "chat",
+"text": "The lake side is peaceful. Go there when exams are near.",
+"seconds": 3.41
+},
+{
+"id": "karthik-chat-4",
+"who": "karthik",
+"mood": "chat",
+"text": "Security sir is very strict about speed. Do not test him.",
+"seconds": 4.08
+},
+{
+"id": "karthik-chat-5",
+"who": "karthik",
+"mood": "chat",
+"text": "Placement season, brother. I am wearing shoes that I cannot walk in.",
+"seconds": 4.18
+},
+{
+"id": "karthik-horn-1",
+"who": "karthik",
+"mood": "horn",
+"text": "Boss, I am walking only. Give me two seconds!",
+"seconds": 3.05
+},
+{
+"id": "karthik-horn-2",
+"who": "karthik",
+"mood": "horn",
+"text": "Yes yes, very loud. Well done.",
+"seconds": 2.23
+},
+{
+"id": "karthik-miss-1",
+"who": "karthik",
+"mood": "miss",
+"text": "Hello! Speed breaker is there for a reason!",
+"seconds": 2.57
+},
+{
+"id": "karthik-miss-2",
+"who": "karthik",
+"mood": "miss",
+"text": "Paathu, paathu! Careful!",
+"seconds": 1.44
+},
+{
+"id": "karthik-bump-1",
+"who": "karthik",
+"mood": "bump",
+"text": "Easy, easy! There is enough road for both of us.",
+"seconds": 2.93
+},
+{
+"id": "karthik-punch-1",
+"who": "karthik",
+"mood": "punch",
+"text": "Boss, let us talk like adults.",
+"seconds": 2.02
+},
+{
+"id": "karthik-rain-1",
+"who": "karthik",
+"mood": "rain",
+"text": "Chennai rain. Five minutes of rain, five days of puddles.",
+"seconds": 3.6
+},
+{
+"id": "karthik-night-1",
+"who": "karthik",
+"mood": "night",
+"text": "Nice breeze tonight, no?",
+"seconds": 1.63
+},
+{
+"id": "prof-hello-1",
+"who": "prof",
+"mood": "hello",
+"text": "Good morning. You are on time today. I am surprised.",
+"seconds": 3.7
+},
+{
+"id": "prof-hello-2",
+"who": "prof",
+"mood": "hello",
+"text": "Yes? Is it about the assignment?",
+"seconds": 2.54
+},
+{
+"id": "prof-chat-1",
+"who": "prof",
+"mood": "chat",
+"text": "The answer is in the textbook. The textbook is in the library.",
+"seconds": 4.42
+},
+{
+"id": "prof-chat-2",
+"who": "prof",
+"mood": "chat",
+"text": "When I was a student, we walked to this campus. Uphill. In May.",
+"seconds": 4.61
+},
+{
+"id": "prof-chat-3",
+"who": "prof",
+"mood": "chat",
+"text": "Remember, the internal test is on Monday. I did not say which Monday.",
+"seconds": 4.66
+},
+{
+"id": "prof-chat-4",
+"who": "prof",
+"mood": "chat",
+"text": "An engineer measures twice. This campus, I am told, was measured from maps.",
+"seconds": 5.38
+},
+{
+"id": "prof-horn-1",
+"who": "prof",
+"mood": "horn",
+"text": "I heard you the first time. So did the whole department.",
+"seconds": 3.77
+},
+{
+"id": "prof-miss-1",
+"who": "prof",
+"mood": "miss",
+"text": "Excuse me! This is a campus, not a highway!",
+"seconds": 3.03
+},
+{
+"id": "prof-bump-1",
+"who": "prof",
+"mood": "bump",
+"text": "Attention, please. In class, and also outside.",
+"seconds": 3.5
+},
+{
+"id": "prof-punch-1",
+"who": "prof",
+"mood": "punch",
+"text": "I will be speaking to your class advisor.",
+"seconds": 2.93
+},
+{
+"id": "prof-rain-1",
+"who": "prof",
+"mood": "rain",
+"text": "Class is not cancelled because of rain. Nice try.",
+"seconds": 3.67
+},
+{
+"id": "prof-night-1",
+"who": "prof",
+"mood": "night",
+"text": "Still here? Go home and sleep. Then come for the first hour.",
+"seconds": 3.96
+},
+{
+"id": "vignesh-hello-1",
+"who": "vignesh",
+"mood": "hello",
+"text": "Hi! Do not touch the coat, it has been through things.",
+"seconds": 3.12
+},
+{
+"id": "vignesh-hello-2",
+"who": "vignesh",
+"mood": "hello",
+"text": "Hello! Lab was good today. Nothing exploded.",
+"seconds": 2.69
+},
+{
+"id": "vignesh-chat-1",
+"who": "vignesh",
+"mood": "chat",
+"text": "My experiment gave the right answer for the wrong reason. I wrote it down anyway.",
+"seconds": 4.87
+},
+{
+"id": "vignesh-chat-2",
+"who": "vignesh",
+"mood": "chat",
+"text": "I have worn this coat for so long, I think it is my personality now.",
+"seconds": 4.46
+},
+{
+"id": "vignesh-chat-3",
+"who": "vignesh",
+"mood": "chat",
+"text": "The library is my second home. Actually, it is my first home.",
+"seconds": 4.13
+},
+{
+"id": "vignesh-horn-1",
+"who": "vignesh",
+"mood": "horn",
+"text": "Careful! I am holding a beaker! In my bag.",
+"seconds": 2.59
+},
+{
+"id": "vignesh-miss-1",
+"who": "vignesh",
+"mood": "miss",
+"text": "Hey! I calculated that. You missed me by thirty centimetres!",
+"seconds": 3.77
+},
+{
+"id": "vignesh-bump-1",
+"who": "vignesh",
+"mood": "bump",
+"text": "Oops. Action and reaction, I suppose.",
+"seconds": 2.47
+},
+{
+"id": "vignesh-punch-1",
+"who": "vignesh",
+"mood": "punch",
+"text": "Ow! That was not in the safety manual!",
+"seconds": 2.45
+},
+{
+"id": "vignesh-rain-1",
+"who": "vignesh",
+"mood": "rain",
+"text": "Free distilled water!",
+"seconds": 1.61
+},
+{
+"id": "vignesh-night-1",
+"who": "vignesh",
+"mood": "night",
+"text": "The lab lights are still on. That is probably my fault.",
+"seconds": 3.31
+},
+{
+"id": "guard-warn-1",
+"who": "guard",
+"mood": "warn",
+"text": "Slow down, thambi! This is a college!",
+"seconds": 2.23
+},
+{
+"id": "guard-warn-2",
+"who": "guard",
+"mood": "warn",
+"text": "Hello! Drive slowly inside the campus!",
+"seconds": 2.23
+},
+{
+"id": "guard-chase-1",
+"who": "guard",
+"mood": "chase",
+"text": "Stop the vehicle! Stop, stop, stop!",
+"seconds": 2.28
+},
+{
+"id": "guard-chase-2",
+"who": "guard",
+"mood": "chase",
+"text": "Thambi, park on the side! I can see you!",
+"seconds": 2.3
+},
+{
+"id": "guard-chase-3",
+"who": "guard",
+"mood": "chase",
+"text": "Where are you going? There is only one gate!",
+"seconds": 2.16
+},
+{
+"id": "guard-caught-1",
+"who": "guard",
+"mood": "caught",
+"text": "Licence, please. And your ID card also.",
+"seconds": 2.66
+},
+{
+"id": "guard-caught-2",
+"who": "guard",
+"mood": "caught",
+"text": "Enough, thambi. Fine first, then lecture.",
+"seconds": 2.5
+},
+{
+"id": "guard-lost-1",
+"who": "guard",
+"mood": "lost",
+"text": "Where did they go? They were just here!",
+"seconds": 1.92
+},
+{
+"id": "guard-lost-2",
+"who": "guard",
+"mood": "lost",
+"text": "Seri. There is always tomorrow.",
+"seconds": 1.81
+},
+{
+"id": "master-coffee-1",
+"who": "master",
+"mood": "coffee",
+"text": "One filter coffee, extra strong. Carry it carefully!",
+"seconds": 3.67
+},
+{
+"id": "master-coffee-2",
+"who": "master",
+"mood": "coffee",
+"text": "Hot coffee! If you spill it, you are paying for it.",
+"seconds": 3.05
+},
+{
+"id": "master-hello-1",
+"who": "master",
+"mood": "hello",
+"text": "Welcome, welcome! Coffee or tea?",
+"seconds": 2.45
+},
+{
+"id": "priya-ride-1",
+"who": "priya",
+"mood": "ride",
+"text": "Auto! Thank God. I am so late!",
+"seconds": 2.23
+},
+{
+"id": "priya-thanks-1",
+"who": "priya",
+"mood": "thanks",
+"text": "That was smooth. Thank you so much!",
+"seconds": 2.16
+},
+{
+"id": "priya-rough-1",
+"who": "priya",
+"mood": "rough",
+"text": "I left my stomach at the last turn. But okay, thanks.",
+"seconds": 3.6
+},
+{
+"id": "priya-hurry-1",
+"who": "priya",
+"mood": "hurry",
+"text": "Can we go a little faster, please?",
+"seconds": 2.18
+},
+{
+"id": "priya-hit-1",
+"who": "priya",
+"mood": "hit",
+"text": "Careful! I want to reach in one piece!",
+"seconds": 2.54
+},
+{
+"id": "kavya-ride-1",
+"who": "kavya",
+"mood": "ride",
+"text": "Hi! Can you drop me? My class starts in two minutes.",
+"seconds": 2.95
+},
+{
+"id": "kavya-thanks-1",
+"who": "kavya",
+"mood": "thanks",
+"text": "Five stars. Would ride again.",
+"seconds": 1.75
+},
+{
+"id": "kavya-rough-1",
+"who": "kavya",
+"mood": "rough",
+"text": "Three stars. One for the music.",
+"seconds": 1.78
+},
+{
+"id": "kavya-hurry-1",
+"who": "kavya",
+"mood": "hurry",
+"text": "The other autos are faster, just saying.",
+"seconds": 2.11
+},
+{
+"id": "kavya-hit-1",
+"who": "kavya",
+"mood": "hit",
+"text": "Hey! That was a tree!",
+"seconds": 1.22
+},
+{
+"id": "arjun-ride-1",
+"who": "arjun",
+"mood": "ride",
+"text": "Anna! Free ah? Let us go!",
+"seconds": 1.73
+},
+{
+"id": "arjun-thanks-1",
+"who": "arjun",
+"mood": "thanks",
+"text": "Semma driving, anna! Keep the change.",
+"seconds": 2.33
+},
+{
+"id": "arjun-rough-1",
+"who": "arjun",
+"mood": "rough",
+"text": "Anna, was that driving or a roller coaster?",
+"seconds": 2.69
+},
+{
+"id": "arjun-hurry-1",
+"who": "arjun",
+"mood": "hurry",
+"text": "Anna, step on it! Sir will lock the door!",
+"seconds": 2.57
+},
+{
+"id": "arjun-hit-1",
+"who": "arjun",
+"mood": "hit",
+"text": "Aiyo, anna! Slowly, slowly!",
+"seconds": 1.8
+},
+{
+"id": "karthik-ride-1",
+"who": "karthik",
+"mood": "ride",
+"text": "Boss, one quick drop? I will pay by the metre. If it works.",
+"seconds": 3.82
+},
+{
+"id": "karthik-thanks-1",
+"who": "karthik",
+"mood": "thanks",
+"text": "Perfect landing, captain. Thank you!",
+"seconds": 2.16
+},
+{
+"id": "karthik-rough-1",
+"who": "karthik",
+"mood": "rough",
+"text": "I will walk next time. No offence.",
+"seconds": 2.5
+},
+{
+"id": "karthik-hurry-1",
+"who": "karthik",
+"mood": "hurry",
+"text": "Take your time, boss. Only my career is waiting.",
+"seconds": 2.98
+},
+{
+"id": "karthik-hit-1",
+"who": "karthik",
+"mood": "hit",
+"text": "Boss! Mirror! Side! Everything!",
+"seconds": 1.99
+},
+{
+"id": "priya-to-clock-tower-1",
+"who": "priya",
+"mood": "to:clock-tower",
+"text": "To the clock tower, please.",
+"seconds": 1.78
+},
+{
+"id": "priya-to-central-library-1",
+"who": "priya",
+"mood": "to:central-library",
+"text": "To the central library, please.",
+"seconds": 2.16
+},
+{
+"id": "priya-to-metro-cafe-1",
+"who": "priya",
+"mood": "to:metro-cafe",
+"text": "Metro Cafe, please. I need food.",
+"seconds": 2.35
+},
+{
+"id": "priya-to-main-entrance-1",
+"who": "priya",
+"mood": "to:main-entrance",
+"text": "To the main gate, please.",
+"seconds": 1.68
+},
+{
+"id": "kavya-to-way-1435780741-1",
+"who": "kavya",
+"mood": "to:way/1435780741",
+"text": "CSE block, please.",
+"seconds": 1.56
+},
+{
+"id": "kavya-to-way-1435780742-1",
+"who": "kavya",
+"mood": "to:way/1435780742",
+"text": "IT block. Quickly, quickly.",
+"seconds": 1.63
+},
+{
+"id": "kavya-to-water-fountain-1",
+"who": "kavya",
+"mood": "to:water-fountain",
+"text": "To the fountain. My friends are waiting.",
+"seconds": 2.11
+},
+{
+"id": "kavya-to-main-entrance-1",
+"who": "kavya",
+"mood": "to:main-entrance",
+"text": "Main gate. My bus is about to leave!",
+"seconds": 2.06
+},
+{
+"id": "arjun-to-metro-cafe-1",
+"who": "arjun",
+"mood": "to:metro-cafe",
+"text": "Metro Cafe, anna. This is an emergency.",
+"seconds": 2.69
+},
+{
+"id": "arjun-to-node-5147015167-1",
+"who": "arjun",
+"mood": "to:node/5147015167",
+"text": "To the auditorium. The show has already started!",
+"seconds": 3.0
+},
+{
+"id": "arjun-to-node-5147015166-1",
+"who": "arjun",
+"mood": "to:node/5147015166",
+"text": "Mechanical block, anna.",
+"seconds": 1.61
+},
+{
+"id": "arjun-to-clock-tower-1",
+"who": "arjun",
+"mood": "to:clock-tower",
+"text": "Clock tower, anna.",
+"seconds": 1.34
+},
+{
+"id": "karthik-to-node-5147015165-1",
+"who": "karthik",
+"mood": "to:node/5147015165",
+"text": "Admin block, boss. Paper work.",
+"seconds": 2.21
+},
+{
+"id": "karthik-to-central-library-1",
+"who": "karthik",
+"mood": "to:central-library",
+"text": "Library. Yes, I also study sometimes.",
+"seconds": 2.88
+},
+{
+"id": "karthik-to-node-5147015167-1",
+"who": "karthik",
+"mood": "to:node/5147015167",
+"text": "Auditorium, boss.",
+"seconds": 1.46
+},
+{
+"id": "karthik-to-water-fountain-1",
+"who": "karthik",
+"mood": "to:water-fountain",
+"text": "Fountain side, please.",
+"seconds": 1.56
+},
+{
+"id": "arjun-job-bell-1",
+"who": "arjun",
+"mood": "job:bell",
+"text": "Machan, first hour starts now! Run!",
+"seconds": 2.5
+},
+{
+"id": "arjun-job-bell-win-1",
+"who": "arjun",
+"mood": "job:bell-win",
+"text": "Just in time! Sir did not even look up.",
+"seconds": 2.54
+},
+{
+"id": "arjun-job-bell-lose-1",
+"who": "arjun",
+"mood": "job:bell-lose",
+"text": "Too late, machan. The door is closed.",
+"seconds": 2.3
+},
+{
+"id": "karthik-job-lap-1",
+"who": "karthik",
+"mood": "job:lap",
+"text": "One lap around campus. Fastest time gets the bragging rights. Ready?",
+"seconds": 4.68
+},
+{
+"id": "karthik-job-lap-win-1",
+"who": "karthik",
+"mood": "job:lap-win",
+"text": "What a lap! Did you even use the brakes?",
+"seconds": 2.54
+},
+{
+"id": "karthik-job-lap-lose-1",
+"who": "karthik",
+"mood": "job:lap-lose",
+"text": "Not bad. My grandmother is faster, but not bad.",
+"seconds": 3.41
+},
+{
+"id": "prof-job-bus-1",
+"who": "prof",
+"mood": "job:bus",
+"text": "The driver is on leave. You have a licence, I hope? Take the morning bus.",
+"seconds": 4.92
+},
+{
+"id": "prof-job-bus-win-1",
+"who": "prof",
+"mood": "job:bus-win",
+"text": "Everybody arrived, and nobody complained. Full marks.",
+"seconds": 4.08
+},
+{
+"id": "prof-job-bus-lose-1",
+"who": "prof",
+"mood": "job:bus-lose",
+"text": "The students are still waiting. So am I.",
+"seconds": 2.98
+},
+{
+"id": "prof-job-coffee-win-1",
+"who": "prof",
+"mood": "job:coffee-win",
+"text": "Ah, still hot. Excellent work.",
+"seconds": 2.38
+},
+{
+"id": "prof-job-coffee-lose-1",
+"who": "prof",
+"mood": "job:coffee-lose",
+"text": "This is a cup. Where is the coffee?",
+"seconds": 2.52
+},
+{
+"id": "vignesh-job-cards-1",
+"who": "vignesh",
+"mood": "job:cards",
+"text": "I dropped my ID cards. All five of them. Do not ask.",
+"seconds": 3.72
+},
+{
+"id": "vignesh-job-cards-win-1",
+"who": "vignesh",
+"mood": "job:cards-win",
+"text": "All five! You have saved my semester.",
+"seconds": 2.28
+},
+{
+"id": "nila-radio-1",
+"who": "nila",
+"mood": "radio",
+"text": "You are listening to SSN World Radio. I am Nila, and the campus is wide awake.",
+"seconds": 5.5
+},
+{
+"id": "nila-radio-2",
+"who": "nila",
+"mood": "radio",
+"text": "This is Nila. If you are driving, eyes on the road. If you are in class, hide your phone.",
+"seconds": 5.3
+},
+{
+"id": "nila-radio-3",
+"who": "nila",
+"mood": "radio",
+"text": "Traffic update. One auto near the clock tower, and it is in no hurry.",
+"seconds": 4.32
+},
+{
+"id": "nila-radio-4",
+"who": "nila",
+"mood": "radio",
+"text": "Coming up, more music for people who should be studying.",
+"seconds": 3.0
+},
+{
+"id": "nila-radio-5",
+"who": "nila",
+"mood": "radio",
+"text": "A reminder from campus security. The speed limit is not a challenge.",
+"seconds": 4.51
+},
+{
+"id": "nila-radio-6",
+"who": "nila",
+"mood": "radio",
+"text": "This one is for everybody in the library. We know you are not reading.",
+"seconds": 4.34
+},
+{
+"id": "nila-radio-7",
+"who": "nila",
+"mood": "radio",
+"text": "Weather update. It is hot. Tomorrow, it will also be hot.",
+"seconds": 3.98
+},
+{
+"id": "nila-radio-8",
+"who": "nila",
+"mood": "radio",
+"text": "That was made by a computer, on this very campus. Not bad, no?",
+"seconds": 4.25
+},
+{
+"id": "nila-radio-rain-1",
+"who": "nila",
+"mood": "radio-rain",
+"text": "It is pouring outside. Drive slowly, and enjoy the smell of wet earth.",
+"seconds": 4.46
+},
+{
+"id": "nila-radio-night-1",
+"who": "nila",
+"mood": "radio-night",
+"text": "Late night on SSN World Radio. If you are still awake, so am I.",
+"seconds": 4.51
+},
+{
+"id": "nila-radio-evening-1",
+"who": "nila",
+"mood": "radio-evening",
+"text": "Golden hour on campus. Somebody please go and look at the sky.",
+"seconds": 4.18
+},
+{
+"id": "nila-welcome-1",
+"who": "nila",
+"mood": "welcome",
+"text": "Welcome to SSN World! This campus is still being built, so things may look a little different. Go and explore!",
+"seconds": 7.15
+}
+]

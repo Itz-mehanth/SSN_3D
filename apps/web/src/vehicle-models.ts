@@ -203,9 +203,11 @@ async function raceCar(): Promise<RideRig> {
   return { root, wheels, wheelRadius: 0.34, lamps, headlights: [[-0.65, 0.55, 1.6], [0.65, 0.55, 1.6]], dispose: () => root.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose() }) }
 }
 
+export const buildRide = (ride: RideId, color: string) => ride === 'auto' ? autoRickshaw('#f2b41b') : ride === 'bus' ? collegeBus('#eeb51c') : hatchback(color)
+
 /** Autos and college buses keep their own yellow; only the hatchback takes the player's colour. */
 export function useRide(ride: RideId, color: string): RideRig {
-  const built = useMemo(() => ride === 'auto' ? autoRickshaw('#f2b41b') : ride === 'bus' ? collegeBus('#eeb51c') : hatchback(color), [ride, color])
+  const built = useMemo(() => buildRide(ride, color), [ride, color])
   const [racer, setRacer] = useState<RideRig>()
   useEffect(() => () => built.dispose(), [built])
   useEffect(() => {

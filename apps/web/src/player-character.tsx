@@ -11,6 +11,7 @@ import {
   MeshPhongMaterial,
   MeshStandardMaterial,
   SRGBColorSpace,
+  type Texture,
   TextureLoader,
   Vector3,
 } from 'three'
@@ -33,6 +34,8 @@ export interface PlayerPose {
   seated?: boolean
   ride?: RiderPose
   emote?: ActiveEmote | null
+  /** Moves the hands as if in conversation. */
+  talking?: boolean
 }
 
 const skin = '#b98460'
@@ -329,7 +332,8 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }
-    if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
+    if (p.talking && !p.ride && p.speed <= 0.2) { root.current.updateMatrixWorld(true); rider.gesture(root.current, 'talk', Date.now() / 1000 + root.current.id, 1) }
+    else if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
       const seconds = (Date.now() - p.emote.startedAt) / 1000, left = p.emote.durationMs / 1000 - seconds
       if (left > 0) { root.current.updateMatrixWorld(true); rider.gesture(root.current, p.emote.emote, seconds, Math.min(1, seconds * 5, left * 4)) }
     }
@@ -341,6 +345,18 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       </group>
     </group>
   )
+}
+
+/** Half-transparent texels mark cloth that takes the given colour (see scripts/art/make-students.py). */
+export function studentMaterial(map: Texture, tint: { value: Color }) {
+  const material = new MeshStandardMaterial({ map, roughness: 0.85 })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.cloth = tint
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cloth;')
+      .replace('#include <map_fragment>', 'vec4 texel = texture2D(map, vMapUv);\ndiffuseColor.rgb *= texel.rgb * mix(cloth, vec3(1.0), smoothstep(0.6, 0.9, texel.a));')
+  }
+  material.customProgramCacheKey = () => 'student'
+  return material
 }
 
 function KenneyCharacter({
@@ -375,14 +391,7 @@ function KenneyCharacter({
     skinTexture.colorSpace = SRGBColorSpace
     skinTexture.needsUpdate = true
     skinTexture.anisotropy = 4
-    const mat = new MeshStandardMaterial({ map: skinTexture, roughness: 0.85 })
-    // Half-transparent texels mark cloth that takes the player's colour (see scripts/art/make-students.py).
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.cloth = tint
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cloth;')
-        .replace('#include <map_fragment>', 'vec4 texel = texture2D(map, vMapUv);\ndiffuseColor.rgb *= texel.rgb * mix(cloth, vec3(1.0), smoothstep(0.6, 0.9, texel.a));')
-    }
-    mat.customProgramCacheKey = () => 'student'
+    const mat = studentMaterial(skinTexture, tint)
     const cloned = clone(gltf.scene)
     cloned.updateMatrixWorld(true)
     const bounds = new Box3().setFromObject(cloned)

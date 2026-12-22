@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CampusData } from './campus-scene'
 import type { DriveReport } from './drive-scene'
 
-export type Sound = 'tap' | 'horn' | 'jump' | 'land' | 'punch' | 'hit' | 'door' | 'mount' | 'dismount' | 'collision' | 'discover' | 'bell'
+export type Sound = 'tap' | 'horn' | 'jump' | 'land' | 'punch' | 'hit' | 'door' | 'mount' | 'dismount' | 'collision' | 'discover' | 'bell' | 'start' | 'win' | 'lose' | 'gate'
 type Engine = 'hatch' | 'auto' | 'bus' | 'racer' | 'motorcycle'
 const TAU = Math.PI * 2
 /** Firing pulses per loop, loop pitch at idle, resonances (Hz, decay, level) and tone of each engine. */
@@ -18,9 +18,14 @@ const engines: Record<Engine, { cylinders: number; idle: number; top: number; ge
  * Every sound is synthesised in the browser, so nothing is downloaded and nothing needs a licence.
  * The class takes any audio context, which lets the checks render it offline.
  */
+/** The running sound engine, for voices, radio and effects that live outside React. */
+export const speaker: { current: CampusSound | null } = { current: null }
+
 export class CampusSound {
   ctx: BaseAudioContext
   master: GainNode; dry: GainNode; echo: GainNode
+  /** Everything that should step back while somebody speaks. */
+  ducked: GainNode; rain: GainNode; roof: GainNode; siren: GainNode; sirenTone: OscillatorNode
   noise: AudioBuffer; loops = new Map<string, AudioBuffer>()
   engine?: { kind: Engine; source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode }
   wind: GainNode; leaves: GainNode; water: GainNode; tyres: GainNode; skid: GainNode; insects: GainNode; chain: GainNode
@@ -35,6 +40,7 @@ export class CampusSound {
     limit.threshold.value = -14; limit.ratio.value = 6; limit.attack.value = 0.004; limit.release.value = 0.18
     this.master.connect(limit); limit.connect(ctx.destination)
     this.dry = ctx.createGain(); this.dry.connect(this.master)
+    this.ducked = ctx.createGain(); this.ducked.connect(this.master)
     // A short, dark tail: sound coming back off buildings and trees.
     this.echo = ctx.createGain(); this.echo.gain.value = 0.22
     const room = ctx.createConvolver(), tail = ctx.createBuffer(2, ctx.sampleRate * 1.1, ctx.sampleRate)
@@ -49,6 +55,10 @@ export class CampusSound {
     this.water = this.bed('bandpass', 1500, 0.35, this.waterPan).gain
     const tyre = this.bed('lowpass', 500, 0.6); this.tyres = tyre.gain; this.tyreTone = tyre.filter
     this.skid = this.bed('bandpass', 1150, 5).gain
+    this.rain = this.bed('highpass', 1500, 0.3, this.ducked).gain
+    this.roof = this.bed('bandpass', 420, 0.8, this.ducked).gain
+    this.siren = ctx.createGain(); this.siren.gain.value = 0; this.siren.connect(this.ducked)
+    this.sirenTone = ctx.createOscillator(); this.sirenTone.type = 'square'; const reed = ctx.createBiquadFilter(); reed.type = 'bandpass'; reed.frequency.value = 1300; reed.Q.value = 0.8; this.sirenTone.connect(reed); reed.connect(this.siren); this.sirenTone.start()
     this.insects = ctx.createGain(); this.insects.gain.value = 0; this.insects.connect(this.dry)
     this.loop(this.render('insects', 3, (t) => { let v = 0; for (const [hz, rate, k] of [[4300, 17, 0.5], [3650, 13, 0.35], [5100, 23, 0.2]]) v += Math.sin(TAU * hz * t) * k * Math.max(0, Math.sin(TAU * rate * t)) ** 3 * (0.55 + 0.45 * Math.sin(TAU * t * (hz > 4000 ? 1 / 3 : 2 / 3))); return v }), this.insects)
     this.chain = ctx.createGain(); this.chain.gain.value = 0; this.chain.connect(this.dry)
@@ -110,6 +120,29 @@ export class CampusSound {
     if (this.previous) this.burst(160, 0.45, 0.22) // starter
   }
 
+  duck(seconds: number) { const g = this.ducked.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.38, t, 0.08); g.setTargetAtTime(1, t + seconds, 0.35) }
+  /** The nearest other vehicle going past: engine rumble and tyres that rise and fall with distance. */
+  others?: { ride: string; source: AudioBufferSourceNode; gain: GainNode }
+  passing(car?: { ride: string; d: number; speed: number }) {
+    const kind = car && car.d < 55 ? (car.ride as Engine) : undefined
+    if (this.others && this.others.ride !== kind) { const old = this.others; this.ease(old.gain.gain, 0, 0.12); old.source.stop(this.ctx.currentTime + 0.7); this.others = undefined }
+    if (!kind || !car) return
+    if (!this.others) { const gain = this.ctx.createGain(), soft = this.ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = engines[kind].bright * 1.4; gain.gain.value = 0; soft.connect(gain); gain.connect(this.ducked); this.others = { ride: kind, source: this.loop(this.engineLoop(kind), soft), gain } }
+    this.ease(this.others.gain.gain, engines[kind].level * 0.7 / (1 + (car.d / 9) ** 2), 0.18); this.ease(this.others.source.playbackRate, 1 + Math.min(1, car.speed / 9) * 0.9, 0.2)
+  }
+  passingHorn(ride: string, level: number) { this.hornNotes(ride, level * 0.9) }
+  hornNotes(kind: string, level = 1) {
+    const [notes, seconds, type]: [number[], number, OscillatorType] = kind === 'motorcycle' ? [[430, 436], 0.32, 'square'] : kind === 'auto' ? [[345, 517], 0.26, 'square'] : kind === 'bus' ? [[233, 294, 349], 0.75, 'sawtooth'] : [[408, 509], 0.42, 'sawtooth']
+    const soft = this.ctx.createBiquadFilter(), gain = this.ctx.createGain(); soft.type = 'lowpass'; soft.frequency.value = 2300; gain.gain.value = level; soft.connect(gain); gain.connect(this.dry)
+    for (const delay of kind === 'auto' ? [0, 0.34] : [0]) for (const hz of notes) this.tone([[0, hz * 0.97], [0.03, hz], [seconds, hz]], 0.15, { type, to: soft, delay, release: 0.05 })
+  }
+  thunder() { const wait = 0.4 + Math.random() * 1.8; this.burst(95, 3.6, 0.7, 'lowpass', this.ducked, wait); this.burst(320, 1.1, 0.3, 'lowpass', this.ducked, wait); this.burst(70, 2.8, 0.6, 'lowpass', this.ducked, wait + 0.9) }
+  /** Rain level 0 to 1, and how close the security car is. */
+  weather(rain: number, sheltered: boolean, siren: number) {
+    this.ease(this.rain.gain, rain * (sheltered ? 0.05 : 0.13), 0.4); this.ease(this.roof.gain, sheltered ? rain * 0.3 : 0, 0.3)
+    this.ease(this.siren.gain, siren * 0.16, 0.2); if (siren) this.sirenTone.frequency.setTargetAtTime(this.ctx.currentTime % 0.9 < 0.45 ? 720 : 960, this.ctx.currentTime, 0.03)
+  }
+
   burst(hz: number, seconds: number, volume: number, type: BiquadFilterType = 'lowpass', to: AudioNode = this.dry, delay = 0) {
     const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(), t = this.ctx.currentTime + delay
     s.buffer = this.noise; f.type = type; f.frequency.value = hz; f.Q.value = type === 'bandpass' ? 1.2 : 0.5
@@ -161,12 +194,14 @@ export class CampusSound {
       case 'collision': this.burst(150, 0.32, 0.75); this.burst(2100, 0.2, 0.26, 'bandpass'); this.tone([[0, 120], [0.22, 42]], 0.4, { attack: 0.002 }); break
       case 'discover': [659.25, 880, 1108.73].forEach((hz, i) => this.ring(hz, 1.1, 0.075, [[1, 1, 1], [2, 0.3, 0.6], [3.01, 0.12, 0.35]], i * 0.11)); break
       case 'bell': for (let i = 0; i < 3; i++) this.ring(196, 4.2, 0.16, [[0.5, 0.5, 1], [1, 1, 0.9], [1.19, 0.6, 0.7], [1.5, 0.35, 0.55], [2, 0.6, 0.45], [2.74, 0.25, 0.25], [3.76, 0.12, 0.15]], i * 1.7); break
+      case 'start': [392, 523.25, 659.25].forEach((hz, i) => this.ring(hz, 0.7, 0.09, [[1, 1, 1], [2, 0.35, 0.6]], i * 0.09)); break
+      case 'gate': this.ring(987.77, 0.5, 0.09, [[1, 1, 1], [2, 0.4, 0.6]]); this.ring(1318.5, 0.7, 0.08, [[1, 1, 1], [2, 0.3, 0.6]], 0.07); break
+      case 'win': [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => this.ring(hz, i === 3 ? 1.5 : 0.6, 0.09, [[1, 1, 1], [2, 0.4, 0.7], [3, 0.15, 0.4]], i * 0.1)); break
+      case 'lose': [392, 349.23, 293.66].forEach((hz, i) => this.ring(hz, i === 2 ? 1.2 : 0.5, 0.1, [[1, 1, 1], [2, 0.25, 0.6]], i * 0.17)); break
       case 'horn': {
         if (!r || r.mode === 'walk') break
         if (r.vehicle === 'bicycle') { for (let i = 0; i < 7; i++) this.ring(2350, 0.5, 0.06, [[1, 1, 1], [1.51, 0.5, 0.6], [2.62, 0.3, 0.4]], i * 0.055); break }
-        const notes: [number[], number, OscillatorType] = r.vehicle === 'motorcycle' ? [[430, 436], 0.32, 'square'] : r.body === 'auto' ? [[345, 517], 0.26, 'square'] : r.body === 'bus' ? [[233, 294, 349], 0.75, 'sawtooth'] : [[408, 509], 0.42, 'sawtooth']
-        const soft = this.ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2300; soft.connect(this.dry)
-        for (const delay of r.body === 'auto' ? [0, 0.34] : [0]) for (const hz of notes[0]) this.tone([[0, hz * 0.97], [0.03, hz], [notes[1], hz]], 0.15, { type: notes[2], to: soft, delay, release: 0.05 })
+        this.hornNotes(r.vehicle === 'motorcycle' ? 'motorcycle' : r.body ?? 'hatch')
       }
     }
   }
@@ -232,10 +267,10 @@ export function useCampusAudio(active: boolean, report: DriveReport, data?: Camp
     if (!state.current.wanted && !force) return
     try {
       const existing = sound.current?.ctx as AudioContext | undefined
-      if (existing) { if (existing.state === 'suspended' && !document.hidden) void existing.resume() } else sound.current = new CampusSound(new AudioContext(), state.current.volume)
+      if (existing) { if (existing.state === 'suspended' && !document.hidden) void existing.resume() } else speaker.current = sound.current = new CampusSound(new AudioContext(), state.current.volume)
     } catch { /* The campus works without sound. */ }
   }, [])
-  const stop = useCallback(() => { const old = sound.current; sound.current = null; if (old) void (old.ctx as AudioContext).close().catch(() => {}) }, [])
+  const stop = useCallback(() => { const old = sound.current; sound.current = null; speaker.current = null; if (old) void (old.ctx as AudioContext).close().catch(() => {}) }, [])
   const toggle = useCallback(() => { const next = !state.current.wanted; setWanted(next); write('ssn-sound', next ? 'on' : 'off'); if (!next) stop(); else if (state.current.active) start(true) }, [start, stop])
   const setVolume = useCallback((next: number) => { setLevel(next); write('ssn-volume', String(next)); const s = sound.current; if (s) s.ease(s.master.gain, next, 0.03) }, [])
   const play = useCallback((kind: Sound) => { if ((sound.current?.ctx as AudioContext | undefined)?.state === 'running') sound.current!.play(kind) }, [])

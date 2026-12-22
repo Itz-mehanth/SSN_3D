@@ -1,0 +1,162 @@
+# who | mood | words.  {shown|தமிழ்} is written in English letters and spoken as Tamil.
+# Fictional students. Keep lines free of claims about real people or official SSN matters.
+priya | hello | Hey! Good to see you here.
+priya | hello | Hi! New to this side of campus?
+priya | hello | {Vanakkam|வணக்கம்}! Going to class?
+priya | chat | Meet me near the fountain after class, okay? Everyone meets there anyway.
+priya | chat | I came early to study. I have been watching birds for one hour.
+priya | chat | They are still building this world, you know. Some walls are only guesses.
+priya | chat | My record note is due today. My record note is also not written.
+priya | chat | Walk down the promenade in the evening. The light is so nice.
+priya | horn | Okay, okay! I can hear you!
+priya | horn | Once is enough! I heard you.
+priya | miss | Hey! Watch where you are going!
+priya | miss | {Aiyo|ஐயோ}! That was too close!
+priya | bump | Ouch! Say sorry, at least!
+priya | punch | Excuse me? What is wrong with you?
+priya | rain | It is raining! And I forgot my umbrella again.
+priya | night | It is so quiet at night. I like it.
+kavya | hello | Yo! What's up?
+kavya | hello | Hey, nice ride. Is it yours?
+kavya | hello | Oh, hi! I was just debugging in my head.
+kavya | chat | My code works, and I have no idea why. So I am not touching it.
+kavya | chat | Hackathon plan is simple. First coffee, then panic, then pizza.
+kavya | chat | If you find a bug in this campus, take a photo and report it, okay?
+kavya | chat | Climb up to the clock tower once. You can see everything from the steps.
+kavya | chat | I said I will sleep early today. I also said that yesterday.
+kavya | horn | Relax! It is a road, not a race track!
+kavya | horn | Nice horn. Now drive nicely also.
+kavya | miss | Whoa! Please use the brakes!
+kavya | miss | Are you serious? I almost dropped my laptop!
+kavya | bump | Hey! I am standing right here!
+kavya | punch | Dude! Not cool!
+kavya | rain | Rain means {bajji|பஜ்ஜி} and coffee. That is the rule.
+kavya | night | Night coding is the best coding.
+arjun | hello | {Dei|டேய்}, {machan|மச்சான்}! Long time!
+arjun | hello | Hey brother, all good?
+arjun | hello | {Vaa da|வா டா}! Come, come!
+arjun | chat | Attendance is the real final boss, {machan|மச்சான்}.
+arjun | chat | Let us go to Metro Cafe. You are paying, okay?
+arjun | chat | I will start studying from tomorrow. This time I am serious.
+arjun | chat | The auto here is faster than it looks. Try it once.
+arjun | chat | Somebody parked a race car on campus. {Semma|செம்ம} style!
+arjun | horn | {Dei|டேய்}! Why are you honking at me?
+arjun | horn | Okay {da|டா}, I am moving, I am moving!
+arjun | miss | {Dei|டேய்}! Slow down, {da|டா}!
+arjun | miss | {Aiyo|ஐயோ}! My whole life flashed before me!
+arjun | bump | {Machan|மச்சான்}, look where you walk!
+arjun | punch | {Dei|டேய்}! What did I do to you?
+arjun | rain | {Mazhai|மழை}! Run to the canteen!
+arjun | night | Hostel gate will close soon, {machan|மச்சான்}. Hurry up!
+karthik | hello | Hello, hello. How are you?
+karthik | hello | {Enna|என்ன} boss, how is life?
+karthik | hello | Morning! Did you eat?
+karthik | chat | Two laps around campus every morning. Then six {idlis|இட்லி}. It balances out.
+karthik | chat | Cricket at five. We are one player short, as usual.
+karthik | chat | The lake side is peaceful. Go there when exams are near.
+karthik | chat | Security sir is very strict about speed. Do not test him.
+karthik | chat | Placement season, brother. I am wearing shoes that I cannot walk in.
+karthik | horn | Boss, I am walking only. Give me two seconds!
+karthik | horn | Yes yes, very loud. Well done.
+karthik | miss | Hello! Speed breaker is there for a reason!
+karthik | miss | {Paathu|பாத்து}, {paathu|பாத்து}! Careful!
+karthik | bump | Easy, easy! There is enough road for both of us.
+karthik | punch | Boss, let us talk like adults.
+karthik | rain | Chennai rain. Five minutes of rain, five days of puddles.
+karthik | night | Nice breeze tonight, no?
+prof | hello | Good morning. You are on time today. I am surprised.
+prof | hello | Yes? Is it about the assignment?
+prof | chat | The answer is in the textbook. The textbook is in the library.
+prof | chat | When I was a student, we walked to this campus. Uphill. In May.
+prof | chat | Remember, the internal test is on Monday. I did not say which Monday.
+prof | chat | An engineer measures twice. This campus, I am told, was measured from maps.
+prof | horn | I heard you the first time. So did the whole department.
+prof | miss | Excuse me! This is a campus, not a highway!
+prof | bump | Attention, please. In class, and also outside.
+prof | punch | I will be speaking to your class advisor.
+prof | rain | Class is not cancelled because of rain. Nice try.
+prof | night | Still here? Go home and sleep. Then come for the first hour.
+vignesh | hello | Hi! Do not touch the coat, it has been through things.
+vignesh | hello | Hello! Lab was good today. Nothing exploded.
+vignesh | chat | My experiment gave the right answer for the wrong reason. I wrote it down anyway.
+vignesh | chat | I have worn this coat for so long, I think it is my personality now.
+vignesh | chat | The library is my second home. Actually, it is my first home.
+vignesh | horn | Careful! I am holding a beaker! In my bag.
+vignesh | miss | Hey! I calculated that. You missed me by thirty centimetres!
+vignesh | bump | Oops. Action and reaction, I suppose.
+vignesh | punch | Ow! That was not in the safety manual!
+vignesh | rain | Free distilled water!
+vignesh | night | The lab lights are still on. That is probably my fault.
+guard | warn | Slow down, {thambi|தம்பி}! This is a college!
+guard | warn | Hello! Drive slowly inside the campus!
+guard | chase | Stop the vehicle! Stop, stop, stop!
+guard | chase | {Thambi|தம்பி}, park on the side! I can see you!
+guard | chase | Where are you going? There is only one gate!
+guard | caught | Licence, please. And your I D card also.
+guard | caught | Enough, {thambi|தம்பி}. Fine first, then lecture.
+guard | lost | Where did they go? They were just here!
+guard | lost | {Seri|சரி}. There is always tomorrow.
+master | coffee | One filter coffee, extra strong. Carry it carefully!
+master | coffee | Hot coffee! If you spill it, you are paying for it.
+master | hello | Welcome, welcome! Coffee or tea?
+priya | ride | Auto! Thank God. I am so late!
+priya | thanks | That was smooth. Thank you so much!
+priya | rough | I left my stomach at the last turn. But okay, thanks.
+priya | hurry | Can we go a little faster, please?
+priya | hit | Careful! I want to reach in one piece!
+kavya | ride | Hi! Can you drop me? My class starts in two minutes.
+kavya | thanks | Five stars. Would ride again.
+kavya | rough | Three stars. One for the music.
+kavya | hurry | The other autos are faster, just saying.
+kavya | hit | Hey! That was a tree!
+arjun | ride | {Anna|அண்ணா}! Free ah? Let us go!
+arjun | thanks | {Semma|செம்ம} driving, {anna|அண்ணா}! Keep the change.
+arjun | rough | {Anna|அண்ணா}, was that driving or a roller coaster?
+arjun | hurry | {Anna|அண்ணா}, step on it! Sir will lock the door!
+arjun | hit | {Aiyo|ஐயோ}, {anna|அண்ணா}! Slowly, slowly!
+karthik | ride | Boss, one quick drop? I will pay by the metre. If it works.
+karthik | thanks | Perfect landing, captain. Thank you!
+karthik | rough | I will walk next time. No offence.
+karthik | hurry | Take your time, boss. Only my career is waiting.
+karthik | hit | Boss! Mirror! Side! Everything!
+priya | to:clock-tower | To the clock tower, please.
+priya | to:central-library | To the central library, please.
+priya | to:metro-cafe | Metro Cafe, please. I need food.
+priya | to:main-entrance | To the main gate, please.
+kavya | to:way/1435780741 | C S E block, please.
+kavya | to:way/1435780742 | I T block. Quickly, quickly.
+kavya | to:water-fountain | To the fountain. My friends are waiting.
+kavya | to:main-entrance | Main gate. My bus is about to leave!
+arjun | to:metro-cafe | Metro Cafe, {anna|அண்ணா}. This is an emergency.
+arjun | to:node/5147015167 | To the auditorium. The show has already started!
+arjun | to:node/5147015166 | Mechanical block, {anna|அண்ணா}.
+arjun | to:clock-tower | Clock tower, {anna|அண்ணா}.
+karthik | to:node/5147015165 | Admin block, boss. Paper work.
+karthik | to:central-library | Library. Yes, I also study sometimes.
+karthik | to:node/5147015167 | Auditorium, boss.
+karthik | to:water-fountain | Fountain side, please.
+arjun | job:bell | {Machan|மச்சான்}, first hour starts now! Run!
+arjun | job:bell-win | Just in time! Sir did not even look up.
+arjun | job:bell-lose | Too late, {machan|மச்சான்}. The door is closed.
+karthik | job:lap | One lap around campus. Fastest time gets the bragging rights. Ready?
+karthik | job:lap-win | What a lap! Did you even use the brakes?
+karthik | job:lap-lose | Not bad. My grandmother is faster, but not bad.
+prof | job:bus | The driver is on leave. You have a licence, I hope? Take the morning bus.
+prof | job:bus-win | Everybody arrived, and nobody complained. Full marks.
+prof | job:bus-lose | The students are still waiting. So am I.
+prof | job:coffee-win | Ah, still hot. Excellent work.
+prof | job:coffee-lose | This is a cup. Where is the coffee?
+vignesh | job:cards | I dropped my I D cards. All five of them. Do not ask.
+vignesh | job:cards-win | All five! You have saved my semester.
+nila | radio | You are listening to S S N World Radio. I am Nila, and the campus is wide awake.
+nila | radio | This is Nila. If you are driving, eyes on the road. If you are in class, hide your phone.
+nila | radio | Traffic update. One auto near the clock tower, and it is in no hurry.
+nila | radio | Coming up, more music for people who should be studying.
+nila | radio | A reminder from campus security. The speed limit is not a challenge.
+nila | radio | This one is for everybody in the library. We know you are not reading.
+nila | radio | Weather update. It is hot. Tomorrow, it will also be hot.
+nila | radio | That was made by a computer, on this very campus. Not bad, no?
+nila | radio-rain | It is pouring outside. Drive slowly, and enjoy the smell of wet earth.
+nila | radio-night | Late night on S S N World Radio. If you are still awake, so am I.
+nila | radio-evening | Golden hour on campus. Somebody please go and look at the sky.
+nila | welcome | Welcome to S S N World! This campus is still being built, so things may look a little different. Go and explore!

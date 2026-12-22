@@ -290,7 +290,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide }: {
   data: CampusData
   view: MapView
   focus?: Place
@@ -313,6 +313,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   }[]
   onSelectPlayer?: (id: string) => void
   onReady?: () => void
+  onRide?: (ride: import('./rides').RideId) => void
 }) {
   const driving = view === 'drive'
   const night = lighting === 'night'
@@ -325,7 +326,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {driving ? (
         <Suspense fallback={null}>
           <CampusDrive data={data} destination={driveDestination} walkEntry={walkEntry} controls={driveControls}
-            night={night} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
+            night={night} quality={quality} onRide={onRide} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
       ) : <DroneCamera {...{ view, focus, reset, onZoom }} />}
       {multiplayer && view !== 'plan' && remotePlayers.length > 0 && (

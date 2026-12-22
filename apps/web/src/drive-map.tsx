@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CampusData, Place, Point } from './campus-scene'
 import type { DriveReport } from './drive-scene'
+import { world } from './life/campus-life'
+import { live } from './life/live'
 
 /** Small map that follows the player, or the whole campus with places to pick when `full` is set. */
 export function DriveMap({ data, drive, places, target, full = false, onPick }: {
@@ -74,6 +76,14 @@ export function DriveMap({ data, drive, places, target, full = false, onPick }: 
       context.strokeStyle = '#ffffffe6'; context.lineWidth = 3.5; context.strokeText(place.name, tx, ty)
       context.fillStyle = '#12305c'; context.fillText(place.name, tx, ty)
     }
+    // Jobs are kerbstone squares; the security car only shows during a chase.
+    for (const offer of world.offers) {
+      const [x, y] = screen([offer.x, offer.z]); if (x < 0 || y < 0 || x > width || y > height) continue
+      const r = full ? 7 : 5; context.fillStyle = '#1b1b1a'; context.fillRect(x - r - 1.5, y - r - 1.5, r * 2 + 3, r * 2 + 3); context.fillStyle = '#f2b705'; context.fillRect(x - r, y - r, r * 2, r * 2)
+      if (full) { context.fillStyle = '#1b1b1a'; context.font = '700 12px "Instrument Sans Variable", sans-serif'; context.fillText('₹', x, y + 0.5) }
+    }
+    const guard = live.traffic.find((car) => car.security && car.visible)
+    if (guard && live.heat >= 2) { const [x, y] = screen([guard.x, guard.z]); context.beginPath(); context.arc(x, y, 6, 0, Math.PI * 2); context.fillStyle = Date.now() % 600 < 300 ? '#d3222a' : '#1f5aa6'; context.fill(); context.strokeStyle = '#fff'; context.lineWidth = 2; context.stroke() }
     for (const vehicle of drive.rideables ?? []) {
       if (drive.vehicle === vehicle.id) continue
       const [x, y] = screen(vehicle.position)

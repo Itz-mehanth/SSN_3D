@@ -179,11 +179,12 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
 export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
   const margin = 0.32
   const hitsTrunk = indexTrunks(trunks, 0.55)
+  const solids = footprints.map((polygon) => { const xs = polygon[0].map(([x]) => x), zs = polygon[0].map(([, z]) => z); return { polygon, bounds: [Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin] } })
   return (x: number, z: number) => insideRing(x, z, boundary)
     && !nearEdge(x, z, boundary, margin)
     && !hitsTrunk(x, z)
-    && !footprints.some(([outline, ...holes]) => nearEdge(x, z, outline, margin)
-      || (insideRing(x, z, outline) && !holes.some(hole => insideRing(x, z, hole) && !nearEdge(x, z, hole, margin))))
+    && !solids.some(({ polygon: [outline, ...holes], bounds: [minX, minZ, maxX, maxZ] }) => x > minX && x < maxX && z > minZ && z < maxZ && (nearEdge(x, z, outline, margin)
+      || (insideRing(x, z, outline) && !holes.some(hole => insideRing(x, z, hole) && !nearEdge(x, z, hole, margin)))))
 }
 export interface WalkState { x: number; z: number; yaw: number; speed: number }
 export function stepWalk(state: WalkState, delta: number, forward: number, lateral: number,

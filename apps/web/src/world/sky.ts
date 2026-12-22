@@ -17,6 +17,8 @@ export interface LightRig {
   environment: number
   exposure: number
   night: number
+  /** Rain cloud cover, 0 to 1. */
+  storm?: number
 }
 
 const c = (hex: string) => new Color(hex)
@@ -39,10 +41,23 @@ export const rigs: Record<Lighting, LightRig> = {
   },
 }
 
+/** The light part-way between two times of day, under a given amount of rain cloud. */
+export function blendRig(from: LightRig, to: LightRig, k: number, storm: number): LightRig {
+  const n = (a: number, b: number) => a + (b - a) * k, col = (a: Color, b: Color) => a.clone().lerp(b, k), night = n(from.night, to.night)
+  const rig: LightRig = {
+    sun: from.sun.clone().lerp(to.sun, k).normalize(), sunColor: col(from.sunColor, to.sunColor), sunIntensity: n(from.sunIntensity, to.sunIntensity) * (1 - storm * 0.78),
+    skyFill: col(from.skyFill, to.skyFill), groundFill: col(from.groundFill, to.groundFill), fill: n(from.fill, to.fill) * (1 + storm * 0.25), fog: col(from.fog, to.fog), fogDensity: n(from.fogDensity, to.fogDensity) * (1 + storm * 5),
+    zenith: col(from.zenith, to.zenith), horizon: col(from.horizon, to.horizon), glow: col(from.glow, to.glow).multiplyScalar(1 - storm * 0.8), environment: n(from.environment, to.environment) * (1 - storm * 0.3), exposure: n(from.exposure, to.exposure), night, storm,
+  }
+  const cloud = new Color('#8b99a6').multiplyScalar(1 - night * 0.93)
+  rig.fog.lerp(cloud, storm * 0.85); rig.horizon.lerp(cloud, storm * 0.85); rig.zenith.lerp(cloud.clone().multiplyScalar(0.72), storm * 0.85); rig.skyFill.lerp(cloud, storm * 0.4)
+  return rig
+}
+
 const fragment = /* glsl */ `
   varying vec3 vDir;
   uniform vec3 uSun, uZenith, uHorizon, uGlow, uFog;
-  uniform float uTime, uNight, uClouds;
+  uniform float uTime, uNight, uClouds, uStorm;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -57,10 +72,10 @@ const fragment = /* glsl */ `
     if (uClouds > .5 && d.y > .015) {
       // Fair-weather cumulus on a flat deck, lit from the sun side by a second density tap.
       vec2 p = d.xz / (d.y + .12) * 1.15 + vec2(uTime * .0035, uTime * .0012);
-      float n = fbm(p), cover = smoothstep(.5, .74, n) * smoothstep(.015, .16, d.y);
+      float n = fbm(p), cover = mix(smoothstep(.5, .74, n), smoothstep(.02, .3, n), uStorm) * smoothstep(.015, .16, d.y);
       float lit = clamp((n - fbm(p + uSun.xz * .22)) * 3.2 + .62, 0., 1.);
       vec3 shadeTone = mix(uHorizon, uZenith, .35) * .92, sunTone = mix(vec3(1.), uGlow, .45) * 1.12;
-      vec3 cloud = mix(shadeTone, sunTone, lit) * mix(1., .1, uNight);
+      vec3 cloud = mix(shadeTone, sunTone, lit * (1. - uStorm * .75)) * mix(1., .1, uNight) * (1. - uStorm * .42);
       col = mix(col, cloud + uGlow * pow(s, 8.) * .25 * (1. - uNight), cover * .9);
     }
     float disc = smoothstep(.99965, .99985, s);
@@ -74,7 +89,7 @@ const fragment = /* glsl */ `
 export function createSky() {
   const uniforms = {
     uSun: { value: new Vector3(0, 1, 0) }, uZenith: { value: new Color() }, uHorizon: { value: new Color() },
-    uGlow: { value: new Color() }, uFog: { value: new Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uClouds: { value: 1 },
+    uGlow: { value: new Color() }, uFog: { value: new Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uClouds: { value: 1 }, uStorm: { value: 0 },
   }
   const material = new ShaderMaterial({
     uniforms, side: BackSide, depthWrite: false, depthTest: false, fog: false, fragmentShader: fragment,
@@ -92,6 +107,7 @@ export function createSky() {
       uniforms.uGlow.value.copy(rig.glow)
       uniforms.uFog.value.copy(rig.fog)
       uniforms.uNight.value = rig.night
+      uniforms.uStorm.value = rig.storm ?? 0
     },
     tick(time: number) { uniforms.uTime.value = time },
     dispose() { mesh.geometry.dispose(); material.dispose() },

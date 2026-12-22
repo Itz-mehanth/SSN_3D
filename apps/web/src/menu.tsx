@@ -2,10 +2,12 @@ import { useState, type ReactNode } from 'react'
 import type { CampusData, Place } from './campus-scene'
 import { ControlsList } from './hud'
 import { issuesUrl } from './notice'
+import { rank, rupees, useGame } from './life/game'
+import { clock, jobList } from './life/jobs'
 
-export type MenuTab = 'settings' | 'places' | 'controls' | 'challenges' | 'about'
+export type MenuTab = 'settings' | 'places' | 'jobs' | 'controls' | 'about'
 export type Challenge = { id: string; name: string; description: string; value: number; target: number }
-const tabs: [MenuTab, string][] = [['settings', 'Settings'], ['places', 'Places'], ['controls', 'Controls'], ['challenges', 'Challenges'], ['about', 'About']]
+const tabs: [MenuTab, string][] = [['settings', 'Settings'], ['places', 'Places'], ['jobs', 'Jobs'], ['controls', 'Controls'], ['about', 'About']]
 
 function Choice<T extends string>({ label, value, options, onChange, note }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; note?: string }) {
   return <fieldset className="menu-choice"><legend>{label}</legend><div>{options.map(([id, name]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>{note && <p>{note}</p>}</fieldset>
@@ -14,7 +16,7 @@ function Switch({ label, on, onChange }: { label: string; on: boolean; onChange:
   return <button type="button" role="switch" aria-checked={on} className="menu-switch" onClick={onChange}>{label}<i aria-hidden="true" /></button>
 }
 
-export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, performance, onPerformance, fullscreen, onFullscreen, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave }: {
+export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, performance, onPerformance, fullscreen, onFullscreen, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
   tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; data?: CampusData; driving: boolean; touch: boolean
   places: Place[]; discovered: string[]; challenges: Challenge[]
   quality: 'auto' | 'low' | 'balanced' | 'ultra'; tier: string; onQuality: (q: 'auto' | 'low' | 'balanced' | 'ultra') => void
@@ -22,9 +24,11 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
   view: string; onView: (view: 'aerial' | 'plan' | 'landscape') => void
   sound: boolean; volume: number; onSound: () => void; onVolume: (v: number) => void; haptics: boolean; onHaptics: () => void
   performance: boolean; onPerformance: () => void; fullscreen: boolean; onFullscreen: () => void
-  onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void
+  onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void; onJob: (id: string) => void
+  weather: 'changing' | 'clear' | 'rain'; onWeather: (w: 'changing' | 'clear' | 'rain') => void; flowing: boolean; onFlowing: () => void
 }) {
   const [query, setQuery] = useState('')
+  const g = useGame(), finished = Object.values(g.done).reduce((a, b) => a + b, 0)
   const found = places.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
   const link = (href: string, text: ReactNode) => <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>
   return <>
@@ -35,9 +39,11 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
       <div className="menu-body">
         {tab === 'settings' && <>
           <Choice label="Time of day" value={lighting} onChange={onLighting} options={[['day', 'Morning'], ['sunset', 'Sunset'], ['night', 'Night']]} />
+          <Choice label="Weather" value={weather} onChange={onWeather} options={[['changing', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain']]} note={driving ? undefined : 'Rain falls once you are walking or driving.'} />
           <Choice label="Graphics" value={quality} onChange={onQuality} options={[['auto', 'Automatic'], ['low', 'Low'], ['balanced', 'Balanced'], ['ultra', 'High']]}
             note={quality === 'auto' ? `Lowers detail by itself if the campus runs slowly. Now: ${tier === 'ultra' ? 'high' : tier}.` : quality === 'low' ? 'Best for older phones and laptops. Shadows are off.' : quality === 'ultra' ? 'Sharpest picture. Needs a good graphics card.' : 'Works well on most laptops.'} />
           <div className="menu-group">
+            <Switch label="Time passes while you explore" on={flowing} onChange={onFlowing} />
             <Switch label="Sound" on={sound} onChange={onSound} />
             <label className="menu-range">Volume<input type="range" min="0" max="1" step="0.05" value={volume} disabled={!sound} onChange={(e) => onVolume(Number(e.target.value))} /></label>
             {touch && <Switch label="Vibration" on={haptics} onChange={onHaptics} />}
@@ -59,7 +65,12 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           {!found.length && <p>No place matches “{query}”. Try a department or building name.</p>}
         </>}
         {tab === 'controls' && <ControlsList touch={touch} />}
-        {tab === 'challenges' && <><p>Progress is saved on this device.</p><ul className="menu-challenges">{challenges.map((c) => { const done = c.value >= c.target; return <li key={c.id} data-done={done}><strong>{c.name}</strong><span>{done ? 'Done' : `${Math.floor(c.value)} of ${c.target}`}</span><p>{c.description}</p><progress aria-label={c.name} value={Math.min(c.value, c.target)} max={c.target} /></li> })}</ul></>}
+        {tab === 'jobs' && <>
+          <p>You have {rupees(g.money)} and {finished === 1 ? 'one job' : `${finished} jobs`} behind you. Rank: {rank(finished).toLowerCase()}. Look for the yellow and black rings, or go straight to one.</p>
+          <ul className="menu-jobs">{jobList.map((job) => <li key={job.id}><strong>{job.title}</strong><p>{job.how}</p>
+            <span>{[g.done[job.id] ? `Done ${g.done[job.id]} ${g.done[job.id] === 1 ? 'time' : 'times'}` : 'Not done yet', g.best[job.id] ? `best ${clock(g.best[job.id])}` : null].filter(Boolean).join(', ')}</span>
+            <button type="button" className="ui-quiet" onClick={() => onJob(job.id)}>Go there</button></li>)}</ul>
+          <h3>Challenges</h3><p>Progress is saved on this device.</p><ul className="menu-challenges">{challenges.map((c) => { const done = c.value >= c.target; return <li key={c.id} data-done={done}><strong>{c.name}</strong><span>{done ? 'Done' : `${Math.floor(c.value)} of ${c.target}`}</span><p>{c.description}</p><progress aria-label={c.name} value={Math.min(c.value, c.target)} max={c.target} /></li> })}</ul></>}
         {tab === 'about' && <div className="menu-about">
           <p>SSN World is made by students, for students. It is an independent project, not an official college service, and it is still under development.</p>
           <button type="button" className="menu-link" onClick={onNotice}>What is accurate and what is not</button>
@@ -68,7 +79,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           <p>{link(issuesUrl, 'Report something wrong')}</p>
           <p>Designers and developers are welcome too: {link('https://github.com/Itz-mehanth/SSN_3D#readme', 'read how it is built')} or {link('https://github.com/Itz-mehanth/SSN_3D', 'see the source on GitHub')}.</p>
           <h3>Credits</h3>
-          <p>Characters by Kenney (CC0), with outfits redrawn for this project.</p>
+          <p>Characters by Kenney (CC0), with outfits redrawn for this project. Voices are computer-generated with Kokoro (Apache 2.0), and the people are fictional. Music and sound effects are made in your browser as you play.</p>
           {data && <p><a href={data.source.licenseUrl}>{data.source.attribution}</a></p>}
         </div>}
       </div>

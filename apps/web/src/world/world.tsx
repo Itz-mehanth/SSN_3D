@@ -7,7 +7,8 @@ import {
 import type { CampusData } from '../campus-scene'
 import { Forest, forestQuality, foliageMaterial, type ForestShared } from './forest'
 import { buildSpecies } from './tree-models'
-import { createSky, rigs, skyEnvironment, type Lighting } from './sky'
+import { blendRig, createSky, rigs, skyEnvironment, type LightRig, type Lighting } from './sky'
+import { live } from '../life/live'
 import { architectureMaterial, asphaltMaterial, glassMaterial, pavingMaterial, terrainMaterial, waterMaterial, type GroundShared } from './materials'
 import { Mesher, Surf, rgb } from './mesher'
 import { raise, randomFrom, type P2, type Polygon, type Sign, type StyledBuilding } from './architecture'
@@ -119,6 +120,12 @@ export class CampusWorld extends Group {
   private readonly owned: { dispose(): void }[] = []
   private environment: ReturnType<typeof skyEnvironment> | null = null
   private lighting: Lighting = 'day'
+  /** The light on screen now, moving from one time of day to the next. */
+  private rig: LightRig = rigs.day
+  private before: LightRig | null = null
+  private turn = 1
+  private storm = -1
+  private clock = 0
   private pools: InstancedMesh | null = null
   private readonly facades: { center: Vector3; radius: number; detail: Mesh[]; simple: Mesh[] }[] = []
   private readonly shadowKey = new Vector4()
@@ -133,7 +140,7 @@ export class CampusWorld extends Group {
     const wind = { value: 0 }
     this.shared = {
       cover: { value: assets.cover }, light: { value: assets.light }, detail: { value: assets.detail }, asphalt: { value: assets.asphalt }, paving: { value: assets.paving },
-      extent: { value: new Vector4(world.extent.minX, world.extent.minZ, world.extent.width, world.extent.height) }, range: { value: new Vector2(60, 0) }, sun: { value: new Vector3() }, bakedSun: { value: 1 },
+      extent: { value: new Vector4(world.extent.minX, world.extent.minZ, world.extent.width, world.extent.height) }, range: { value: new Vector2(60, 0) }, sun: { value: new Vector3() }, bakedSun: { value: 1 }, wet: { value: 0 }, puddle: { value: new Color() },
     }
     this.foliage = { atlas: assets.foliage, wind, sun: { value: new Vector3() }, sunLight: { value: new Color() } }
     const own = <T extends { dispose(): void }>(item: T) => { this.owned.push(item); return item }
@@ -366,8 +373,18 @@ export class CampusWorld extends Group {
   }
 
   setLighting(lighting: Lighting) {
+    this.before = this.environment ? blendRig(this.rig, this.rig, 0, 0) : null
+    this.turn = this.before ? 0 : 1
     this.lighting = lighting
     const rig = rigs[lighting]
+    this.environment?.dispose()
+    this.environment = skyEnvironment(this.gl, rig)
+    this.storm = -1
+    this.applyRig(this.before ?? rig)
+    return { environment: this.environment.texture, intensity: rig.environment, fog: this.fog }
+  }
+  private applyRig(rig: LightRig) {
+    this.rig = rig
     this.sky.apply(rig)
     this.sun.color.copy(rig.sunColor)
     this.sun.intensity = rig.sunIntensity
@@ -377,17 +394,15 @@ export class CampusWorld extends Group {
     this.shared.range.value.y = rig.night
     this.shared.sun.value.copy(rig.sun)
     // Building shadows are baked for the morning sun only.
-    this.shared.bakedSun.value = lighting === 'day' ? 1 : 0
+    this.shared.bakedSun.value = this.lighting === 'day' ? (this.before ? this.turn : 1) * (1 - (rig.storm ?? 0)) : 0
+    this.shared.puddle.value.copy(rig.horizon).lerp(rig.zenith, 0.25)
     this.foliage.sun.value.copy(rig.sun)
     this.foliage.sunLight.value.copy(rig.sunColor).multiplyScalar(rig.sunIntensity)
     this.fog.color.copy(displayed(rig.fog, rig.exposure))
     if (this.pools) this.pools.visible = rig.night > 0.5
     this.fog.density = rig.fogDensity
     this.forest.setLight(rig)
-    this.environment?.dispose()
-    this.environment = skyEnvironment(this.gl, rig)
     this.gl.toneMappingExposure = rig.exposure
-    return { environment: this.environment.texture, intensity: rig.environment, fog: this.fog }
   }
 
   /** `focus` is what the shadow map should cover; `reach` its half-width in metres. */
@@ -395,7 +410,16 @@ export class CampusWorld extends Group {
     this.time.value = elapsed
     this.foliage.wind.value = elapsed
     this.sky.tick(elapsed)
-    const rig = rigs[this.lighting], shadow = this.sun.shadow.camera
+    const passed = Math.min(0.1, Math.max(0, elapsed - this.clock)), storm = street ? live.rain : 0
+    this.clock = elapsed
+    this.shared.wet.value += (storm - this.shared.wet.value) * Math.min(1, passed * (storm > this.shared.wet.value ? 0.5 : 0.06))
+    if (this.turn < 1 || Math.abs(storm - this.storm) > 0.004) {
+      this.turn = Math.min(1, this.turn + passed / 7)
+      this.storm = storm
+      const ease = this.turn * this.turn * (3 - 2 * this.turn)
+      this.applyRig(blendRig(this.before ?? rigs[this.lighting], rigs[this.lighting], ease, storm))
+    }
+    const rig = this.rig, shadow = this.sun.shadow.camera
     // Haze thins with altitude, as it does over the coast.
     this.fog.density = rig.fogDensity / (1 + camera.position.y / 320)
     for (const f of this.facades) {

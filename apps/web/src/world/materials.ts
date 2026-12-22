@@ -11,12 +11,15 @@ export interface GroundShared {
   range: { value: Vector2 }
   sun: { value: Vector3 }
   bakedSun: { value: number }
+  /** How wet the ground is, 0 to 1, and the sky colour that puddles reflect. */
+  wet: { value: number }
+  puddle: { value: Color }
 }
 
 const groundCommon = /* glsl */ `
   varying vec3 vWorld;
   uniform sampler2D uCover, uLight, uDetail, uAsphalt, uPaving;
-  uniform vec4 uExtent; uniform vec2 uRange; uniform float uBakedSun;
+  uniform vec4 uExtent; uniform vec2 uRange; uniform float uBakedSun, uWet; uniform vec3 uPuddle;
   vec2 mapUv(vec3 p) { return vec2((p.x - uExtent.x) / uExtent.z, 1. - (p.z - uExtent.y) / uExtent.w); }
   /** Baked canopy shade and building shadow, faded out where the shadow map takes over. */
   vec3 bakedLight(vec3 p) {
@@ -29,13 +32,21 @@ const groundCommon = /* glsl */ `
   }`
 
 function ground(shared: GroundShared, body: string, key: string, parameters = {}) {
+  const soft = key === 'terrain'
   const material = new MeshLambertMaterial({ color: '#ffffff', ...parameters })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uCover: shared.cover, uLight: shared.light, uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uExtent: shared.extent, uRange: shared.range, uBakedSun: shared.bakedSun })
+    Object.assign(shader.uniforms, { uCover: shared.cover, uLight: shared.light, uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uExtent: shared.extent, uRange: shared.range, uBakedSun: shared.bakedSun, uWet: shared.wet, uPuddle: shared.puddle })
     shader.vertexShader = 'varying vec3 vWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;')
     shader.fragmentShader = groundCommon + "\n" + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       { vec2 w = vWorld.xz; float dist = distance(cameraPosition, vWorld); vec3 base; ${body}
-        diffuseColor.rgb *= base * bakedLight(vWorld); }`)
+        diffuseColor.rgb *= base * bakedLight(vWorld) * (1. - uWet * .42); }`)
+      .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+      if (uWet > .01) {
+        // Rain fills the low patches first; at a shallow angle they mirror the sky.
+        float pool = smoothstep(.62 - uWet * .3, .74, texture2D(uDetail, vWorld.xz / 23.).r * .6 + texture2D(uAsphalt, vWorld.xz / 9.).g * .4), hard = ${soft ? '.12' : '1.'};
+        float graze = pow(1. - max(normalize(cameraPosition - vWorld).y, 0.), 4.);
+        totalEmissiveRadiance += uPuddle * uWet * hard * graze * (.16 + pool * .62);
+      }`)
   }
   material.customProgramCacheKey = () => `ssn-ground-${key}`
   return material
