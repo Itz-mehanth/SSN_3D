@@ -3,6 +3,7 @@ import type { CampusData, Place } from './campus-scene'
 import { DriveMap } from './drive-map'
 import type { DriveAction, DriveControls, DriveReport } from './drive-scene'
 import type { InputKind } from './input'
+import type { Filmed } from './keepsake'
 import { MovementStick } from './movement-stick'
 import { DevelopmentTag } from './notice'
 import { rideName } from './rides'
@@ -51,11 +52,13 @@ function Hold({ label, action, controls, className = '', children }: { label: st
     onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}>{children}</button>
 }
 
-export type HudAction = 'interact' | 'camera' | 'horn' | 'map' | 'menu' | 'sound' | 'help' | 'punch' | 'run' | 'leave' | 'ignition' | 'talk' | 'job' | 'radio'
+export type HudAction = 'interact' | 'camera' | 'horn' | 'map' | 'menu' | 'sound' | 'help' | 'punch' | 'run' | 'leave' | 'ignition' | 'talk' | 'job' | 'radio' | 'clip'
 
-export function ExploreHud({ data, drive, places, near, controls, input, sound, sprint, travelled, target, blocked, company, act, onNotice, onStopNavigation }: {
+export function ExploreHud({ data, drive, places, near, controls, input, sound, sprint, filmed, travelled, target, blocked, company, act, onNotice, onStopNavigation }: {
   data: CampusData; drive: DriveReport; places: Place[]; near?: { place: Place; distance: number }
   controls: RefObject<DriveControls>; input: InputKind; sound: boolean; sprint: boolean; travelled: boolean
+  /** What the clip button is doing; missing where the browser can't film. */
+  filmed?: Filmed
   target?: { place: Place; distance: number; angle: number; job?: boolean }; blocked: boolean
   /** Who we ride with, who we could join, and who rides with us. */
   company?: { driver?: string; lift?: { name: string; thing: string }; riders: string[] }
@@ -130,7 +133,8 @@ export function ExploreHud({ data, drive, places, near, controls, input, sound, 
 
       <div className="hud-side">
         <button type="button" className="hud-square" aria-label={sound ? 'Mute sound' : 'Turn sound on'} title={sound ? 'Mute sound (N)' : 'Turn sound on (N)'} aria-pressed={sound} onClick={() => act('sound')}><Icon name={sound ? 'sound' : 'mute'} /></button>
-        <button type="button" className="hud-square" aria-label="Change camera" title="Change camera (C)" onClick={() => act('camera')}><Icon name="camera" /></button>
+        {filmed && <button type="button" className="hud-square hud-clip" data-state={filmed} disabled={filmed === 'saving'} aria-label={filmed === 'filming' ? 'Stop filming' : filmed === 'saving' ? 'Making your clip' : 'Save a clip'} title="Save a clip (V)" onClick={() => act('clip')}><i aria-hidden="true" /></button>}
+        <button type="button" className="hud-square hud-camera" aria-label="Change camera" title="Change camera (C)" onClick={() => act('camera')}><Icon name="camera" /></button>
       </div>
     </div>
   )
@@ -151,14 +155,14 @@ export function BigMap({ data, drive, places, target, onPick, onTravel, onClose 
 const sets: { title: string; rows: [string[], string][] }[] = [
   { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby, or join someone who has stopped for you'], [['T'], 'Talk to someone'], [['F'], 'Punch, also other players'], [['B'], 'Wave, dance and other gestures']] },
   { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse. It works on two wheels too'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out, also as a passenger']] },
-  { title: 'Anywhere', rows: [[['Drag'], 'Look around'], [['Scroll'], 'Move the camera closer or away'], [['C'], 'Change camera'], [['J'], 'Start or stop a job'], [['M'], 'Map'], [['N'], 'Sound on or off'], [['Enter'], 'Chat with people nearby'], [['R'], 'Go back to the start'], [['H'], 'These controls'], [['Esc'], 'Close, or open the menu']] },
+  { title: 'Anywhere', rows: [[['Drag'], 'Look around'], [['Scroll'], 'Move the camera closer or away'], [['C'], 'Change camera'], [['V'], 'Save a clip of what just happened'], [['J'], 'Start or stop a job'], [['M'], 'Map'], [['N'], 'Sound on or off'], [['Enter'], 'Chat with people nearby'], [['R'], 'Go back to the start'], [['H'], 'These controls'], [['Esc'], 'Close, or open the menu']] },
   { title: 'Game controller', rows: [[['Left stick'], 'Move or steer'], [['Right stick'], 'Look around'], [['RT', 'LT'], 'Go and brake'], [['A'], 'Jump, or brake'], [['B'], 'Handbrake'], [['X'], 'Horn'], [['Y'], 'Get in or out'], [['RB'], 'Change camera']] },
 ]
 export function ControlsList({ touch }: { touch: boolean }) {
   return <div className="menu-controls">
     {touch && <section><h3>Touch</h3><dl>
       <div><dt>Left circle</dt><dd>Move. Push further to walk faster.</dd></div><div><dt>Left bar</dt><dd>Slide to steer while driving.</dd></div>
-      <div><dt>Go and Brake</dt><dd>Hold Brake after stopping to reverse.</dd></div><div><dt>Drag anywhere</dt><dd>Look around. Pinch to move the camera.</dd></div>
+      <div><dt>Go and Brake</dt><dd>Hold Brake after stopping to reverse.</dd></div><div><dt>Red dot</dt><dd>Film a clip, up to 15 seconds. Tap again to stop.</dd></div><div><dt>Drag anywhere</dt><dd>Look around. Pinch to move the camera.</dd></div>
     </dl></section>}
     {sets.map((set) => <section key={set.title}><h3>{set.title}</h3><dl>{set.rows.map(([keys, what]) => <div key={what}><dt>{keys.map((k) => <Key key={k}>{k}</Key>)}</dt><dd>{what}</dd></div>)}</dl></section>)}
   </div>

@@ -16,7 +16,7 @@ function Switch({ label, on, onChange }: { label: string; on: boolean; onChange:
   return <button type="button" role="switch" aria-checked={on} className="menu-switch" onClick={onChange}>{label}<i aria-hidden="true" /></button>
 }
 
-export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, clashes, onClashes, performance, onPerformance, fullscreen, onFullscreen, onInvite, onBuild, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
+export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, clashes, onClashes, performance, onPerformance, fullscreen, onFullscreen, onClip, onInvite, onBuild, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
   tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; data?: CampusData; driving: boolean; touch: boolean
   places: Place[]; discovered: string[]; challenges: Challenge[]
   quality: 'auto' | 'low' | 'balanced' | 'ultra'; tier: string; onQuality: (q: 'auto' | 'low' | 'balanced' | 'ultra') => void
@@ -25,7 +25,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
   sound: boolean; volume: number; onSound: () => void; onVolume: (v: number) => void; haptics: boolean; onHaptics: () => void
   passengers: boolean; onPassengers: () => void; clashes: boolean; onClashes: () => void
   performance: boolean; onPerformance: () => void; fullscreen: boolean; onFullscreen: () => void
-  onInvite: () => void; onBuild: () => void; onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void; onJob: (id: string) => void
+  onClip?: () => void; onInvite: () => void; onBuild: () => void; onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void; onJob: (id: string) => void
   weather: 'changing' | 'clear' | 'rain'; onWeather: (w: 'changing' | 'clear' | 'rain') => void; flowing: boolean; onFlowing: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -54,7 +54,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
             <Switch label="Show frame rate" on={performance} onChange={onPerformance} />
           </div>
           {driving ? <div className="menu-actions">
-            <button type="button" onClick={onInvite}>Invite friends</button><button type="button" onClick={onPhoto}>Take a photo</button><button type="button" onClick={onReset}>Back to the start</button><button type="button" onClick={onLeave}>Leave to the campus view</button>
+            <button type="button" onClick={onInvite}>Invite friends</button><button type="button" onClick={onPhoto}>Take a photo</button>{onClip && <button type="button" onClick={onClip}>Save a clip</button>}<button type="button" onClick={onReset}>Back to the start</button><button type="button" onClick={onLeave}>Leave to the campus view</button>
           </div> : <><button type="button" className="menu-link" onClick={onBuild}>Watch the campus build itself</button><Choice label="Camera" value={view as 'aerial'} onChange={onView} options={[['landscape', 'Fly around'], ['aerial', 'Whole campus'], ['plan', 'From above']]} /></>}
           <a className="menu-link" href={`${import.meta.env.BASE_URL}ar/`}>Put the campus on your table in AR</a>
           <button type="button" className="menu-link" onClick={onRestart}>Picture broken? Restart graphics on Low</button>

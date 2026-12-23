@@ -135,15 +135,32 @@ kbd { display: inline-block; min-width: 1.65em; padding: 0.16em 0.42em 0.2em; bo
 /* Moments */
 .hud-moment { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 35; text-align: center; color: #fff; pointer-events: none; font-family: var(--face); text-shadow: 0 2px 6px #0a1a3099, 0 0 30px #0a1a3099; width: 80%; }
 .hud-moment strong { display: block; font-size: clamp(28px, 5vw, 50px); line-height: 1.05; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; } .hud-moment span { display: block; margin-top: 6px; font-size: 16px; font-weight: 550; }
+/* The clip button: a red dot, a square inside a ring that fills while it films, and a spinner while the file is made. */
+.hud-clip i { position: relative; display: block; width: 15px; height: 15px; border-radius: 50%; background: #d3283f; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--blue); transition: border-radius 0.15s; }
+.hud-clip[data-state='filming'] i { border-radius: 3px; box-shadow: none; }
+.hud-clip[data-state='filming'] { background: #fff; outline: 3px solid #d3283f; animation: hud-filming 1.2s ease-in-out infinite; } @keyframes hud-filming { 50% { outline-color: #d3283f55; } }
+.hud-clip { position: relative; } .hud-clip:is([data-state='filming'], [data-state='saving'])::after { position: absolute; right: 52px; top: 50%; transform: translateY(-50%); padding: 7px 11px; border-radius: 8px; background: #d3283f; color: #fff; font: 650 13px/1 var(--face); white-space: nowrap; pointer-events: none; content: 'Filming, tap to stop'; } .hud-clip[data-state='saving']::after { content: 'Making your clip'; background: var(--blue); }
+.hud-clip[data-state='saving'] i { background: none; border: 3px solid #b9c8da; border-top-color: var(--blue); box-shadow: none; animation: hud-saving 0.8s linear infinite; } @keyframes hud-saving { to { transform: rotate(1turn); } }
+.keepsake { width: max-content; max-width: min(720px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 12px; border: 0; border-radius: 14px; background: #fff; color: var(--text); font-family: var(--face); overflow: hidden; }
+.keepsake::backdrop { background: #0a1a3099; }
+.keepsake :is(video, img) { display: block; max-width: 100%; max-height: calc(100dvh - 124px); margin: 0 auto; border-radius: 8px; background: #0a1a30; }
+.keepsake > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; } .keepsake button { min-height: 44px; }
 .photo-bar { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: #fff; color: var(--text); font-family: var(--face); }
 @media (max-width: 620px) {
   .game-stage .ssn-social-bar { top: 66px; right: max(14px, env(safe-area-inset-right)); flex-direction: column; gap: 8px; }
   .game-stage .ssn-social-icon, .game-stage .mp-pill { width: 42px; height: 42px; padding: 0; justify-content: center; }
   .game-stage .mp-pill .mp-dot { position: absolute; margin: -22px 0 0 26px; }
-  .hud-side { top: 316px; } .hud-side button + button { display: none; }
+  .hud-side { top: 316px; } .hud-side .hud-camera { display: none; }
   .hud-where strong { max-width: calc(100vw - 150px); }
   .hud-guide { max-width: calc(100% - 214px); }
 }
+
+/* Small phones: the buttons must stay clear of the driving controls below them. */
+@media (max-width: 620px) and (max-height: 640px) {
+  .game-stage .ssn-social-bar { gap: 6px; } .game-stage .ssn-social-icon, .game-stage .mp-pill, .hud-side .hud-square { width: 38px; height: 38px; }
+  .hud-side { top: 286px; gap: 6px; }
+}
+@media (max-height: 460px) { .hud-side { grid-auto-flow: column; } .hud .life-purse { right: calc(max(14px, env(safe-area-inset-right)) + 154px); } }
 
 /* Character and ride */
 .dress-shade { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: #0a1a3080; }

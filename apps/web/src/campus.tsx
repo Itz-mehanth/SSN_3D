@@ -18,6 +18,8 @@ import './hud.css'
 import { featured, Landing, Pins } from './landing'
 import { worldObstacles } from './world/world'
 import { moment, watchPlay } from './analytics'
+import { alwaysFilming, Filming, KeepsakeCard, PhotoCapture, type Filmed, type Keepsake } from './keepsake'
+import { canRecord } from './clip'
 import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
 import { SocialHud, type SocialPanel } from './multiplayer/social-hud'
 import { WardrobeModal } from './multiplayer/wardrobe-modal'
@@ -67,31 +69,12 @@ function PerformanceMonitor({continuous,onReport}:{continuous:boolean;onReport:(
   return null
 }
 
-function PhotoCapture({request,onError}:{request:number;onError:(message:string)=>void}){
-  const {gl,scene,camera}=useThree()
-  const previous=useRef(request)
-  useEffect(()=>{
-    if(previous.current===request)return
-    previous.current=request
-    try{
-      gl.render(scene,camera)
-      gl.domElement.toBlob(blob=>{
-        if(!blob){onError('Screenshot could not be created.');return}
-        const url=URL.createObjectURL(blob)
-        const link=document.createElement('a');link.href=url;link.download='SSN-World-'+Date.now()+'.png';link.click()
-        window.setTimeout(()=>URL.revokeObjectURL(url),10000)
-      },'image/png')
-    }catch{onError('Screenshot capture failed.')}
-  },[request,gl,scene,camera,onError])
-  return null
-}
-
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
 const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', ArrowUp: 'forward', ArrowDown: 'reverse', ArrowLeft: 'left', ArrowRight: 'right', Space: 'brake', KeyX: 'handbrake',
 }
 
-const shortcuts: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help', KeyT: 'talk', KeyJ: 'job', KeyQ: 'radio' }
+const shortcuts: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help', KeyT: 'talk', KeyJ: 'job', KeyQ: 'radio', KeyV: 'clip' }
 
 /** Drives the opening screen in index.html, which is already on show by the time React starts. */
 function CampusSplash({ready,error,loaded,onLeave,onDone}:{ready:boolean;error:boolean;loaded:boolean;onLeave:()=>void;onDone:()=>void}) {
@@ -139,6 +122,12 @@ export function CampusApp() {
   const [photoMode,setPhotoMode]=useState(false)
   const [photoRequest,setPhotoRequest]=useState(0)
   const [photoError,setPhotoError]=useState('')
+  /** Clips: presses of the button, what the camera is doing, and the picture or clip that is ready. */
+  const [clipPress,setClipPress]=useState(0)
+  const [filmed,setFilmed]=useState<Filmed>('idle')
+  const [keepsake,setKeepsake]=useState<Keepsake|null>(null)
+  const onClipError=useCallback(()=>setPhotoError('That clip could not be made. Try once more.'),[])
+  useEffect(()=>{if(!photoError)return;const timer=window.setTimeout(()=>setPhotoError(''),5000);return ()=>clearTimeout(timer)},[photoError])
   const [settingsTab,setSettingsTab]=useState<MenuTab>('settings')
   const [mapOpen,setMapOpen]=useState(false)
   const [splashDone,setSplashDone]=useState(false)
@@ -228,7 +217,7 @@ export function CampusApp() {
   const [socialPanel, setSocialPanel] = useState<SocialPanel>(null)
   // The campus is the welcome screen; choosing an avatar waits until someone steps into it.
   const onboarding = socialSnapshot.needsOnboarding && view === 'drive'
-  const socialSuspended = settingsOpen || mapOpen || noticeOpen || photoMode || wardrobeOpen || onboarding
+  const socialSuspended = settingsOpen || mapOpen || noticeOpen || photoMode || wardrobeOpen || onboarding || Boolean(keepsake)
   const inputBlocked = socialSuspended || socialPanel !== null || selectedPlayerId !== null
   const selectPlayer = useCallback((id: string | null) => {
     if (id) setSocialPanel(null)
@@ -437,6 +426,7 @@ export function CampusApp() {
     else if (action === 'talk') commands.current?.talk()
     else if (action === 'job') { if (game.get().job) commands.current?.quit(); else commands.current?.job() }
     else if (action === 'radio') commands.current?.radio()
+    else if (action === 'clip') { if (canRecord()) { setPhotoError(''); setClipPress((n) => n + 1); moment('/clip') } }
     else if (action === 'map') { calm(); setMapOpen((open) => !open) }
     else if (action === 'menu') openMenu('settings')
     else if (action === 'help') openMenu('controls')
@@ -579,7 +569,8 @@ export function CampusApp() {
                   onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
                 {!driving && worldReady && !photoMode && !building && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
-                <PhotoCapture request={photoRequest} onError={setPhotoError}/>
+                <PhotoCapture request={photoRequest} place={nearbyBuilding?.place.name??'SSN campus'} onDone={setKeepsake} onError={setPhotoError}/>
+                {driving && canRecord() && <Filming press={clipPress} keep={alwaysFilming(effectiveQuality)} place={nearbyBuilding?.place.name??'SSN campus'} onState={setFilmed} onDone={setKeepsake} onError={onClipError}/>}
                 {showPerformance && <PerformanceMonitor continuous onReport={setMetrics}/>}
               </Canvas></GraphicsBoundary>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
@@ -590,7 +581,9 @@ export function CampusApp() {
               <button className="ui-primary" onClick={()=>{failures.current=0;setTrouble(undefined);setRenderEpoch(v=>v+1)}}>Try again</button>
             </div>}
             {contextLost && <div role="alert" style={{position:'absolute',top:'35%',left:'50%',transform:'translateX(-50%)',zIndex:80,background:'#fff',color:'#16243a',padding:18,borderRadius:16,width:'min(300px,80%)',boxShadow:'0 8px 30px #0003'}}><strong>Graphics interrupted</strong><p>Restart the 3D renderer in Low graphics mode.</p><button onClick={recoverGraphics}>Restart graphics</button></div>}
-            {photoMode && <div className="photo-bar"><button className="ui-quiet" onClick={()=>setPhotoMode(false)}>Done</button><button className="ui-primary" onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}}>Save photo</button>{photoError&&<span role="alert">{photoError}</span>}</div>}
+            {photoMode && <div className="photo-bar"><button className="ui-quiet" onClick={()=>setPhotoMode(false)}>Done</button><button className="ui-primary" onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}}>Take photo</button>{photoError&&<span role="alert">{photoError}</span>}</div>}
+            {keepsake && <KeepsakeCard keepsake={keepsake} onClose={()=>setKeepsake(null)}/>}
+            {!photoMode && photoError && <div className="ssn-social-toast" role="alert">{photoError}</div>}
             <div style={{display:photoMode?'none':'contents'}} className="ssn-photo-ui">
             {driving && !socialSuspended && discoveryToast && !play.card && !play.job && <div className="hud-moment" role="status"><strong>{discoveryToast}</strong><span>New place found, {discoveryCount} of {discoverable.length}</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?230:96,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>{effectiveQuality==='ultra'?'High':effectiveQuality[0].toUpperCase()+effectiveQuality.slice(1)} graphics</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{metrics.fps===null?'Measuring':metrics.fps+' FPS'}</div><div>Frame: {metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
@@ -631,7 +624,7 @@ export function CampusApp() {
               />
             )}
             <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-            {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} company={company} sound={audio.enabled} sprint={sprintEnabled} travelled={travelled}
+            {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} company={company} sound={audio.enabled} sprint={sprintEnabled} filmed={canRecord()?filmed:undefined} travelled={travelled}
               target={guide && guideDistance !== null ? { place: guide, distance: guideDistance, angle: guideAngle, job: guide === jobGoal } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}
             {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget ?? jobGoal} onPick={setNavigationTarget} onTravel={(place)=>{setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
@@ -641,7 +634,7 @@ export function CampusApp() {
               clashes={!peace} onClashes={()=>{multiplayer.setPeace(!peace);setPeaceShown(!peace)}}
               passengers={takesPassengers} onPassengers={()=>{multiplayer.setTakesPassengers(!takesPassengers);setTakesPassengers(!takesPassengers)}}
               performance={showPerformance} onPerformance={()=>{setMetrics(null);setShowPerformance(v=>!v)}} fullscreen={expanded} onFullscreen={()=>void toggleFullscreen()}
-              onInvite={()=>{setSettingsOpen(false);setSocialPanel('invite')}} onBuild={()=>{setSettingsOpen(false);setSelected(undefined);setView('landscape');setBuilding({rate:1,delay:.3,skip:false})}}
+              onClip={canRecord()?()=>{setSettingsOpen(false);act('clip')}:undefined} onInvite={()=>{setSettingsOpen(false);setSocialPanel('invite')}} onBuild={()=>{setSettingsOpen(false);setSelected(undefined);setView('landscape');setBuilding({rate:1,delay:.3,skip:false})}}
               onPhoto={()=>{calm();setSettingsOpen(false);setPhotoMode(true)}} onRestart={()=>{recoverGraphics();setSettingsOpen(false)}} onReset={()=>{goTo();setSettingsOpen(false)}}
               weather={weather} onWeather={(next)=>{setWeather(next);remember('ssn-weather',next)}} flowing={flowing} onFlowing={()=>{remember('ssn-time',flowing?'still':'moving');setFlowing(!flowing)}}
               onJob={(id)=>{setSettingsOpen(false);if(driving)commands.current?.start(id);else{pendingJob.current=id;explore(true)}}}

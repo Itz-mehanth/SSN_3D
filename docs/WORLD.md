@@ -77,6 +77,14 @@ Nothing is sent from localhost or with `?debug`. Everything in a link except `re
 
 The markup, styles and first paint live in `apps/web/index.html`, so it appears before any script loads. `splash.ts` feeds it real progress. Its picture is rendered from this same campus: `scripts/art/splash/render.sh` exports the clock tower, trees and student, path-traces them in Blender, and writes `apps/web/public/splash/`. The SSN lettering comes from `scripts/art/make-splash.py`.
 
+## The campus building itself
+
+After the loading screen the campus draws itself as a blueprint, its buildings rise, and a wave turns it real (`world/reveal.tsx`). It takes 5.3 seconds the first time and plays faster after that; a tap skips it, and Menu has "Watch the campus build itself". It is left out for people who ask for less motion and for links that open somewhere else. Add `?build` to an address to always play it in full, which is handy for filming. `world/rise.ts` holds the clock that the drawing, the camera and the title share. At rest the wave is set far beyond the campus, so it changes nothing.
+
+## Clips and photos
+
+The red dot, or V, saves an upright 720 x 1280 clip with the campus address on it (`clip.ts`, `keepsake.tsx`, `souvenir.ts`). Computers film all the time on Balanced and High, and hand over the last 8 to 16 seconds; filming stops by itself if it costs more than 2.5 ms a frame. Phones film from the tap, for up to 15 seconds. Clips are made in the browser and never uploaded. The MP4 packer is only downloaded when somebody saves a clip.
+
 ## The logo and the link preview
 
 The mark is the clock tower as it stands: two blades with a gap between them, one in sun and one in shade, in the pool on the red walk. `scripts/art/brand/mark.py` draws it, and `npm run brand:build` turns it into phone and browser icons.

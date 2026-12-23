@@ -35,6 +35,10 @@ select private.block_word('word');                             -- add a word to 
 
 Chat lines are kept for three days so that reports can be checked, and then deleted.
 
+## Invite links
+
+An invite looks like `/?meet=4-9c1f03ab52`: a room, and a mark made from the sender's id and the date. The mark can't be turned back into the id, is recognised only by someone already in that room, and stops working after the next day. Analytics removes it from every address. Six places in a full room are kept for invited friends. Someone who has blocked the sender is not taken to them. The code is in `multiplayer/invite.ts`.
+
 ## Riding together
 
 Anyone can get into a vehicle someone is driving, by walking up to it or from their card. Nothing is stored about it. A passenger's own browser says whose vehicle they are in, in the same signed messages as movement, and every browser works out the seats from them in the same way (`multiplayer/riding.ts`). The driver has the last word: *Ask to get out* on a passenger's card, blocking someone, or *Let other people ride with you* in the menu. A passenger can always get out.

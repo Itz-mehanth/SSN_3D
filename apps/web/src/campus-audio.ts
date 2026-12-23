@@ -24,6 +24,8 @@ export const speaker: { current: CampusSound | null } = { current: null }
 export class CampusSound {
   ctx: BaseAudioContext
   master: GainNode; dry: GainNode; echo: GainNode
+  /** What the listener hears, for recording it. */
+  output: AudioNode
   /** Everything that should step back while somebody speaks. */
   ducked: GainNode; rain: GainNode; roof: GainNode; siren: GainNode; sirenTone: OscillatorNode
   noise: AudioBuffer; loops = new Map<string, AudioBuffer>()
@@ -38,7 +40,7 @@ export class CampusSound {
     this.master = ctx.createGain(); this.master.gain.value = volume
     const limit = ctx.createDynamicsCompressor()
     limit.threshold.value = -14; limit.ratio.value = 6; limit.attack.value = 0.004; limit.release.value = 0.18
-    this.master.connect(limit); limit.connect(ctx.destination)
+    this.master.connect(limit); limit.connect(ctx.destination); this.output = limit
     this.dry = ctx.createGain(); this.dry.connect(this.master)
     this.ducked = ctx.createGain(); this.ducked.connect(this.master)
     // A short, dark tail: sound coming back off buildings and trees.
