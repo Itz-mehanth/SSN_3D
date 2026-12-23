@@ -55,6 +55,7 @@ Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 
 | Page in the dashboard | Meaning |
 | --- | --- |
+| `/from/whatsapp` and others | Opened a link that ended in `?ref=whatsapp` |
 | `/walk`, `/drive/hatch`, `/drive/auto`, `/drive/bus`, `/drive/two-wheeler` | How people get about |
 | `/place/library` and others | First time someone reaches a place |
 | `/job/bus/started`, `/job/bus/done` | Jobs taken and finished |

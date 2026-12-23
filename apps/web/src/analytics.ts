@@ -25,6 +25,9 @@ export function startAnalytics() {
       return { ...event, url: url.href }
     },
   }, import.meta.env.VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG) // Vercel fills these two in when it builds
+  // A link shared as ?ref=whatsapp shows up as /from/whatsapp; campaign tags are not in the free plan.
+  const from = (query.get('ref') ?? query.get('utm_source') ?? '').toLowerCase()
+  if (/^[a-z0-9-]{2,24}$/.test(from)) moment(`/from/${from}`, '/from/[link]')
   let seconds = 0
   const step = 15, timer = window.setInterval(() => {
     if (document.hidden) return
