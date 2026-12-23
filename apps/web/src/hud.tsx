@@ -117,7 +117,7 @@ export function ExploreHud({ data, drive, places, near, controls, input, sound, 
             <button type="button" className="hud-round small" aria-label={drive.vehicle === 'bicycle' ? 'Bell' : 'Horn'} onPointerDown={() => act('horn')}><Icon name="horn" /></button>
             {car && <button type="button" className="hud-round small" aria-label="Next radio station" onClick={() => act('radio')}><Icon name="radio" /></button>}
             {car && <Hold label="Handbrake" action="handbrake" controls={controls} className="small"><Icon name="hand" /></Hold>}
-            <Hold label={car ? 'Brake and reverse' : 'Brake'} action="reverse" controls={controls} className="brake">{car ? 'Brake' : 'Stop'}</Hold>
+            <Hold label="Brake and reverse" action="reverse" controls={controls} className="brake">Brake</Hold>
             <Hold label="Accelerate" action="forward" controls={controls} className="go">Go</Hold>
           </div>}
         </div>
@@ -145,7 +145,7 @@ export function BigMap({ data, drive, places, target, onPick, onTravel, onClose 
 
 const sets: { title: string; rows: [string[], string][] }[] = [
   { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby'], [['T'], 'Talk to someone'], [['F'], 'Punch'], [['B'], 'Wave, dance and other gestures']] },
-  { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out']] },
+  { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse. It works on two wheels too'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out']] },
   { title: 'Anywhere', rows: [[['Drag'], 'Look around'], [['Scroll'], 'Move the camera closer or away'], [['C'], 'Change camera'], [['J'], 'Start or stop a job'], [['M'], 'Map'], [['N'], 'Sound on or off'], [['Enter'], 'Chat with people nearby'], [['R'], 'Go back to the start'], [['H'], 'These controls'], [['Esc'], 'Close, or open the menu']] },
   { title: 'Game controller', rows: [[['Left stick'], 'Move or steer'], [['Right stick'], 'Look around'], [['RT', 'LT'], 'Go and brake'], [['A'], 'Jump, or brake'], [['B'], 'Handbrake'], [['X'], 'Horn'], [['Y'], 'Get in or out'], [['RB'], 'Change camera']] },
 ]

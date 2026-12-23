@@ -3,14 +3,14 @@ import type { DriveState } from './drive-model'
 export const rideableProfiles = {
   bicycle: {
     label: 'bicycle', length: 1.8, width: 0.64, model: 'campus-bicycle.glb',
-    wheelbase: 1.14, wheelRadius: 0.33, speedLimit: 5.8, acceleration: 2.8,
+    wheelbase: 1.14, wheelRadius: 0.33, speedLimit: 5.8, reverse: 1.3, acceleration: 2.8,
     maxSteer: 0.58, maxLean: 0.34, rollingDrag: 0.42, brake: 5.4,
     seat: [0, 1.045, -0.23], grip: [0.247, 1.017, 0.407], peg: [0.12, 0.34, -0.02],
     cameraDistance: 4.7,
   },
   motorcycle: {
     label: 'motorcycle', length: 2.1, width: 0.74, model: 'campus-motorcycle.glb',
-    wheelbase: 1.44, wheelRadius: 0.33, speedLimit: 13.5, acceleration: 5.6,
+    wheelbase: 1.44, wheelRadius: 0.33, speedLimit: 13.5, reverse: 1.8, acceleration: 5.6,
     maxSteer: 0.46, maxLean: 0.52, rollingDrag: 0.72, brake: 8.2,
     seat: [0, 0.852, -0.30], grip: [0.30, 1.039, 0.429], peg: [0.20, 0.395, -0.125],
     cameraDistance: 5.4,
@@ -69,14 +69,18 @@ export function stepRideable(
   const dt = Math.max(0, Math.min(delta, 0.05))
   const profile = rideableProfiles[rideable.id]
   const pedal = Math.min(1, Math.max(0, forward))
-  const braking = brake || forward < 0
+  // Pulling back brakes first. Once stopped, the rider walks the bike backwards, engine or not.
+  const backing = forward < 0 && !brake && rideable.occupied && rideable.speed <= 0.05
+  const braking = brake || (forward < 0 && !backing) || (pedal > 0 && rideable.speed < 0)
   const powered = rideable.occupied && (rideable.id === 'bicycle' || rideable.ignition)
-  const speedRatio = rideable.speed / profile.speedLimit
+  const speedRatio = Math.abs(rideable.speed) / profile.speedLimit
   const targetSpeed = powered ? pedal * profile.speedLimit : 0
   const acceleration = braking ? -profile.brake
     : rideable.speed < targetSpeed ? profile.acceleration * (1 - 0.64 * speedRatio)
       : -profile.rollingDrag
-  rideable.speed = braking ? Math.max(0, rideable.speed + acceleration * dt)
+  rideable.speed = backing ? Math.max(profile.reverse * Math.max(-1, forward), rideable.speed - 2.6 * dt)
+    : rideable.speed < 0 ? Math.min(0, rideable.speed + (braking ? profile.brake : 2.6) * dt)
+    : braking ? Math.max(0, rideable.speed + acceleration * dt)
     : acceleration > 0 ? Math.min(targetSpeed, rideable.speed + acceleration * dt)
       : Math.max(targetSpeed, rideable.speed + acceleration * dt)
 
@@ -90,19 +94,20 @@ export function stepRideable(
     x: rideable.x + Math.sin(heading) * travel,
     z: rideable.z + Math.cos(heading) * travel,
   }
-  rideable.blocked = travel > 0 && !fits(pose)
+  // Something may have been parked on top of the bike: then it may creep out in either direction.
+  rideable.blocked = travel !== 0 && !fits(pose) && (Math.abs(rideable.speed) > 1.5 || fits(rideable))
   if (rideable.blocked) rideable.speed = 0
   else {
     Object.assign(rideable, pose)
-    rideable.distance += travel
+    rideable.distance += Math.abs(travel)
     rideable.wheelAngle = (rideable.wheelAngle + travel / profile.wheelRadius) % (2 * Math.PI)
-    if (rideable.id === 'bicycle' && pedal > 0 && !braking) {
+    if (rideable.id === 'bicycle' && pedal > 0 && !braking && travel > 0) {
       rideable.crankAngle = (rideable.crankAngle + travel * 1.75) % (2 * Math.PI)
     }
   }
   const lean = Math.min(profile.maxLean, Math.max(-profile.maxLean, -Math.atan(yawRate * rideable.speed / 9.81)))
   rideable.lean += (lean - rideable.lean) * (1 - Math.exp(-dt * 7))
-  const rpm = rideable.ignition ? Math.min(7000, 1100 + rideable.speed * 260 + (braking ? 0 : pedal * 1700)) : 0
+  const rpm = rideable.ignition ? Math.min(7000, 1100 + Math.max(0, rideable.speed) * 260 + (braking ? 0 : pedal * 1700)) : 0
   rideable.rpm += (rpm - rideable.rpm) * (1 - Math.exp(-dt * 6))
 }
 

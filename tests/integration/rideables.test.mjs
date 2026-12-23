@@ -12,7 +12,7 @@ const run = (rideable, throttle, steering = 0, brake = false, fits = clear, fram
   for (let i = 0; i < frames; i++) stepRideable(rideable, 0.05, throttle, steering, brake, fits)
 }
 
-test('bicycle pedals, leans and brakes without a motor or a reverse gear', () => {
+test('bicycle pedals, leans and brakes without a motor, and can be walked backwards', () => {
   const bicycle = makeRideable('bicycle', origin)
   run(bicycle, 1)
   assert.equal(bicycle.distance, 0)
@@ -23,10 +23,29 @@ test('bicycle pedals, leans and brakes without a motor or a reverse gear', () =>
   assert.ok(bicycle.wheelAngle > 0 && bicycle.crankAngle > 0)
   assert.equal(bicycle.rpm, 0)
   run(bicycle, 0, 0, true)
-  const stopped = bicycle.distance
+  const { x, z, yaw } = bicycle
   run(bicycle, -1)
+  assert.equal(bicycle.speed, -rideableProfiles.bicycle.reverse)
+  assert.ok((bicycle.x - x) * Math.sin(yaw) + (bicycle.z - z) * Math.cos(yaw) < -3, 'it moved back')
+  run(bicycle, 0)
   assert.equal(bicycle.speed, 0)
-  assert.equal(bicycle.distance, stopped)
+})
+
+test('a bike that has run into something can back out and ride on', () => {
+  for (const id of ['bicycle', 'motorcycle']) {
+    const bike = makeRideable(id, origin), wall = pose => pose.z < 5
+    setRideableOccupied(bike, true)
+    run(bike, 1, 0, false, wall)
+    assert.ok(bike.blocked && bike.speed === 0)
+    run(bike, -1, 0, false, wall, 60)
+    assert.ok(bike.z < 3 && bike.speed < 0)
+    run(bike, 1, 1, false, wall, 20)
+    assert.ok(bike.speed > 0 && !bike.blocked)
+    // Covered by something that wasn't there before, it creeps out instead of being trapped.
+    const covered = pose => pose.z > 40
+    run(bike, -1, 0, false, covered, 60)
+    assert.ok(bike.speed < 0 && !bike.blocked)
+  }
 })
 
 test('motorcycle ignition and braking are independent of the bicycle location', () => {

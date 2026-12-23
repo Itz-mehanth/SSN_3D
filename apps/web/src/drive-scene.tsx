@@ -196,6 +196,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const vehicles = useRef(controls.current.rideables ?? startingRideables)
   const occupied = useRef<VehicleId>('car')
   const state = useRef<DriveState>(null)
+  useEffect(() => { if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { ssnDrive: { vehicles, occupied, walking, walker, car: state, controls, live, multiplayer } }) })
   const steerInput = useRef(0)
   const clock = useRef(0)
   const lastCamera = useRef(0)
@@ -401,7 +402,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       car.speed = 0
     } else if (rideable) {
       const profile = rideableProfiles[rideable.id]
-      const previous = rideable.speed
+      const previous = Math.abs(rideable.speed)
+      if (rideable.id === 'motorcycle' && !rideable.ignition && throttle > 0) { rideable.ignition = true; feedback('mount') }
       for (let step=0;step<steps;step++) stepRideable(rideable,dt/steps,throttle,steering,actions.has('brake') || actions.has('handbrake'),
         pose => vehicleFootprint(pose, profile.width, profile.length,
           (x,z) => walkFits(x,z) && bikeAccess(x,z) && outsideVehicles(x,z,rideable.id) && clearOfTraffic(x,z,rideable.x,rideable.z) &&
