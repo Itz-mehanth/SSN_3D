@@ -24,7 +24,8 @@ export function clockTower([x, z]: P2, sink: Sink) {
     const y = terraceHeight(level)
     for (let q = 0; q < 8; q++) {
       const a0 = q * Math.PI / 4 + gap / 2, a1 = (q + 1) * Math.PI / 4 - gap / 2
-      solid.ring(x, z, y + 0.3, inner, outer, a0, a1, soil, Surf.step, 0.3)
+      // The soil stops inside the kerb. Ending both at the same edge made the kerb flicker.
+      solid.ring(x, z, y + 0.3, inner, outer - 0.06, a0, a1, soil, Surf.step, 0.3)
       solid.ring(x, z, y + 0.34, outer - 0.12, outer, a0, a1, pale, Surf.concrete, 0.34)
       for (let r = inner + 0.4; r < outer - 0.2; r += 0.78) for (let a = a0 + 0.4 / r; a < a1; a += 0.78 / r) {
         beds.push({ species: r > outer - 1 ? 'hedge' : (Math.floor(a * 9) + q) % 3 ? 'croton' : 'flower', x: x + Math.cos(a) * r, y: y + 0.26, z: z + Math.sin(a) * r, height: 0.62, crown: 1.05 })

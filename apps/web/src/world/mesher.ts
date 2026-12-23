@@ -44,7 +44,9 @@ export class Mesher {
   /** Four corners in order; winding is corrected to face `n` when it is given. */
   quad(a: V3, b: V3, c: V3, d: V3, color: V3, surf: SurfId = Surf.plaster, n?: V3, shade: [number, number, number, number] = [1, 1, 1, 1], uv?: [number, number, number, number]) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+    // From the diagonals, so a quad folded into a triangle still knows which way it faces.
+    const px = c[0] - a[0], py = c[1] - a[1], pz = c[2] - a[2], qx = d[0] - b[0], qy = d[1] - b[1], qz = d[2] - b[2]
+    let nx = py * qz - pz * qy, ny = pz * qx - px * qz, nz = px * qy - py * qx
     const length = Math.hypot(nx, ny, nz) || 1
     nx /= length; ny /= length; nz /= length
     const flip = n ? nx * n[0] + ny * n[1] + nz * n[2] < 0 : false
