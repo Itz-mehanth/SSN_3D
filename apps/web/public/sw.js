@@ -1,16 +1,24 @@
 const CACHE='ssn-world-pwa-v2';
 self.addEventListener('install',event=>{event.waitUntil(self.skipWaiting())});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('ssn-world-pwa-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})())});
+// The network's answer goes to the page at once and is stored afterwards. A full or slow disk must never hold up a visitor.
+const store=(event,key,response)=>event.waitUntil((async()=>{try{await (await caches.open(CACHE)).put(key,response)}catch{/* No room: the site works without it. */}})());
+const find=(key,patience)=>Promise.race([caches.open(CACHE).then(cache=>cache.match(key)),new Promise(done=>setTimeout(done,patience))]).catch(()=>undefined);
 self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url);
  if(url.pathname.startsWith('/capture/'))return;
  if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('range'))return;
  if(req.mode==='navigate'){
   const shell=/^\/ar(\/|$)/.test(url.pathname)?'/__ar_shell__':'/__app_shell__';
-  event.respondWith((async()=>{const cache=await caches.open(CACHE);try{const response=await fetch(req);if(response.ok)await cache.put(shell,response.clone());return response}catch{return await cache.match(shell)||await cache.match('/__app_shell__')||new Response('SSN World is offline. Connect to the internet for your first visit.',{headers:{'Content-Type':'text/plain'}})}})());return;
+  event.respondWith((async()=>{try{const response=await fetch(req);if(response.ok)store(event,shell,response.clone());return response}catch{return await find(shell,3000)||await find('/__app_shell__',3000)||new Response('SSN World is offline. Connect to the internet for your first visit.',{headers:{'Content-Type':'text/plain'}})}})());return;
  }
  if(!/^\/(assets|world|world-art|vehicles|characters|brand|splash|voices)\//.test(url.pathname)&&!/^\/ar\/(campus\.glb|life\.json|night\.webp)$/.test(url.pathname))return;
- event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(req);if(cached&&url.pathname.startsWith('/assets/'))return cached;try{const response=await fetch(req);if(response.ok&&!response.headers.get('content-type')?.includes('text/html')){try{await cache.put(req,response.clone())}catch{}}return response}catch{return cached||Response.error()}})());
+ event.respondWith((async()=>{
+  // Files in /assets/ have their content in their name, so a stored one is always right.
+  if(url.pathname.startsWith('/assets/')){const cached=await find(req,700);if(cached)return cached}
+  try{const response=await fetch(req);if(response.ok&&!response.headers.get('content-type')?.includes('text/html'))store(event,req,response.clone());return response}
+  catch{return await find(req,3000)||Response.error()}
+ })());
 });
 
 // Notifications. What arrives was written by the team or says that a friend came in; either way it only ever opens this site.

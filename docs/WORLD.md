@@ -83,7 +83,7 @@ After the loading screen the campus draws itself as a blueprint, its buildings r
 
 ## Clips and photos
 
-The red dot, or V, saves an upright 720 x 1280 clip with the campus address on it (`clip.ts`, `keepsake.tsx`, `souvenir.ts`). Computers film all the time on Balanced and High, and hand over the last 8 to 16 seconds; filming stops by itself if it costs more than 2.5 ms a frame. Phones film from the tap, for up to 15 seconds. Clips are made in the browser and never uploaded. The MP4 packer is only downloaded when somebody saves a clip.
+The red dot, or V, saves an upright 720 x 1280 clip with the campus address on it (`clip.ts`, `keepsake.tsx`, `souvenir.ts`). Computers that run at 40 frames a second or better film all the time on Balanced and High, and hand over the last 8 to 16 seconds. It stops by itself if the frame rate drops below 28 or if filming costs more than 2.5 ms a frame. Phones film from the tap, for up to 15 seconds. Clips are made in the browser and never uploaded. The MP4 packer is only downloaded when somebody saves a clip.
 
 ## The logo and the link preview
 

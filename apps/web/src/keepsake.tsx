@@ -18,6 +18,8 @@ export function Filming({ press, keep, place, onState, onDone, onError }: { pres
   const now = useRef({ place, onState, onDone, onError })
   now.current = { place, onState, onDone, onError }
   const camera = useRef<{ film: Camera; keeps: boolean; sound: typeof speaker.current } | null>(null)
+  /** Filming all the time is only for computers that have been running smoothly, and it ends if they stop. */
+  const pace = useRef({ from: 0, frames: 0, smooth: false })
   const tooSlow = useRef(false), busy = useRef(false), handled = useRef(press)
 
   const kit = useMemo(() => {
@@ -43,17 +45,25 @@ export function Filming({ press, keep, place, onState, onDone, onError }: { pres
 
   useEffect(() => {
     const stop = addAfterEffect(() => {
-      const held = camera.current
+      const held = camera.current, p = pace.current, time = performance.now()
       if (busy.current) return
+      if (keep && ++p.frames === 120) {
+        const each = (time - p.from) / 120
+        p.smooth = each < 25
+        if (each > 36 && held?.keeps) { tooSlow.current = true; kit.close() }
+        p.frames = 0
+      }
+      if (p.frames === 0 || !p.from) p.from = time
+      if (camera.current !== held) return
       if (held) {
         // Sound that was switched on or off since needs a fresh start; a clip somebody is filming carries on without it.
         if (held.keeps && held.sound !== speaker.current) { kit.close(); return }
         held.film.film(gl.domElement)
         if (held.keeps && held.film.cost > 2.5) { tooSlow.current = true; kit.close() }
         else if (!held.keeps && held.film.length >= LONGEST_S) void kit.finish()
-      } else if (keep && !tooSlow.current && !document.hidden) try { kit.open(true) } catch { tooSlow.current = true }
+      } else if (keep && p.smooth && !tooSlow.current && !document.hidden) try { kit.open(true) } catch { tooSlow.current = true }
     })
-    const hide = () => { if (!document.hidden || !camera.current) return; if (camera.current.keeps) kit.close(); else void kit.finish() }
+    const hide = () => { pace.current = { from: 0, frames: 0, smooth: false }; if (!document.hidden || !camera.current) return; if (camera.current.keeps) kit.close(); else void kit.finish() }
     document.addEventListener('visibilitychange', hide)
     return () => { stop(); document.removeEventListener('visibilitychange', hide) }
   }, [gl, keep, kit])
