@@ -43,8 +43,8 @@ export class Camera {
 
   /** Seconds that could be saved now. */
   get length() { return this.tapes[0] ? (performance.now() - this.tapes[0].from) / 1000 : 0 }
-  /** Milliseconds each filmed frame costs the page. */
-  get cost() { return this.frames ? this.spent / this.frames : 0 }
+  /** Milliseconds each filmed frame costs the page, once there are enough to tell. The first are always slow. */
+  get cost() { return this.frames > 90 ? this.spent / (this.frames - 30) : 0 }
 
   start(keep = false) { this.rolling = keep; if (!this.tapes.length) this.load() }
 
@@ -64,8 +64,7 @@ export class Camera {
     cover(this.pen, from)
     // Low enough to clear the names and buttons that Instagram and WhatsApp put over a video.
     sign(this.pen, this.place(), 46, 150, 76)
-    this.spent += performance.now() - now
-    this.frames++
+    if (++this.frames > 30) this.spent += performance.now() - now
     if (this.rolling && now - this.tapes.at(-1)!.from > OVERLAP_S * 1000) {
       if (this.tapes.length > 1) this.discard(this.tapes.shift()!)
       this.load()

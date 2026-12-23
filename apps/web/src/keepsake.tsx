@@ -49,7 +49,7 @@ export function Filming({ press, keep, place, onState, onDone, onError }: { pres
         // Sound that was switched on or off since needs a fresh start; a clip somebody is filming carries on without it.
         if (held.keeps && held.sound !== speaker.current) { kit.close(); return }
         held.film.film(gl.domElement)
-        if (held.keeps && held.film.cost > 2.5 && held.film.length > 4) { tooSlow.current = true; kit.close() }
+        if (held.keeps && held.film.cost > 2.5) { tooSlow.current = true; kit.close() }
         else if (!held.keeps && held.film.length >= LONGEST_S) void kit.finish()
       } else if (keep && !tooSlow.current && !document.hidden) try { kit.open(true) } catch { tooSlow.current = true }
     })
