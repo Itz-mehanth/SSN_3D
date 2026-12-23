@@ -39,6 +39,20 @@ Chat lines are kept for three days so that reports can be checked, and then dele
 
 An invite looks like `/?meet=4-9c1f03ab52`: a room, and a mark made from the sender's id and the date. The mark can't be turned back into the id, is recognised only by someone already in that room, and stops working after the next day. Analytics removes it from every address. Six places in a full room are kept for invited friends. Someone who has blocked the sender is not taken to them. The code is in `multiplayer/invite.ts`.
 
+## News and notifications
+
+Visitors turn notifications on under Menu > News. Someone who does gets a row in `private.push_devices`, which no browser can read. Messages are encrypted for that one browser, so Google, Apple and Mozilla carry them without being able to read them.
+
+**Setting it up, once**
+
+1. Supabase > SQL Editor: paste all of `supabase/migrations/20261224_notifications.sql` and press Run. Six lines should say true.
+2. Supabase > Edge Functions > Deploy a new function > Via Editor. Name it `push`, replace the example with all of `supabase/functions/push/index.ts`, and deploy. Leave "Verify JWT" on. There are no secrets to add: the function makes its own sending key and keeps it in the database.
+3. SQL Editor: `select private.sender_code('Your name');`. On the site, open Menu > News > I run this site, and type the code. It works once, for 30 minutes. That browser can now send to everyone.
+
+**Who can send** is decided by `private.news_senders` and checked by the database each time, whatever the page shows. See them with `select * from private.news_senders;` and remove one with `delete from private.news_senders where name = 'Name';`. Clearing a browser's data also ends its access, and a new code brings it back. The limits are one message a minute and eight a day. A message can only open a page of this site.
+
+**Friend alerts** go only to accepted friends who asked for them, at most once in three hours for each friend. "Let my friends know when I arrive" turns them off for the person arriving.
+
 ## Riding together
 
 Anyone can get into a vehicle someone is driving, by walking up to it or from their card. Nothing is stored about it. A passenger's own browser says whose vehicle they are in, in the same signed messages as movement, and every browser works out the seats from them in the same way (`multiplayer/riding.ts`). The driver has the last word: *Ask to get out* on a passenger's card, blocking someone, or *Let other people ride with you* in the menu. A passenger can always get out.

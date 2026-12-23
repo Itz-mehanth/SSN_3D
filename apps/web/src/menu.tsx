@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import type { CampusData, Place } from './campus-scene'
 import { ControlsList } from './hud'
+import { NewsSection } from './news-section'
 import { issuesUrl, repoUrl, SourceLink } from './notice'
 import { rank, rupees, useGame } from './life/game'
 import { clock, jobList } from './life/jobs'
 
-export type MenuTab = 'settings' | 'places' | 'jobs' | 'controls' | 'about'
+export type MenuTab = 'news' | 'settings' | 'places' | 'jobs' | 'controls' | 'about'
 export type Challenge = { id: string; name: string; description: string; value: number; target: number }
-const tabs: [MenuTab, string][] = [['settings', 'Settings'], ['places', 'Places'], ['jobs', 'Jobs'], ['controls', 'Controls'], ['about', 'About']]
+const tabs: [MenuTab, string][] = [['news', 'News'], ['settings', 'Settings'], ['places', 'Places'], ['jobs', 'Jobs'], ['controls', 'Controls'], ['about', 'About']]
 
 function Choice<T extends string>({ label, value, options, onChange, note }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; note?: string }) {
   return <fieldset className="menu-choice"><legend>{label}</legend><div>{options.map(([id, name]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>{note && <p>{note}</p>}</fieldset>
@@ -38,6 +39,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
       <header><h2>{tabs.find(([id]) => id === tab)![1]}</h2><button type="button" className="ui-close" aria-label="Close menu" onClick={onClose}>×</button></header>
       <nav aria-label="Menu sections">{tabs.map(([id, name]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>{name}</button>)}</nav>
       <div className="menu-body">
+        {tab === 'news' && <NewsSection />}
         {tab === 'settings' && <>
           <Choice label="Time of day" value={lighting} onChange={onLighting} options={[['day', 'Morning'], ['sunset', 'Sunset'], ['night', 'Night']]} />
           <Choice label="Weather" value={weather} onChange={onWeather} options={[['changing', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain']]} note={driving ? undefined : 'Rain falls once you are walking or driving.'} />

@@ -195,3 +195,11 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Checked on a local Postgres with PostgREST and a small stand-in for Supabase's sign-in and realtime servers: 100 attempts to break the database rules, and a two-player run with a third client forging movement and chat. This is not the real Supabase service, so the live site still needs one check after the file is run.
 - Until `20261223_people_chat_and_safety.sql` is run in the Supabase SQL editor, the site shows Solo mode on purpose.
 - `npm audit`: nothing in what visitors download; four moderate findings in a build-only tool.
+
+## Opening, invites, clips and notifications (24 December 2026)
+
+- The campus builds itself on opening, invite links put friends next to each other, and clips and photos carry the campus address. See `docs/WORLD.md` and `docs/SAFETY.md`.
+- Checked in Chrome with a software renderer: the opening on Low and Balanced, day and night, upright and wide; invites with two players on one machine; clips and photos opened with ffprobe. On an Intel Iris Xe laptop, filming made no measurable difference to frame time.
+- Notifications: 71 checks against the real SQL on a local Postgres and the real function under Node, including attempts to read the phone list, take over a phone, send without permission and aim the server at another address. The section was used end to end in Chrome with Google's delivery service stood in for.
+- Not checked yet: a real notification on a real phone, and clips on an iPhone.
+- Until `20261224_notifications.sql` is run and the `push` function is deployed, the News section says notifications are being set up.

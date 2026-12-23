@@ -23,6 +23,7 @@ import {
   type ReportCategory,
 } from './social-service'
 import { asRide, rideName, type RideId } from '../rides'
+import { tellFriends } from '../news'
 import { judge, Stamina, type Blow, type BlowKind } from './clash'
 import { BOARDING_SPEED, MAX_REMOVED, seating, seats, turnRate, type Rider } from './riding'
 import {
@@ -355,7 +356,7 @@ export class MultiplayerManager {
     this.signer = signer
     if (!(await this.saveCard(signer))) { if (!this.disposed) this.scheduleReconnect(); return }
     this.blockedIds = await fetchBlockedIds(client, userId)
-    void this.refreshSocialGraph()
+    void this.refreshSocialGraph().then(() => { if (this.friends.length) tellFriends() })
     await client.realtime.setAuth()
     if (!this.disposed) this.joinRoom(this.invite && !this.inviteFull ? this.invite.room : this.homeRoom)
     this.emitSocial()

@@ -20,6 +20,7 @@ import { worldObstacles } from './world/world'
 import { moment, watchPlay } from './analytics'
 import { alwaysFilming, Filming, KeepsakeCard, PhotoCapture, type Filmed, type Keepsake } from './keepsake'
 import { canRecord } from './clip'
+import { alertState, keepFresh, loadNews, unread, useNews } from './news'
 import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
 import { SocialHud, type SocialPanel } from './multiplayer/social-hud'
 import { WardrobeModal } from './multiplayer/wardrobe-modal'
@@ -125,6 +126,15 @@ export function CampusApp() {
   /** Clips: presses of the button, what the camera is doing, and the picture or clip that is ready. */
   const [clipPress,setClipPress]=useState(0)
   const [filmed,setFilmed]=useState<Filmed>('idle')
+  const news=useNews(), newsDot=unread(news)
+  const [askAlerts,setAskAlerts]=useState(false)
+  useEffect(()=>{
+    const idle=window.setTimeout(()=>{void loadNews();void keepFresh()},4000)
+    // Tapping a notification while the campus is already open brings up the news here instead of loading it all again.
+    const told=(event:MessageEvent)=>{if((event.data as {ssnNews?:boolean})?.ssnNews){void loadNews();openMenuRef.current('news')}}
+    navigator.serviceWorker?.addEventListener('message',told)
+    return ()=>{clearTimeout(idle);navigator.serviceWorker?.removeEventListener('message',told)}
+  },[])
   const [keepsake,setKeepsake]=useState<Keepsake|null>(null)
   const onClipError=useCallback(()=>setPhotoError('That clip could not be made. Try once more.'),[])
   useEffect(()=>{if(!photoError)return;const timer=window.setTimeout(()=>setPhotoError(''),5000);return ()=>clearTimeout(timer)},[photoError])
@@ -174,6 +184,7 @@ export function CampusApp() {
       catch { setExpanded(true) }
     }
   }
+  const openMenuRef = useRef<(tab: MenuTab) => void>(() => {})
   const mapRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0, startOnFoot: new URLSearchParams(window.location.search).has('meet') })
@@ -387,6 +398,16 @@ export function CampusApp() {
   }, [driving, socialSuspended])
   useEffect(() => { driveControls.current.ride = ride; saveRide(ride) }, [ride])
   useEffect(() => driving ? watchPlay() : undefined, [driving])
+  // Offered once, after five minutes on the ground, and only where it can work.
+  useEffect(() => {
+    if (!driving) return
+    const timer = window.setTimeout(() => {
+      try { if (localStorage.getItem('ssn-asked-alerts')) return } catch { return }
+      void alertState().then((state) => setAskAlerts(state === 'off'))
+    }, 300_000)
+    return () => clearTimeout(timer)
+  }, [driving])
+  const askedAlerts = () => { setAskAlerts(false); remember('ssn-asked-alerts', '1') }
   useEffect(() => { if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [error])
   // People only join the live campus once they step into it, which keeps accounts and connections to those who play.
   const [peace, setPeaceShown] = useState(() => multiplayer.getPeace())
@@ -408,6 +429,7 @@ export function CampusApp() {
     input.keys.clear(); input.touches.clear(); input.stick = undefined; input.steer = undefined; input.sprint = sprintLock.current
   }
   function openMenu(tab: MenuTab) { calm(); setSettingsTab(tab); setSettingsOpen(true) }
+  openMenuRef.current = openMenu
   function explore(onFoot: boolean, place?: Place) {
     audio.start()
     driveControls.current.startOnFoot = onFoot
@@ -605,6 +627,10 @@ export function CampusApp() {
                 onPanelChange={setSocialPanel}
                 suspended={socialSuspended}
                 driving={driving}
+                unread={newsDot}
+                askAlerts={askAlerts&&news.ready}
+                onOpenNews={() => { askedAlerts(); openMenu('news') }}
+                onSkipAlerts={askedAlerts}
               />
             {(wardrobeOpen || onboarding) && (
               <WardrobeModal
@@ -623,7 +649,7 @@ export function CampusApp() {
                 }}
               />
             )}
-            <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+            <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>{driving&&newsDot&&<span className="ssn-dot"/>}</button>
             {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} company={company} sound={audio.enabled} sprint={sprintEnabled} filmed={canRecord()?filmed:undefined} travelled={travelled}
               target={guide && guideDistance !== null ? { place: guide, distance: guideDistance, angle: guideAngle, job: guide === jobGoal } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}

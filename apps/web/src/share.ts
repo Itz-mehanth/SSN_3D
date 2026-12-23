@@ -23,3 +23,6 @@ export async function copyText(text: string): Promise<boolean> {
   box.remove()
   return done
 }
+
+/** Links come from our own database, which allows only pages of this site; this checks it once more. */
+export const ownPage = (link: string) => { try { const url = new URL(link, location.origin); return url.origin === location.origin && link.startsWith('/') ? url.pathname + url.search : '/' } catch { return '/' } }

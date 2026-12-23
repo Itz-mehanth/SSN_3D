@@ -20,6 +20,10 @@ export function SocialHud({
   onPanelChange,
   suspended,
   driving,
+  unread,
+  askAlerts,
+  onOpenNews,
+  onSkipAlerts,
 }: {
   manager: MultiplayerManager
   mpSnapshot: MultiplayerSnapshot
@@ -31,6 +35,11 @@ export function SocialHud({
   onPanelChange: (panel: SocialPanel) => void
   suspended: boolean
   driving: boolean
+  unread: boolean
+  /** Time to offer notifications to someone who has been enjoying themselves for a while. */
+  askAlerts: boolean
+  onOpenNews: () => void
+  onSkipAlerts: () => void
 }) {
   const hud = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -179,6 +188,12 @@ export function SocialHud({
         <button type="button" className="ssn-close-btn" aria-label="Close" onClick={() => { setAlone('told'); manager.dismissMeeting() }}>×</button>
       </div>}
 
+      {driving && !panel && !selectedPlayerId && !social.meeting && alone !== 'yes' && askAlerts && <div className="ssn-meet" role="status">
+        <span>Want to know when something happens on the campus?</span>
+        <button type="button" onClick={onOpenNews}>Turn on alerts</button>
+        <button type="button" className="ssn-close-btn" aria-label="Close" onClick={onSkipAlerts}>×</button>
+      </div>}
+
       <div className="ssn-social-bar" aria-label="Social controls">
         {mpSnapshot.status !== 'offline' && <button
           type="button"
@@ -239,6 +254,11 @@ export function SocialHud({
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/></svg>
           </button>
         )}
+
+        {!driving && <button type="button" className="ssn-social-icon" aria-label={unread ? 'News, something new' : 'News and notifications'} title="News and notifications" onClick={onOpenNews}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}><path d="M6 9.5a6 6 0 0 1 12 0c0 5.5 2 7 2 7H4s2-1.5 2-7M10 20a2.2 2.2 0 0 0 4 0" /></svg>
+          {unread && <span className="ssn-dot" />}
+        </button>}
 
         <button
           type="button"
