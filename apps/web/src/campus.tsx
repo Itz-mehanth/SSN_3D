@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { WebGLRenderer } from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CampusScene, type CampusData, type MapView, type Place } from './campus-scene'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
@@ -102,13 +103,24 @@ function CampusSplash({ready,error,loaded,onDone}:{ready:boolean;error:boolean;l
   return null
 }
 
-/** Browsers without WebGL 2 get an explanation instead of a blank page. */
-class GraphicsBoundary extends Component<{children:ReactNode;onError:()=>void},{failed:boolean}>{
+type Trouble='no-3d'|'crashed'
+/** Hands an error in the 3D scene to the page, which tries again more gently before it gives up. */
+class GraphicsBoundary extends Component<{children:ReactNode;onError:(error:unknown)=>void},{failed:boolean}>{
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
-  componentDidCatch(){this.props.onError()}
-  render(){return this.state.failed?<div className="map-message" role="alert">The campus could not start 3D graphics here. Turn on hardware acceleration in your browser settings, or open this page on another device.</div>:this.props.children}
+  componentDidCatch(error:unknown){this.props.onError(error)}
+  render(){return this.state.failed?null:this.props.children}
 }
+/** Phones short of memory can refuse the first request for a 3D surface and grant a plainer one. */
+function createRenderer(options:object){
+  try{return new WebGLRenderer({...options,antialias:true,powerPreference:'high-performance'})}
+  catch{return new WebGLRenderer({...options,antialias:false,powerPreference:'default'})}
+}
+const canDraw=()=>{try{const gl=document.createElement('canvas').getContext('webgl2');gl?.getExtension('WEBGL_lose_context')?.loseContext();return Boolean(gl)}catch{return false}}
+/** An error's own words, cut down to a few that are safe to count. */
+const inShort=(error:unknown)=>String(error instanceof Error?error.message:error).toLowerCase().replace(/https?:\S+/g,'').replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||'unknown'
+let leavingPage=false
+if(typeof window!=='undefined'){addEventListener('pagehide',()=>{leavingPage=true});addEventListener('pageshow',()=>{leavingPage=false})}
 
 export function CampusApp() {
   const [data, setData] = useState<CampusData>()
@@ -168,7 +180,9 @@ export function CampusApp() {
   const [renderEpoch,setRenderEpoch]=useState(0)
   const [worldReady,setWorldReady]=useState(false)
   const onWorldReady=useCallback(()=>setWorldReady(true),[])
-  const [unsupported,setUnsupported]=useState(false)
+  const [trouble,setTrouble]=useState<Trouble>()
+  const unsupported=Boolean(trouble)
+  const failures=useRef(0)
   const pinHost=useRef<HTMLDivElement>(null)
   const [contextLost,setContextLost]=useState(false)
   const activeGraphicsCanvas=useRef<HTMLCanvasElement|null>(null)
@@ -176,6 +190,16 @@ export function CampusApp() {
   useEffect(()=>()=>{activeGraphicsCanvas.current=null;if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)},[])
   const recoverGraphics=()=>{setQuality('low');setAutoTier('low');setContextLost(false);setRenderEpoch(v=>v+1)}
   const effectiveQuality=quality==='auto'?autoTier:quality
+  const onGraphicsError=(error:unknown)=>{
+    // Leaving the page cuts off whatever was still loading, and that is not a fault.
+    if(leavingPage)return
+    console.error(error)
+    if(++failures.current<=2){setAutoTier('low');if(quality!=='auto')setQuality('low');window.setTimeout(()=>setRenderEpoch(v=>v+1),failures.current*700);return}
+    const kind=canDraw()?'crashed':'no-3d'
+    moment(`/problem/${kind}${kind==='crashed'?`/${inShort(error)}`:''}`,'/problem/[kind]')
+    setTrouble(kind)
+  }
+  useEffect(()=>{if(worldReady&&failures.current)moment('/problem/started-on-second-try','/problem/[kind]')},[worldReady])
   useEffect(()=>{try{localStorage.setItem('ssn-graphics',quality)}catch{}},[quality])
   const [lighting,setLighting]=useState<'day'|'sunset'|'night'>(()=>{const t=new URLSearchParams(window.location.search).get('light');return t==='sunset'||t==='night'?t:'day'})
   const [sprintEnabled, setSprintEnabled] = useState(false)
@@ -224,7 +248,7 @@ export function CampusApp() {
         if (abort.signal.aborted) return
         setData(snapshot)
       } catch {
-        if (!abort.signal.aborted) setError(true)
+        if (!abort.signal.aborted && !leavingPage) setError(true)
       }
     }
     void loadMap()
@@ -361,7 +385,7 @@ export function CampusApp() {
   }, [driving, socialSuspended])
   useEffect(() => { driveControls.current.ride = ride; saveRide(ride) }, [ride])
   useEffect(() => driving ? watchPlay() : undefined, [driving])
-  useEffect(() => { if (unsupported) moment('/problem/no-3d', '/problem/[kind]'); else if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [unsupported, error])
+  useEffect(() => { if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [error])
   useEffect(() => { if (driving && mpSnapshot.players.length) moment('/met-someone') }, [driving, mpSnapshot.players.length])
   useEffect(() => { if (photoMode) moment('/photo') }, [photoMode])
   useEffect(() => { if (!driving) setTravelled(false); else if (drive.distance > 45) setTravelled(true) }, [driving, drive.distance])
@@ -504,7 +528,7 @@ export function CampusApp() {
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom} data-mode={driving ? drive.mode : undefined} data-vehicle={driving ? drive.vehicle : undefined} data-player-position={driving ? drive.position?.join(",") : undefined} data-player-yaw={driving ? drive.yaw : undefined} data-walk-heading={driving ? drive.walkHeading : undefined} data-rideables={driving && drive.rideables ? JSON.stringify(drive.rideables) : undefined}>
             {data ? (
-              <GraphicsBoundary key={'boundary-'+renderEpoch} onError={()=>setUnsupported(true)}><Canvas key={'world-'+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
+              <GraphicsBoundary key={'boundary-'+renderEpoch} onError={onGraphicsError}><Canvas key={'world-'+renderEpoch} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} onCreated={({gl,invalidate})=>{
                   const canvas=gl.domElement
                   activeGraphicsCanvas.current=canvas
                   if(graphicsLossTimer.current!==null)clearTimeout(graphicsLossTimer.current)
@@ -523,7 +547,7 @@ export function CampusApp() {
                     setContextLost(false)
                     invalidate()
                   })
-                }} shadows={effectiveQuality==='low'?false:'percentage'} gl={{ antialias:true, powerPreference:'high-performance' }}
+                }} shadows={effectiveQuality==='low'?false:'percentage'} gl={createRenderer}
                 frameloop="always" dpr={effectiveQuality==='low'?[0.7,1]:effectiveQuality==='ultra'?[1,2]:[1,1.5]}
                 camera={{ near: 1, far: 7000, fov: 42, position: [760, 330, 120] }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
@@ -536,7 +560,11 @@ export function CampusApp() {
                 {showPerformance && <PerformanceMonitor continuous onReport={setMetrics}/>}
               </Canvas></GraphicsBoundary>
             ) : <div className="map-message" role={error ? 'alert' : 'status'}>
-              {error ? 'The campus snapshot could not be loaded.' : 'Loading campus map…'}
+              {error ? <><p>The campus did not finish loading. Check your connection.</p><button className="ui-primary" onClick={()=>location.reload()}>Try again</button></> : 'Loading campus map…'}
+            </div>}
+            {trouble && <div className="map-message" role="alert">
+              <p>{trouble==='no-3d'?'This browser would not start 3D graphics. On an iPhone, Lockdown Mode turns them off. On a computer, look for hardware acceleration in the browser settings.':'The campus stopped while it was starting. Closing other tabs usually frees enough memory.'}</p>
+              <button className="ui-primary" onClick={()=>{failures.current=0;setTrouble(undefined);setRenderEpoch(v=>v+1)}}>Try again</button>
             </div>}
             {contextLost && <div role="alert" style={{position:'absolute',top:'35%',left:'50%',transform:'translateX(-50%)',zIndex:80,background:'#fff',color:'#16243a',padding:18,borderRadius:16,width:'min(300px,80%)',boxShadow:'0 8px 30px #0003'}}><strong>Graphics interrupted</strong><p>Restart the 3D renderer in Low graphics mode.</p><button onClick={recoverGraphics}>Restart graphics</button></div>}
             {photoMode && <div className="photo-bar"><button className="ui-quiet" onClick={()=>setPhotoMode(false)}>Done</button><button className="ui-primary" onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}}>Save photo</button>{photoError&&<span role="alert">{photoError}</span>}</div>}

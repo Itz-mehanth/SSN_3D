@@ -179,3 +179,9 @@ Standalone `/capture/` app with local IndexedDB photos and measurements, permiss
 ### Capture field guide and UI refresh
 
 Reworked the standalone survey app with high-contrast mobile-first styling, compact sensor/camera controls, a live contextual hint overlay, subject-specific missing-view suggestions, and a dedicated field guide with a copyable external live-assistant prompt. Updated the scoped service-worker cache to v2; IndexedDB name and schema unchanged. Five capture unit tests and static element-ID/cache-asset checks passed. Actual mobile browser visual QA remains pending because the selected executor has no working local Chromium executable.
+
+## Speed at night, in AR, and phones that could not start (23 December 2026)
+
+- Night: frame time at street level on Low, 412 x 860, software renderer: 862 ms before, 646 ms now, against 626 ms by day. All live lamps are gone; `world/night.ts` paints them into one map.
+- AR: 398 to 407 ms a frame before, 307 to 313 ms now, and 75,000 triangles instead of 109,000. Buildings and landmarks are unchanged. These are software timings, so a real phone still has to confirm them.
+- Two iPhone visits were counted as unable to start 3D. The cause is not known. The site runs in WebKit 2.44 and 2.52 (Linux builds of Safari's engine, close to iOS 17 and 26), so it is probably memory or a browser setting on those phones. The page now retries twice on the lightest settings, asks for a plainer 3D surface if the first is refused, and records what went wrong.

@@ -67,7 +67,8 @@ Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 | `/ar/`, `/ar/opened/webxr`, `/ar/placed` | AR page, camera opened, model put down |
 | `/ar/speed/smooth`, `okay` or `slow` | How well a phone keeps up in AR: 27 frames a second or more, 20 or more, or fewer |
 | `/speed/smooth`, `/speed/okay`, `/speed/slow` | 50 or more, 28 to 50, or fewer frames a second on the ground |
-| `/problem/no-3d`, `/problem/did-not-load`, `/problem/ar-did-not-start` | Visitors it failed for |
+| `/problem/no-3d`, `/problem/did-not-load`, `/problem/ar-did-not-start` | Visitors it failed for: no 3D in the browser, files that never arrived, AR that would not open |
+| `/problem/crashed/…`, `/problem/started-on-second-try` | The scene stopped while starting, with a few words of the error; and visits saved by the automatic retry |
 
 Nothing is sent from localhost or with `?debug`. Everything in a link except `ref` and `utm_` tags is removed first.
 

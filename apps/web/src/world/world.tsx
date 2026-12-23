@@ -34,8 +34,10 @@ let cache: { quality: boolean; promise: Promise<Assets> } | null = null
 export function loadWorld(compact: boolean) {
   if (cache?.quality === compact) return cache.promise
   const loader = new TextureLoader()
+  /** Campus Wi-Fi drops requests, so every file gets three chances. */
+  const again = async <T,>(work: () => Promise<T>): Promise<T> => { for (let n = 1; ; n++) try { return await work() } catch (error) { if (n === 3) throw error; await new Promise((r) => setTimeout(r, n * 800)) } }
   const texture = async (file: string, repeat: boolean, color = false) => {
-    const t = await loader.loadAsync(base + file)
+    const t = await again(() => loader.loadAsync(base + file))
     t.colorSpace = color ? SRGBColorSpace : NoColorSpace
     if (repeat) t.wrapS = t.wrapT = RepeatWrapping
     t.anisotropy = compact ? 2 : 8
@@ -43,7 +45,7 @@ export function loadWorld(compact: boolean) {
   }
   let arrived = 0
   const count = <T,>(promise: Promise<T>) => promise.then((value) => { splashStep(38 + ++arrived / 9 * 40); return value })
-  const get = async (file: string) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r }
+  const get = (file: string) => again(async () => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r })
   const promise = Promise.all([
     count(get('world/phase-1/world.json').then((r) => r.json() as Promise<WorldData>)),
     count(get('world/phase-1/forest.bin').then((r) => r.arrayBuffer()).then((b) => new Int16Array(b))),
