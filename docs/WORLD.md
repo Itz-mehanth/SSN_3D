@@ -71,6 +71,12 @@ Nothing is sent from localhost or with `?debug`. Everything in a link except `re
 
 The markup, styles and first paint live in `apps/web/index.html`, so it appears before any script loads. `splash.ts` feeds it real progress. Its picture is rendered from this same campus: `scripts/art/splash/render.sh` exports the clock tower, trees and student, path-traces them in Blender, and writes `apps/web/public/splash/`. The SSN lettering comes from `scripts/art/make-splash.py`.
 
+## The logo and the link preview
+
+The mark is the clock tower as it stands: two blades with a gap between them, one in sun and one in shade, in the pool on the red walk. `scripts/art/brand/mark.py` draws it, and `npm run brand:build` turns it into phone and browser icons.
+
+The picture people see when the link is shared (`apps/web/public/brand/preview.jpg`) is ray-traced from this same campus: the real buildings, trees, road and vehicles, with the letters SSN added. The letters are not in the walkable campus. `scripts/art/brand/render.sh` rebuilds it in about 25 minutes.
+
 ## Change a building
 
 Edit its entry in `data/campus/world-extras.json`, then run `npm run data:normalize`.

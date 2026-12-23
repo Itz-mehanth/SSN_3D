@@ -1,10 +1,15 @@
-# SSN World
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/logo-white.svg" />
+    <img src="apps/web/public/brand/logo.svg" alt="SSN World" height="72" />
+  </picture>
+</h1>
+
+[![Giant letters reading SSN stand among the campus trees beside the clock tower](apps/web/public/brand/preview.jpg)](https://ssn-3d.vercel.app/)
 
 **Explore SSN College of Engineering as an interactive, geographically grounded 3D campus.**
 
 [Live demo](https://ssn-3d.vercel.app/) · [Roadmap](#roadmap) · [Contributor TODO](TODO.md) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
-
-![The promenade and clock tower from the opening view](reports/visual-qa/world-home.jpg)
 
 SSN World is a student-led digital twin project for the SSN campus in Kalavakkam, Tamil Nadu. Our goal is a recognizable, navigable, realistic campus that runs directly in a browser, including on mobile devices. This is an independent project, not an official survey or college navigation service.
 
@@ -29,6 +34,8 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
 
 ### Campus world
+
+![The promenade and clock tower from the opening view](reports/visual-qa/world-home.jpg)
 
 The campus is generated in the browser from the mapped footprints: window bays, parapets, roofs, solar rows, kerbs, lamps, lawns and about 15,000 plants. How it works, what is measured and what is estimated: [docs/WORLD.md](docs/WORLD.md).
 

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "SSN World — Campus Reimagined",
+  "name": "SSN World",
   "short_name": "SSN World",
-  "description": "Explore SSN campus in an interactive 3D world.",
+  "description": "Walk, drive and explore the SSN campus in 3D.",
   "start_url": "/?view=drive",
   "scope": "/",
   "display": "standalone",
@@ -20,6 +20,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

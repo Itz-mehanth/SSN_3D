@@ -74,7 +74,7 @@ export function Landing({ places, focus, lighting, overview, onLighting, onSelec
     <div className="campus-landing">
       <header>
         <button type="button" className="landing-brand" onClick={onAbout}>
-          <strong>SSN World</strong><span>Kalavakkam, Chennai</span>
+          <img src={`${import.meta.env.BASE_URL}brand/mark.svg`} width="42" height="42" alt="" /><strong>SSN World</strong><span>Kalavakkam, Chennai</span>
         </button>
         <div className="landing-tags"><SourceLink /><DevelopmentTag onOpen={onNotice} /></div>
       </header>

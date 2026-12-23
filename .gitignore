@@ -23,7 +23,6 @@ references/architecture/
 references/landscape/
 docs/local-reference-kit/
 
-apps/web/public/brand/social-preview.png
 
 # Private SSN Capture data — keep exports outside the repo
 /private-capture/
@@ -35,5 +34,5 @@ ssn-capture-*.zip
 .env.local
 
 
-apps/web/public/brand/icon-192.png
-apps/web/public/brand/icon-512.png
+apps/web/public/brand/icon-*.png
+__pycache__/
