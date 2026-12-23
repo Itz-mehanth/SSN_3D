@@ -3,6 +3,7 @@ import type { Object3D } from 'three'
 import { ensureAnonymousSession, getSupabaseClient } from './supabase-client'
 import { enterCampus, hasCompletedOnboarding, markOnboardingCompleted } from './profiles'
 import { Directory, Signer, genuine, playerId, readEnvelope } from './identity'
+import { markOf, readInvite, sentBy } from './invite'
 import {
   BLOCKED_STORAGE_KEY,
   MUTED_STORAGE_KEY,
@@ -52,6 +53,8 @@ import {
 const BUDGET = Math.max(20, Number(import.meta.env.VITE_REALTIME_BUDGET) || 80)
 const ROOM_SIZE = Math.max(12, Math.min(40, Math.round(Math.sqrt(BUDGET / 0.55))))
 const ROOMS = 20 // the server's rules allow no others
+/** Places kept in a full room for people who were invited into it. */
+const GUESTS = 6
 const HEARTBEAT_MS = 10_000
 const STALE_PLAYER_MS = 45_000
 const CLEANUP_INTERVAL_MS = 3000
@@ -71,6 +74,8 @@ export interface SocialSnapshot {
   mutedIds: string[]
   /** Something to tell the player once, such as a name the server refused. */
   notice: string | null
+  /** The friend whose link brought us here. */
+  meeting: { state: 'waiting' } | { state: 'here'; id: string; name: string } | null
 }
 
 /** Where a vehicle is and who may get in, whether it is ours or someone else's. */
@@ -96,6 +101,8 @@ export class MultiplayerManager {
   readonly vehicleObjects = new Map<string, Object3D>()
   /** Set by the player card; the drive scene acts on it. */
   wish: string | null = null
+  /** Someone to be put next to; the drive scene does it and clears it. */
+  visit: string | null = null
   private own = { ride: 'hatch' as RideId, x: 0, z: 0, speed: 0, driving: false, onFoot: false }
   private removed: string[] = []
   private takesPassengers = readSwitch(openKey) !== 'off'
@@ -121,6 +128,14 @@ export class MultiplayerManager {
   private listeners = new Set<Listener>()
   private socialListeners = new Set<SocialListener>()
   private room = 1
+  /** The room to come back to: our friends are on their way there. */
+  private homeRoom = 1
+  private readonly invite = readInvite(window.location.search, ROOMS)
+  private inviteFull = false
+  private host: string | null = null
+  private met = false
+  private readonly checked = new Set<string>()
+  private meeting: SocialSnapshot['meeting'] = null
   private signer: Signer | null = null
   private readonly directory = new Directory(getSupabaseClient, (id) => this.refreshCard(id))
   /** Who the server says is in this room. Messages from anyone else are ignored. */
@@ -271,6 +286,7 @@ export class MultiplayerManager {
       blockedIds: [...this.blockedIds],
       mutedIds: [...this.mutedIds],
       notice: this.notice,
+      meeting: this.meeting,
     }
   }
 
@@ -341,7 +357,7 @@ export class MultiplayerManager {
     this.blockedIds = await fetchBlockedIds(client, userId)
     void this.refreshSocialGraph()
     await client.realtime.setAuth()
-    if (!this.disposed) this.joinRoom(1)
+    if (!this.disposed) this.joinRoom(this.invite && !this.inviteFull ? this.invite.room : this.homeRoom)
     this.emitSocial()
   }
 
@@ -363,8 +379,11 @@ export class MultiplayerManager {
     return true
   }
 
-  /** Joins the first room with space. Both channels are private, so the server checks the sign-in at the door. */
-  private joinRoom(room: number) {
+  /**
+   * Joins this room, or the first with space. Both channels are private, so the server checks the sign-in at the door.
+   * An invited friend, and whoever invited them, may also have one of the places kept for guests.
+   */
+  private joinRoom(room: number, first = true) {
     const client = getSupabaseClient()
     if (!client || this.disposed) return
     if (room > ROOMS) { this.setStatus('fallback'); return }
@@ -375,12 +394,18 @@ export class MultiplayerManager {
     const settle = () => {
       if (settled || this.channel !== channel || this.disposed) return
       settled = true
-      if (this.present.size >= ROOM_SIZE) { this.joinRoom(room + 1); return }
+      const invited = first && this.invite?.room === room && !this.inviteFull
+      if (this.present.size >= ROOM_SIZE + (invited || (first && room === this.homeRoom && room > 1) ? GUESTS : 0)) {
+        if (invited) { this.inviteFull = true; this.tell('Your friend’s group is full, so you’re in the next one.') }
+        this.joinRoom(first && room > 1 ? 1 : room + 1, false)
+        return
+      }
       this.reconnectAttempt = 0
       void channel.track({ at: Date.now() })
       const chat = this.chatChannel = client.channel(`ssn-campus-chat-${room}`, { config: { private: true, broadcast: { self: false, ack: false } } })
       chat.on('broadcast', { event: 'chat' }, ({ payload }) => this.handleIncomingChat(payload)).subscribe()
       this.setStatus('connected')
+      this.expectHost()
       // Someone who picked a name while we were connecting is still known by the old one.
       if (this.saved !== this.appearance && this.signer) void this.saveCard(this.signer)
     }
@@ -394,6 +419,7 @@ export class MultiplayerManager {
         if ([...here].some((id) => !this.present.has(id))) this.greetAt = performance.now() + 400 + Math.random() * 1200
         this.present = here
         for (const id of here) this.directory.ask(id)
+        void this.lookForHost(here)
         let removed = false
         for (const id of this.players.keys()) if (!here.has(id)) { this.players.delete(id); removed = true }
         if (removed) this.emit()
@@ -409,6 +435,47 @@ export class MultiplayerManager {
       }
     })
   }
+
+  // ------------------------------------------------------------------ invites
+  /** A link that brings friends into this room, right beside us. Null while we are not connected. */
+  async inviteLink(base: string): Promise<string | null> {
+    if (this.status !== 'connected' || !globalThis.crypto?.subtle) return null
+    this.homeRoom = this.room
+    return `${base}?meet=${this.room}-${await markOf(this.localId, this.now())}${this.localBroadcast ? '&multiplayer=local' : ''}`
+  }
+
+  /** Works out which of the people here sent the link we came by, and takes us to them once we can see them. */
+  private async lookForHost(ids: Iterable<string>) {
+    if (!this.invite || this.inviteFull || this.met) return
+    for (const id of ids) {
+      if (this.host || this.checked.has(id)) continue
+      this.checked.add(id)
+      if (await sentBy(this.invite, id, this.now())) this.host = id
+    }
+    const name = this.host && !this.blockedIds.has(this.host) && this.players.get(this.host)?.target.appearance.name
+    if (!name || !this.host || this.met) return
+    this.met = true
+    // Whoever has already been told to look around is asked first, not moved in the middle of something.
+    if (this.meeting) { this.meeting = { state: 'here', id: this.host, name }; this.emitSocial() }
+    else this.goTo(this.host)
+  }
+
+  private expectHost() {
+    if (this.invite && !this.inviteFull && !this.met) window.setTimeout(() => {
+      if (this.disposed || this.met || this.inviteFull || this.meeting) return
+      this.meeting = { state: 'waiting' }
+      this.emitSocial()
+    }, 9000)
+  }
+
+  goTo(id: string) {
+    const name = this.players.get(id)?.target.appearance.name
+    this.meeting = null
+    if (name) this.visit = id
+    this.tell(name ? `You’re with ${name}` : 'They’re not here right now.')
+  }
+
+  dismissMeeting() { if (this.meeting) { this.meeting = null; this.emitSocial() } }
 
   private leaveRoom() {
     const client = getSupabaseClient(), old = [this.channel, this.chatChannel]
@@ -433,6 +500,7 @@ export class MultiplayerManager {
     }
     this.localBroadcast = bc
     this.setStatus('connected')
+    this.expectHost()
   }
 
   private scheduleReconnect() {
@@ -567,6 +635,7 @@ export class MultiplayerManager {
         },
       })
       this.emit()
+      void this.lookForHost([payload.id])
     } else {
       const metaChanged =
         existing.target.appearance.name !== payload.appearance.name ||

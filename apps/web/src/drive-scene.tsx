@@ -318,17 +318,36 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     // Keys are on or off, so the wheel is turned over a moment instead of jumping to full lock.
     steerInput.current += Math.max(-dt * 6.5, Math.min(dt * 6.5, wheel - steerInput.current))
     const steering = walking.current ? wheel : steerInput.current
+    // Visiting a friend: on foot beside them, or straight into a free seat, with our own vehicle left on the nearest road.
+    const friend = multiplayer?.visit ? multiplayer.players.get(multiplayer.visit) : undefined
+    if (multiplayer?.visit && !transition.current && !fall.current?.down) {
+      const id = multiplayer.visit
+      multiplayer.visit = null
+      if (friend) {
+        const riding = friend.target.riding && multiplayer.players.get(friend.target.riding), driving = riding || (friend.target.mode === 'drive' && !friend.target.bike ? friend : undefined)
+        const { x, z, yaw } = driving ? { x: driving.current.carX, z: driving.current.carZ, yaw: driving.current.carYaw } : friend.current
+        const taken = [...multiplayer.players.values()].flatMap(({ target: { vehicle } }) => vehicle?.active ? [vehicle] : [])
+        const parked = [0, 9, -9, 18, -18, 27, -27, 40, -40].map(along => findDriveSpawn(data.driveRoads, [x + Math.sin(yaw) * along, z + Math.cos(yaw) * along], fits))
+          .find(spot => spot && Math.hypot(spot.x - x, spot.z - z) > 4 && taken.every(other => Math.hypot(other.x - spot.x, other.z - spot.z) > 6))
+        live.place = { x, z, yaw, onFoot: true, beside: true, parked: parked ? { x: parked.x, z: parked.z, yaw: parked.yaw } : undefined }
+        multiplayer.stamina.shelter(5)
+        const lift = driving && multiplayer.lift(driving.id)
+        if (lift && lift.free > 0) multiplayer.wish = driving.id
+        else if (id === friend.id && driving) multiplayer.tell(`${friend.target.appearance.name} is driving. Wave them down!`)
+      }
+    }
     const place = live.place
     if (place && !transition.current) {
       // Jobs and campus security move the player; the camera starts again behind them.
       live.place = null
       multiplayer?.getOut(); host.current = null
       vehicles.current.forEach(vehicle => setRideableOccupied(vehicle, false))
-      if (!place.onFoot || Math.hypot(place.x - car.x, place.z - car.z) > 30) Object.assign(car, { x: place.x, z: place.z, yaw: place.yaw, speed: 0, slipAngle: 0, blocked: false })
+      const stands = place.beside ? place.parked ?? { x: car.x, z: car.z, yaw: car.yaw } : place
+      if (!place.onFoot || Math.hypot(place.x - car.x, place.z - car.z) > 30) Object.assign(car, { x: stands.x, z: stands.z, yaw: stands.yaw, speed: 0, slipAngle: 0, blocked: false })
       if (place.ride && place.ride !== ride) { input.ride = place.ride; onRide?.(place.ride); setRide(place.ride) }
       occupied.current = 'car'
       walking.current = place.onFoot
-      if (place.onFoot) for (let i = 0; i < 24; i++) { const a = i * 2.4, r = 2.6 + i * 0.25, x = place.x + Math.sin(a) * r, z = place.z + Math.cos(a) * r; if (walkFits(x, z)) { walker.current = { x, z, yaw: place.yaw, speed: 0 }; walkHeading.current = place.yaw; break } }
+      if (place.onFoot) for (let i = 0; i < 24; i++) { const a = i * 2.4, r = 2.6 + i * 0.25, x = place.x + Math.sin(a) * r, z = place.z + Math.cos(a) * r; if (walkFits(x, z)) { const yaw = place.beside ? Math.atan2(place.x - x, place.z - z) : place.yaw; walker.current = { x, z, yaw, speed: 0 }; walkHeading.current = yaw; break } }
       suspensionHeight.current = rideHeight(car.x, car.z); cameraInitialized.current = false; cameraSafeDistance.current = Infinity
       Object.assign(cameraView.current, { orbit: 0, pitch: place.onFoot ? 0.24 : 0.13, distance: place.onFoot ? 4.7 : rides[place.ride ?? ride].camera })
     }

@@ -1,8 +1,10 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { Place } from './campus-scene'
 import { DevelopmentTag, SourceLink } from './notice'
+import { moment } from './analytics'
+import { copyText, hasShareSheet, home, openShareSheet } from './share'
 
 export type Pin = Place & { short: string }
 /** The places a visitor is most likely to look for first, in walking order from the gate. */
@@ -59,6 +61,20 @@ export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObjec
 }
 const point = new Vector3()
 
+function ShareCampus() {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => { if (!copied) return; const timer = window.setTimeout(() => setCopied(false), 2600); return () => clearTimeout(timer) }, [copied])
+  const share = async () => {
+    const done = hasShareSheet() ? await openShareSheet({ title: 'SSN World', text: 'Walk around SSN in 3D, right in your browser:', url: home() }) : await copyText(home())
+    if (!done) return
+    moment('/share/campus', '/share/[what]')
+    if (!hasShareSheet()) setCopied(true)
+  }
+  return <button type="button" className="source-link share-link" onClick={() => void share()}>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3m0 0L6.4 6.6M10 3l3.6 3.6M4 10.5V16h12v-5.5" /></svg><span role="status">{copied ? 'Link copied' : 'Share'}</span>
+  </button>
+}
+
 export function Landing({ places, focus, lighting, overview, onLighting, onSelect, onOverview, onAbout, onNotice, onExplore }: {
   places: Pin[]; focus?: Place; lighting: 'day' | 'sunset' | 'night'; overview: boolean
   onLighting: (lighting: 'day' | 'sunset' | 'night') => void
@@ -76,7 +92,7 @@ export function Landing({ places, focus, lighting, overview, onLighting, onSelec
         <button type="button" className="landing-brand" onClick={onAbout}>
           <img src={`${import.meta.env.BASE_URL}brand/mark.svg`} width="42" height="42" alt="" /><strong>SSN World</strong><span>Kalavakkam, Chennai</span>
         </button>
-        <div className="landing-tags"><SourceLink /><DevelopmentTag onOpen={onNotice} /></div>
+        <div className="landing-tags"><ShareCampus /><SourceLink /><DevelopmentTag onOpen={onNotice} /></div>
       </header>
       <section aria-label="Explore the campus">
         <div className="landing-title">

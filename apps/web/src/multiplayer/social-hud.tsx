@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MultiplayerManager, SocialSnapshot } from './network'
 import { EMOTE_OPTIONS, type MultiplayerSnapshot } from './types'
 import type { ReportCategory } from './social-service'
+import { InvitePanel } from './invite-panel'
 
-export type SocialPanel = 'chat' | 'nearby' | 'friends' | 'emotes' | null
+export type SocialPanel = 'chat' | 'nearby' | 'friends' | 'emotes' | 'invite' | null
 const connectionLabels = {
   offline: 'Offline', connecting: 'Connecting', reconnecting: 'Reconnecting', fallback: 'Solo mode',
 }
@@ -43,6 +44,14 @@ export function SocialHud({
   const chatLog = useRef<HTMLDivElement>(null)
   const followLatest = useRef(true)
   const [atLatest, setAtLatest] = useState(true)
+  /** Someone who has been here a while with nobody else about is told, once a visit, that they can bring people. */
+  const [alone, setAlone] = useState<'no' | 'yes' | 'told'>('no')
+  const byThemselves = driving && mpSnapshot.status === 'connected' && mpSnapshot.onlineCount === 1 && !social.meeting
+  useEffect(() => {
+    if (!byThemselves || alone !== 'no') { if (!byThemselves && alone === 'yes') setAlone('told'); return }
+    const timer = window.setTimeout(() => setAlone('yes'), 50_000)
+    return () => clearTimeout(timer)
+  }, [byThemselves, alone])
   const [keyboardViewport, setKeyboardViewport] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
   useLayoutEffect(() => {
     if (panel !== 'chat') { followLatest.current = true; setAtLatest(true); return }
@@ -162,6 +171,13 @@ export function SocialHud({
   return (
     <div ref={hud} hidden={suspended}>
       {toast && <div className="ssn-social-toast" role="status">{toast}</div>}
+
+      {driving && !panel && !selectedPlayerId && (social.meeting || alone === 'yes') && <div className="ssn-meet" role="status">
+        <span>{social.meeting?.state === 'here' ? `${social.meeting.name} is here now.` : social.meeting ? 'Your friend isn’t here yet. We’ll tell you when they come.' : 'Nobody else is here just now.'}</span>
+        {social.meeting?.state === 'here' ? <button type="button" onClick={() => { const meeting = social.meeting; if (meeting?.state === 'here') manager.goTo(meeting.id) }}>Go to them</button>
+          : <button type="button" onClick={() => { setAlone('told'); manager.dismissMeeting(); setPanel('invite') }}>Invite friends</button>}
+        <button type="button" className="ssn-close-btn" aria-label="Close" onClick={() => { setAlone('told'); manager.dismissMeeting() }}>×</button>
+      </div>}
 
       <div className="ssn-social-bar" aria-label="Social controls">
         {mpSnapshot.status !== 'offline' && <button
@@ -311,6 +327,8 @@ export function SocialHud({
         </section>
       )}
 
+      {panel === 'invite' && <InvitePanel manager={manager} connected={mpSnapshot.status === 'connected'} onClose={() => setPanel(null)} />}
+
       {panel === 'nearby' && (
         <section className="ssn-social-panel" role="dialog" aria-label="Nearby players">
           <div className="ssn-panel-head">
@@ -344,6 +362,7 @@ export function SocialHud({
               </button>
             ))}
           </div>
+          {driving && <button type="button" className="ssn-btn-primary" onClick={() => setPanel('invite')}>Invite friends</button>}
         </section>
       )}
 
@@ -389,11 +408,13 @@ export function SocialHud({
                     <strong>{f.friend_name}</strong>
                     <small>{onlineIds.has(f.friend_id) ? 'Online' : 'Offline'}</small>
                   </div>
+                  {driving && onlineIds.has(f.friend_id) && <button type="button" className="ssn-chip" onClick={() => { manager.goTo(f.friend_id); setPanel(null) }}>Go to them</button>}
                   <button type="button" className="ssn-chip" onClick={() => void manager.unfriend(f.id)}>Remove</button>
                 </div>
               ))
             )}
           </div>
+          <button type="button" className="ssn-btn-primary" onClick={() => setPanel('invite')}>Invite friends</button>
         </section>
       )}
 

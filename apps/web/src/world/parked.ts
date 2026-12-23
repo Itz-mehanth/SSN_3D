@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bake, type Bucket } from '../vehicle-bake'
 import { carBody, type CarShape } from '../vehicle-models'
 import { litByLamps } from './night'
+import { riseGlsl, riseUniforms } from './rise'
 
 export interface ParkedCar { x: number; z: number; yaw: number; paint: number; shape: CarShape }
 
@@ -31,7 +32,8 @@ function carGeometry(shape: CarShape, detail: 0 | 1) {
 function bodywork(low: boolean) {
   const material = low ? new MeshStandardMaterial({ envMapIntensity: 1.25 }) : new MeshPhysicalMaterial({ envMapIntensity: 1.25, clearcoat: 1, clearcoatRoughness: 0.04 })
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'attribute vec3 tone, kind, body; varying vec3 vTone, vKind;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTone = mix(tone, body, kind.z); vKind = kind;')
+    Object.assign(shader.uniforms, riseUniforms)
+    shader.vertexShader = `attribute vec3 tone, kind, body; varying vec3 vTone, vKind;${riseGlsl}\n` + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed *= risen(uRiseGreen, instanceMatrix[3].xz); vTone = mix(tone, body, kind.z); vKind = kind;')
     shader.fragmentShader = 'varying vec3 vTone, vKind;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', 'diffuseColor.rgb = vTone;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vKind.x;')

@@ -1,5 +1,6 @@
 import { Color, MeshLambertMaterial, MeshStandardMaterial, Vector2, Vector3, Vector4, type Texture } from 'three'
 import { lampGlsl, lampUniforms } from './night'
+import { riseGlsl, riseUniforms } from './rise'
 
 export interface GroundShared {
   cover: { value: Texture }
@@ -140,8 +141,9 @@ export function marshMaterial(shared: GroundShared, kind: 'mud' | 'reeds', offse
 export function architectureMaterial(shared: GroundShared) {
   const material = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0 })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lampUniforms, { uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uRange: shared.range })
-    shader.vertexShader = 'attribute vec4 tone; varying vec4 vTone; varying vec3 vWorld; varying vec3 vFace; varying vec2 vPattern;\n' + shader.vertexShader
+    Object.assign(shader.uniforms, lampUniforms, riseUniforms, { uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uRange: shared.range })
+    shader.vertexShader = `attribute vec4 tone; varying vec4 vTone; varying vec3 vWorld; varying vec3 vFace; varying vec2 vPattern;${riseGlsl}\n` + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y = .17 + (transformed.y - .17) * risen(uRiseWalls, position.xz);')
       .replace('#include <project_vertex>', '#include <project_vertex>\n vTone = vec4(tone.rgb * tone.rgb, floor(tone.a * 255. + .5)); vWorld = (modelMatrix * vec4(transformed, 1.)).xyz; vFace = normal; vPattern = uv;')
     shader.fragmentShader = /* glsl */ `varying vec4 vTone; varying vec3 vWorld; varying vec3 vFace; varying vec2 vPattern;
       uniform sampler2D uDetail, uAsphalt, uPaving; uniform vec2 uRange; float ssnRough; float ssnMetal; float ssnGlow;
@@ -199,8 +201,9 @@ export function architectureMaterial(shared: GroundShared) {
 export function glassMaterial(shared: GroundShared) {
   const material = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.07, metalness: 0.0, envMapIntensity: 2.1 })
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRange = shared.range
-    shader.vertexShader = 'attribute vec4 tone; varying vec4 vTone; varying vec2 vPattern; varying vec3 vWorld;\n' + shader.vertexShader
+    Object.assign(shader.uniforms, riseUniforms, { uRange: shared.range })
+    shader.vertexShader = `attribute vec4 tone; varying vec4 vTone; varying vec2 vPattern; varying vec3 vWorld;${riseGlsl}\n` + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y = .17 + (transformed.y - .17) * risen(uRiseWalls, position.xz);')
       .replace('#include <project_vertex>', '#include <project_vertex>\n vTone = vec4(tone.rgb * tone.rgb, tone.a); vPattern = uv; vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;')
     shader.fragmentShader = 'varying vec4 vTone; varying vec2 vPattern; varying vec3 vWorld; uniform vec2 uRange; float ssnPane;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>

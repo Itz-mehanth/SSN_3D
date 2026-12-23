@@ -94,12 +94,12 @@ const driveKeys: Partial<Record<string, DriveAction>> = {
 const shortcuts: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help', KeyT: 'talk', KeyJ: 'job', KeyQ: 'radio' }
 
 /** Drives the opening screen in index.html, which is already on show by the time React starts. */
-function CampusSplash({ready,error,loaded,onDone}:{ready:boolean;error:boolean;loaded:boolean;onDone:()=>void}) {
+function CampusSplash({ready,error,loaded,onLeave,onDone}:{ready:boolean;error:boolean;loaded:boolean;onLeave:()=>void;onDone:()=>void}) {
   // Long enough for the lettering to finish pouring, even when everything is already cached.
   const [minimum,setMinimum]=useState(false)
   useEffect(()=>{splashStep(22);const t=window.setTimeout(()=>setMinimum(true),Math.max(0,3000-performance.now()));return()=>window.clearTimeout(t)},[])
   useEffect(()=>{if(loaded)splashStep(38)},[loaded])
-  useEffect(()=>{if(minimum&&(ready||error))return splashReady(onDone,error?0:1700)},[minimum,ready,error,onDone])
+  useEffect(()=>{if(minimum&&(ready||error))return splashReady(onDone,error?0:1700,error?undefined:onLeave)},[minimum,ready,error,onLeave,onDone])
   return null
 }
 
@@ -127,6 +127,8 @@ export function CampusApp() {
   const [error, setError] = useState(false)
   const [view, setView] = useState<MapView>(() => {
     const requested = new URLSearchParams(window.location.search).get('view')
+    // An invite goes straight to the friend who sent it.
+    if (new URLSearchParams(window.location.search).has('meet')) return 'drive'
     return requested === 'drive' || requested === 'aerial' || requested === 'plan' ? requested : 'landscape'
   })
   const [selected, setSelected] = useState(() => new URLSearchParams(window.location.search).get('place') ?? undefined)
@@ -141,6 +143,18 @@ export function CampusApp() {
   const [mapOpen,setMapOpen]=useState(false)
   const [splashDone,setSplashDone]=useState(false)
   const onSplashDone=useCallback(()=>setSplashDone(true),[])
+  /** The campus building itself: on arrival, and again from the menu. */
+  const [building,setBuilding]=useState<{rate:number;delay:number;skip:boolean}|null>(null)
+  const onBuilt=useCallback(()=>setBuilding(null),[])
+  const buildTitle=useRef<HTMLButtonElement>(null)
+  const onBuildTick=useCallback((t:number)=>{if(buildTitle.current)buildTitle.current.style.opacity=String(Math.max(0,Math.min(1,(t-.35)/.5,(5.2-t)/.6)))},[])
+  const onSplashLeave=useCallback(()=>{
+    const q=new URLSearchParams(window.location.search),wanted=q.has('build')
+    if(!wanted&&(q.has('debug')||q.has('cam')||q.has('place')||q.has('meet')||(q.get('view')??'landscape')!=='landscape'||matchMedia('(prefers-reduced-motion: reduce)').matches))return
+    let seen=false
+    try{seen=localStorage.getItem('ssn-built')==='1';localStorage.setItem('ssn-built','1')}catch{/* Then it plays in full. */}
+    setBuilding({rate:seen&&!wanted?1.6:1,delay:.75,skip:false})
+  },[])
   const [noticeOpen,setNoticeOpen]=useState(()=>!noticeSeen())
   const [travelled,setTravelled]=useState(false)
   const [ride,setRide]=useState<RideId>(savedRide)
@@ -173,7 +187,7 @@ export function CampusApp() {
   }
   const mapRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0 })
+  const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0, startOnFoot: new URLSearchParams(window.location.search).has('meet') })
   const [drive, setDrive] = useState(idleDrive)
   const [quality,setQuality]=useState<GraphicsTier|'auto'>(()=>{try{const saved=localStorage.getItem('ssn-graphics');return saved==='low'||saved==='ultra'||saved==='auto'||saved==='balanced'?saved:'auto'}catch{return 'auto'}})
   const [autoTier,setAutoTier]=useState<GraphicsTier>(startingTier)
@@ -396,6 +410,7 @@ export function CampusApp() {
   useEffect(() => { if (driving || localPlay) void multiplayer.connect() }, [driving, localPlay, multiplayer])
   useEffect(() => { if (driving && mpSnapshot.players.length) moment('/met-someone') }, [driving, mpSnapshot.players.length])
   useEffect(() => { if (photoMode) moment('/photo') }, [photoMode])
+  useEffect(() => { if (new URLSearchParams(window.location.search).has('meet')) moment('/invite/arrived') }, [])
   useEffect(() => { if (!driving) setTravelled(false); else if (drive.distance > 45) setTravelled(true) }, [driving, drive.distance])
   useEffect(() => { if (discoveryToast) playSound(discovered.at(-1) === 'clock-tower' ? 'bell' : 'discover') }, [discoveryToast, playSound])
 
@@ -530,8 +545,8 @@ export function CampusApp() {
 
   return (
     <div className="ssn-pastel-world" style={{position:'fixed',inset:0,background:'#ffffff'}}>
-      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error||unsupported} loaded={Boolean(data)} onDone={onSplashDone}/>
-      {noticeOpen && splashDone && <DevelopmentNotice onClose={()=>setNoticeOpen(false)}/>}
+      <CampusSplash ready={Boolean(data && worldReady && (driving ? drive.position : zoom > 0))} error={error||unsupported} loaded={Boolean(data)} onLeave={onSplashLeave} onDone={onSplashDone}/>
+      {noticeOpen && splashDone && !building && <DevelopmentNotice onClose={()=>setNoticeOpen(false)}/>}
       <main style={{width:'100%',height:'100%'}} data-view={view}>
         <section style={{width:'100%',height:'100%',padding:0,border:0,margin:0}} className="campus-map" aria-label="Campus map" ref={mapRef} tabIndex={driving ? -1 : undefined}>
           <div ref={stageRef} className={`map-stage${driving ? " game-stage" : ""}`} style={{position:expanded?'fixed':'relative',inset:0,width:'100%',height:'100dvh',minHeight:0,maxHeight:'none',borderRadius:0,zIndex:expanded?9999:undefined}} data-ready={Boolean(data && (driving ? drive.position : zoom > 0))} data-zoom={zoom} data-mode={driving ? drive.mode : undefined} data-vehicle={driving ? drive.vehicle : undefined} data-player-position={driving ? drive.position?.join(",") : undefined} data-player-yaw={driving ? drive.yaw : undefined} data-walk-heading={driving ? drive.walkHeading : undefined} data-rideables={driving && drive.rideables ? JSON.stringify(drive.rideables) : undefined}>
@@ -561,9 +576,9 @@ export function CampusApp() {
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.position} walkEntry={destination?.walkEntry}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
-                  onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} />
-                {quality==='auto' && worldReady && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
-                {!driving && worldReady && !photoMode && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
+                  onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
+                {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
+                {!driving && worldReady && !photoMode && !building && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} onError={setPhotoError}/>
                 {showPerformance && <PerformanceMonitor continuous onReport={setMetrics}/>}
               </Canvas></GraphicsBoundary>
@@ -580,7 +595,8 @@ export function CampusApp() {
             {driving && !socialSuspended && discoveryToast && !play.card && !play.job && <div className="hud-moment" role="status"><strong>{discoveryToast}</strong><span>New place found, {discoveryCount} of {discoverable.length}</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?230:96,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>{effectiveQuality==='ultra'?'High':effectiveQuality[0].toUpperCase()+effectiveQuality.slice(1)} graphics</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{metrics.fps===null?'Measuring':metrics.fps+' FPS'}</div><div>Frame: {metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
-            {!driving && !settingsOpen && data && !unsupported && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
+            {building && !driving && <button type="button" className="build-title" ref={buildTitle} style={{opacity:0}} aria-label="Skip the opening" onClick={()=>setBuilding(b=>b&&{...b,skip:true})}><strong>SSN, built in 3D by its students</strong><span>campus.ssncc.in</span></button>}
+            {!driving && !settingsOpen && !building && data && !unsupported && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
               onSelect={(place)=>{setSelected(place?.id);setView('landscape');setReset(v=>v+1)}}
               onOverview={()=>{setSelected(undefined);setView(view==='aerial'?'landscape':'aerial')}}
               onAbout={()=>openMenu('about')} onNotice={()=>setNoticeOpen(true)}
@@ -625,6 +641,7 @@ export function CampusApp() {
               clashes={!peace} onClashes={()=>{multiplayer.setPeace(!peace);setPeaceShown(!peace)}}
               passengers={takesPassengers} onPassengers={()=>{multiplayer.setTakesPassengers(!takesPassengers);setTakesPassengers(!takesPassengers)}}
               performance={showPerformance} onPerformance={()=>{setMetrics(null);setShowPerformance(v=>!v)}} fullscreen={expanded} onFullscreen={()=>void toggleFullscreen()}
+              onInvite={()=>{setSettingsOpen(false);setSocialPanel('invite')}} onBuild={()=>{setSettingsOpen(false);setSelected(undefined);setView('landscape');setBuilding({rate:1,delay:.3,skip:false})}}
               onPhoto={()=>{calm();setSettingsOpen(false);setPhotoMode(true)}} onRestart={()=>{recoverGraphics();setSettingsOpen(false)}} onReset={()=>{goTo();setSettingsOpen(false)}}
               weather={weather} onWeather={(next)=>{setWeather(next);remember('ssn-weather',next)}} flowing={flowing} onFlowing={()=>{remember('ssn-time',flowing?'still':'moving');setFlowing(!flowing)}}
               onJob={(id)=>{setSettingsOpen(false);if(driving)commands.current?.start(id);else{pendingJob.current=id;explore(true)}}}

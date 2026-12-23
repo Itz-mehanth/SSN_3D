@@ -27,7 +27,7 @@ export const live = {
   horns: 0,
   punches: [] as { x: number; z: number; yaw: number }[],
   /** Moves the player; the drive scene clears it once done. */
-  place: null as null | { x: number; z: number; yaw: number; ride?: RideId; onFoot: boolean },
+  place: null as null | { x: number; z: number; yaw: number; ride?: RideId; onFoot: boolean; /** Next to a friend, looking at them. */ beside?: boolean; parked?: { x: number; z: number; yaw: number } },
   heat: 0,
   rain: 0,
   boost: 0,

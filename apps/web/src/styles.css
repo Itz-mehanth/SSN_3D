@@ -318,6 +318,14 @@ h1 span { display: block; }
 .ssn-emote-btn:hover{background:#dbe9f9}
 .ssn-emote-btn span{font-size:20px}
 .ssn-emote-btn small{font-size:10px;font-weight:600}
+.ssn-invite p{margin:0;font-size:13px;line-height:1.5}
+.ssn-invite output{padding:10px 12px;border-radius:10px;background:#eef3f9;color:#12305c;font:600 13px/1.35 "Instrument Sans Variable","Segoe UI",sans-serif;overflow-wrap:anywhere;user-select:all}
+.ssn-invite-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ssn-invite-actions>*{flex:1 0 auto;min-height:42px;display:grid;place-items:center;box-sizing:border-box;text-align:center;text-decoration:none}
+.ssn-invite-actions .ssn-btn-primary{flex-basis:100%}
+.ssn-meet{position:absolute;left:50%;top:108px;transform:translateX(-50%);z-index:36;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:max-content;max-width:min(440px,calc(100% - 28px));padding:10px 8px 10px 16px;border-radius:12px;background:#fff;color:#16243a;box-shadow:0 10px 28px #0a1a3033;font:550 14px/1.35 "Instrument Sans Variable","Segoe UI",sans-serif}
+.ssn-meet>button:not(.ssn-close-btn){flex-shrink:0;min-height:38px;padding:0 14px;border:0;border-radius:9px;background:#1f5aa6;color:#fff;font:650 13px/1 "Instrument Sans Variable","Segoe UI",sans-serif;cursor:pointer}
+@media (max-width:640px) and (orientation:portrait){.ssn-meet{top:216px;left:16px;transform:none;max-width:calc(100% - 92px)}}
 .ssn-social-toast{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:45;padding:8px 14px;border-radius:999px;background:#16243ae6;color:#fff;font:600 12px "Instrument Sans Variable","Segoe UI",sans-serif;pointer-events:none;box-shadow:0 6px 20px #0003}
 .ssn-form-field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#4a5a70}
 .ssn-form-field input{padding:9px 11px;border-radius:12px;border:1px solid #ccd7e3;background:#f8fafc;color:#16243a;font:500 13px "Instrument Sans Variable","Segoe UI",sans-serif}
@@ -346,6 +354,9 @@ h1 span { display: block; }
 }
 .campus-pin::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 18px; margin-left: -0.75px; background: linear-gradient(#ffffffe6, #ffffff00); }
 .campus-pin:hover { background: #1f4f8f; color: #fff; }
+.build-title { position: absolute; inset: 0; z-index: 24; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 3px; padding: 20px max(22px, env(safe-area-inset-left)) max(30px, env(safe-area-inset-bottom)); border: 0; background: linear-gradient(#0a162400 62%, #0a162499); color: #fff; text-align: left; font: 600 17px/1.35 "Instrument Sans Variable", "Segoe UI", sans-serif; cursor: pointer; }
+.build-title strong { font-size: clamp(25px, 4.2vw, 40px); line-height: 1.08; font-weight: 700; letter-spacing: -0.02em; max-width: 13em; text-shadow: 0 2px 18px #0a1a3099; } .build-title span { text-shadow: 0 1px 8px #0a1a30cc; }
+.build-title:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
 .campus-landing { position: absolute; inset: 0; z-index: 24; pointer-events: none; color: #fff; font-family: "Instrument Sans Variable", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
 .campus-landing button { pointer-events: auto; color: inherit; border: 0; background: none; }
 .campus-landing :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

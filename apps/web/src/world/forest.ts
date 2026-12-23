@@ -5,6 +5,7 @@ import {
 } from 'three'
 import { buildSpecies, speciesModels } from './tree-models'
 import { lampGlsl, lampUniforms } from './night'
+import { riseGlsl, riseUniforms } from './rise'
 import type { LightRig } from './sky'
 
 export interface ForestQuality { near: number; mid: number; far: number; impostorSize: number; budget: [number, number] }
@@ -47,8 +48,8 @@ export interface ForestShared { atlas: Texture; wind: { value: number }; sun: { 
 export function foliageMaterial(shared: ForestShared, instanced = true) {
   const material = new MeshLambertMaterial({ map: shared.atlas, alphaTest: 0.42, side: DoubleSide })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lampUniforms, { uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
-    shader.vertexShader = `attribute vec2 tone; varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; varying vec3 vLamp; ${windGlsl}\n${lampGlsl}\n` + shader.vertexShader
+    Object.assign(shader.uniforms, lampUniforms, riseUniforms, { uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
+    shader.vertexShader = `attribute vec2 tone; varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; varying vec3 vLamp; ${windGlsl}\n${lampGlsl}\n${riseGlsl}\n` + shader.vertexShader
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vTone = tone; vTint = vec3(1.); vTree = .2; vLeaf = position;
         ${instanced ? /* glsl */ `vec3 root = instanceMatrix[3].xyz;
@@ -57,6 +58,7 @@ export function foliageMaterial(shared: ForestShared, instanced = true) {
       .replace('#include <project_vertex>', /* glsl */ `
         vec4 mvPosition = vec4(transformed, 1.);
         #ifdef USE_INSTANCING
+          mvPosition.xyz *= risen(uRiseGreen, instanceMatrix[3].xz);
           mvPosition = instanceMatrix * mvPosition;
           mvPosition.xyz += sway(instanceMatrix[3].xyz, tone.y) * min(1.8, length(instanceMatrix[1].xyz) * .16);
         #endif
@@ -137,9 +139,11 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
       varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan; varying vec3 vLamp;
       ${windGlsl}
       ${lampGlsl}
+      ${riseGlsl}
       #include <fog_pars_vertex>
       void main() {
-        vec3 center = vec3(plant.x, .17 + plant.z * .5, plant.y);
+        float grown = risen(uRiseGreen, plant.xy);
+        vec3 center = vec3(plant.x, .17 + plant.z * .5 * grown, plant.y);
         vec3 toward = normalize(cameraPosition - center);
         float elevation = asin(clamp(toward.y, -1., 1.));
         vec3 right = normalize(vec3(toward.z, 0., -toward.x) + vec3(1e-4, 0., 0.));
@@ -154,7 +158,7 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         vCellB = vec2(min(a + 1., 3.) * ${AZIMUTHS}. + side, kind.x);
         vUv = vec2(mix(uv.x, 1. - uv.x, mirror), uv.y);
         float nominal = max(kind.y, kind.z) * .53, sx = plant.w / kind.z, sy = plant.z / kind.y;
-        vec2 size = nominal * vec2(sx, mix(sy, sx, pow(abs(sin(elevation)), 1.5)));
+        vec2 size = grown * nominal * vec2(sx, mix(sy, sx, pow(abs(sin(elevation)), 1.5)));
         vec3 world = center + right * position.x * 2. * size.x + up * position.y * 2. * size.y;
         world += sway(vec3(plant.x, 0., plant.y), uv.y) * min(1.8, plant.z * .16);
         vRight = right; vUp = up; vToward = toward;
@@ -258,7 +262,7 @@ export class Forest extends Group {
     geometry.setAttribute('kind', kind)
     geometry.instanceCount = 0
     const material = impostorMaterial(shared, this.target.texture, names.length)
-    Object.assign(material.uniforms, lampUniforms, { map: { value: this.target.texture }, uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
+    Object.assign(material.uniforms, lampUniforms, riseUniforms, { map: { value: this.target.texture }, uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
     this.impostors = new Mesh(geometry, material)
     this.impostors.frustumCulled = false
     this.add(this.impostors)

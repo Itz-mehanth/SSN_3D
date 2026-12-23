@@ -29,10 +29,11 @@ kbd { display: inline-block; min-width: 1.65em; padding: 0.16em 0.42em 0.2em; bo
 .notice-tag:hover { background: #343431; }
 .campus-landing .notice-tag { background: var(--kerb-dark); padding: 5px 10px 5px 6px; font-size: 12.5px; }
 .campus-landing header { display: flex; align-items: flex-start; gap: 16px; }
-.landing-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.landing-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; } @media (min-width: 481px) { .landing-tags { margin-right: 100px; } }
 .source-link { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 10px; border-radius: 8px; background: #fff; color: #12305c; font: 700 14px/1.2 var(--face); text-decoration: none; white-space: nowrap; pointer-events: auto; }
 .source-link:hover { background: #dfeaf8; }
 .source-link svg { width: 17px; fill: #f0b000; }
+.campus-landing .share-link { border: 0; background: #fff; color: #12305c; cursor: pointer; } .campus-landing .share-link:hover { background: #dfeaf8; } .share-link svg { fill: none; stroke: #1f5aa6; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .campus-landing .notice-tag { min-height: 34px; }
 .menu .source-link { background: #12305c; color: #fff; min-height: 42px; padding: 0 18px 0 14px; }
 .menu .source-link:hover { background: #1f4f8f; }
