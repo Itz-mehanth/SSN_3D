@@ -10,6 +10,7 @@ import { studentMaterial } from '../player-character'
 import { createRiderRig } from '../rider-pose'
 import type { RideId } from '../rides'
 import { buildRide, driveRig, type RideRig } from '../vehicle-models'
+import { litByLamps } from '../world/night'
 import { live } from './live'
 
 type Bucket = 'paint' | 'gloss' | 'matte' | 'brake' | 'head' | 'wheel'
@@ -68,8 +69,8 @@ export function TrafficView({ height, night, shadows }: { height: (x: number, z:
   const driver = useDriver(), group = useRef<Group>(null), blink = useRef(0)
   const fleet = useMemo(() => {
     const materials: Record<Bucket, Material> = {
-      paint: new MeshStandardMaterial({ roughness: 0.32, metalness: 0.15 }), gloss: new MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.4 }), matte: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-      brake: new MeshBasicMaterial({ color: '#ff2a22' }), head: new MeshBasicMaterial({ color: '#fff6dc' }), wheel: new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 }),
+      paint: litByLamps(new MeshStandardMaterial({ roughness: 0.32, metalness: 0.15 })), gloss: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.4 })), matte: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })),
+      brake: new MeshBasicMaterial({ color: '#ff2a22' }), head: new MeshBasicMaterial({ color: '#fff6dc' }), wheel: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 })),
     }
     const kinds = (['hatch', 'auto', 'bus'] as RideId[]).flatMap((ride) => {
       const cars = live.traffic.filter((c) => c.ride === ride && !c.security); if (!cars.length) return []
@@ -85,7 +86,7 @@ export function TrafficView({ height, night, shadows }: { height: (x: number, z:
     })
     const patrol = buildRide('hatch', '#f2f4f5')
     const lights = [-1, 1].map((s) => { const m = new Mesh(new BoxGeometry(0.42, 0.11, 0.2), new MeshStandardMaterial({ color: s < 0 ? '#c4161c' : '#1547c9', emissive: s < 0 ? '#ff1d1d' : '#2f6bff', emissiveIntensity: 0.3 })); m.position.set(s * 0.24, 1.6, -0.35); patrol.root.add(m); return m.material as MeshStandardMaterial })
-    const stripe = new MeshStandardMaterial({ color: '#12305c', roughness: 0.5 }); for (const s of [-1, 1]) { const m = new Mesh(new BoxGeometry(0.012, 0.15, 1.95), stripe); m.position.set(s * 0.866, 0.68, -0.2); patrol.root.add(m) }
+    const stripe = litByLamps(new MeshStandardMaterial({ color: '#12305c', roughness: 0.5 })); for (const s of [-1, 1]) { const m = new Mesh(new BoxGeometry(0.012, 0.15, 1.95), stripe); m.position.set(s * 0.866, 0.68, -0.2); patrol.root.add(m) }
     return { kinds, patrol, lights, materials, stripe }
   }, [driver, shadows])
   useEffect(() => () => { fleet.kinds.forEach((k) => k.meshes.forEach(({ mesh }) => { mesh.geometry.dispose(); mesh.dispose() })); Object.values(fleet.materials).forEach((m) => m.dispose()); fleet.patrol.dispose(); fleet.lights.forEach((m) => m.dispose()); fleet.stripe.dispose() }, [fleet])

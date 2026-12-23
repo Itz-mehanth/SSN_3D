@@ -14,6 +14,7 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | `world.tsx` | Loads the data, builds the scene, moves the shadow map, applies the time of day |
 | `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, solar rows, porch and sign |
 | `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, open-air theatre, kerbs, lamps, benches, coaches |
+| `night.ts` | Every lamp painted into one light map that ground, walls, plants, people and vehicles read, plus the visitor's headlights. There are no live lamps, so night costs the same as day |
 | `tree-models.ts`, `forest.ts` | Species geometry at two detail levels, plus impostors baked once on load |
 | `grass.ts` | Grass that wraps around the camera and reads the ground map |
 | `materials.ts`, `sky.ts` | Ground, asphalt, paving, plaster, glass and water shaders; morning, sunset and night rigs |

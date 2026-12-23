@@ -1,11 +1,12 @@
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import {
-  AnimationMixer, Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PointLight, Sprite, SRGBColorSpace, TextureLoader, Vector3, type ShaderMaterial,
+  AnimationMixer, Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Sprite, SRGBColorSpace, TextureLoader, Vector3, type ShaderMaterial,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import type { LandscapeData } from './landscape-scene'
+import { litByLamps } from './world/night'
 import { World } from './world/world'
 import { DroneCamera } from './world/drone'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
@@ -158,44 +159,6 @@ export const mapColors = {
   unknown: '#c18165',
 }
 
-/** Fixed-size local light pool; fixtures are estimated from the aerial reference. */
-function CampusNightLights({data}:{data:CampusData}){
-  const lights=useRef<(PointLight|null)[]>([])
-  const elapsed=useRef(1)
-  const fixtures=useMemo(()=>{
-    const result:{x:number;z:number;y:number;color:string;power:number;range:number}[]=[]
-    for(const route of data.routes.filter(r=>r.kind==='road'&&r.widthM>=3))for(const line of route.lines){
-      let next=12
-      for(let i=1;i<line.length;i++){
-        const [x,z]=line[i-1],dx=line[i][0]-x,dz=line[i][1]-z,len=Math.hypot(dx,dz)
-        if(len<.01)continue
-        while(next<len){
-          const side=route.widthM/2+1.1
-          result.push({x:x+dx*next/len-dz/len*side,z:z+dz*next/len+dx/len*side,y:6,color:'#ffd29a',power:160,range:24})
-          next+=24
-        }
-        next-=len
-      }
-    }
-    const f=data.scenicSpots.find(p=>p.id==='water-fountain')
-    if(f)for(const [x,z] of [[-15,-15],[15,-15],[-15,15],[15,15]])result.push({x:f.position[0]+x,z:f.position[1]+z,y:7,color:'#f5f6ff',power:260,range:32})
-    return result
-  },[data])
-  useFrame(({camera},dt)=>{
-    elapsed.current+=dt
-    if(elapsed.current<.25)return
-    elapsed.current=0
-    const nearest=fixtures.map(f=>({f,d:Math.hypot(f.x-camera.position.x,f.z-camera.position.z)})).filter(p=>p.d<85).sort((a,b)=>a.d-b.d)
-    lights.current.forEach((light,i)=>{
-      if(!light)return
-      const f=nearest[i]?.f
-      light.intensity=f?f.power:0
-      if(f){light.position.set(f.x,f.y,f.z);light.color.set(f.color);light.distance=f.range}
-    })
-  })
-  return <>{Array.from({length:8},(_,i)=><pointLight key={i} ref={light=>{lights.current[i]=light}} intensity={0} decay={2}/>)}{fixtures.map((f,i)=><mesh key={i} position={[f.x,f.y,f.z]}><sphereGeometry args={[.12,6,4]}/><meshBasicMaterial color={f.color}/></mesh>)}</>
-}
-
 function CampusPedestrians({data,quality}:{data:CampusData;quality:'low'|'balanced'|'ultra'}){
   const base='/characters/kenney/'
   const model=useLoader(GLTFLoader,base+'models/character-medium.glb')
@@ -211,7 +174,7 @@ function CampusPedestrians({data,quality}:{data:CampusData;quality:'low'|'balanc
     return Array.from({length:count},(_,i)=>({path:paths[i%paths.length],offset:((i*37)%101)/101,speed:.85+(i%5)*.13,color:['#7588a6','#a36d5c','#e1c7a1','#607e71','#8c769b'][i%5]}))
   },[data,quality])
   const characters=useMemo(()=>{
-    const materials=skins.map(map=>{map.flipY=false;map.colorSpace=SRGBColorSpace;map.needsUpdate=true;return new MeshStandardMaterial({map,roughness:.85})})
+    const materials=skins.map(map=>{map.flipY=false;map.colorSpace=SRGBColorSpace;map.needsUpdate=true;return litByLamps(new MeshStandardMaterial({map,roughness:.85}))})
     const clip=walk.animations.find(a=>a.name==='Walk')
     const bounds=new Box3().setFromObject(model.scene)
     const scale=1.72/Math.max(.01,bounds.max.y-bounds.min.y)
@@ -319,7 +282,6 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const night = lighting === 'night'
   const sunset = lighting === 'sunset'
   const fountain = data.scenicSpots.find(({ id }) => id === 'water-fountain')
-  const tower = data.scenicSpots.find(({ id }) => id === 'clock-tower')
   return (
     <>
       <World data={data} lighting={lighting} quality={quality} street={driving} onReady={onReady} />
@@ -333,10 +295,6 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
         <RemotePlayers manager={multiplayer} players={remotePlayers} onSelectPlayer={onSelectPlayer} />
       )}
       {fountain && <FountainWater model={fountain.model} animated night={night} sunset={sunset} />}
-      {night && driving && <CampusNightLights data={data} />}
-      {night && tower && [[13, 0], [-13, 0], [0, 13], [0, -13]].map(([x, z], i) => (
-        <pointLight key={i} position={[tower.position[0] + x, 4.4, tower.position[1] + z]} color="#ffe6bf" intensity={520} distance={46} decay={1.9} />
-      ))}
       {driving && quality !== 'low' && <WorldLocationLabels data={data} />}
       {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality} /></Suspense>}
     </>

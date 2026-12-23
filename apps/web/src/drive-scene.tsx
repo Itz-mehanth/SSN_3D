@@ -1,6 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Group, PerspectiveCamera, Vector3, Raycaster, Object3D } from 'three'
+import { aimBeam } from './world/night'
+import { Group, PerspectiveCamera, Vector3, Raycaster } from 'three'
 import { findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, stepCombat } from './combat-model'
 import { RideableModel } from './rideable-models'
@@ -105,7 +106,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const cameraInitialized = useRef(false)
   const smoothTarget = useMemo(() => new Vector3(), [])
   const playerGroup = useRef<Group>(null)
-  const headlightTarget = useMemo(()=>{const o=new Object3D();o.position.set(0,.1,18);return o},[])
+  useEffect(() => () => aimBeam(null), [])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
     ...(data.landscape.pedestrianOnly ?? []),
@@ -445,6 +446,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const steerTarget = driven ? Math.max(-1, Math.min(1, steering)) * 0.52 / (1 + 0.85 * (Math.abs(car.speed) / 9.5) ** 2) : 0
     wheelSteering.current += (steerTarget - wheelSteering.current) * (1 - Math.exp(-dt * 12))
     const slowing = driven && (actions.has('brake') || actions.has('handbrake') || throttle * car.speed < -0.05)
+    aimBeam(driven && night ? rig.root : null, rig.headlights, 1.7)
     driveRig(rig, { spin: car.speed * dt, steer: wheelSteering.current, braking: slowing, night, time: clock.current, signal: driven && Math.abs(steering) > 0.55 && Math.abs(car.speed) < 7 ? Math.sign(steering) : 0 })
 
     const view = cameraView.current
@@ -647,7 +649,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   })
 
   return spawn ? <>
-    <primitive object={rig.root}>{night && <><primitive object={headlightTarget}/>{rig.headlights.map((at, i) => <spotLight key={`${ride}-${i}`} position={at} target={headlightTarget} color="#fff1cf" intensity={rig.headlights.length > 1 ? 85 : 130} distance={30} angle={.38} penumbra={.65}/>)}</>}</primitive>
+    <primitive object={rig.root} />
     <group ref={playerGroup}><PlayerCharacter pose={pose} avatar={appearance?.avatar} skinId={appearance?.skin} shirtColor={appearance?.shirtColor}/></group>
     <CampusLife {...{ data, spawn, night, quality, walkFits, walkHeight, rideHeight }} carFits={(x, z, yaw) => fits({ x, z, yaw })} />
     {startingRideables.map(vehicle => <RideableModel key={vehicle.id} id={vehicle.id} vehicles={vehicles} height={rideHeight} />)}

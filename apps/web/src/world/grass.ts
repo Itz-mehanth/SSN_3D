@@ -1,6 +1,7 @@
 import { BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial, type Camera } from 'three'
 import type { ForestShared } from './forest'
 import type { GroundShared } from './materials'
+import { lampGlsl, lampUniforms } from './night'
 
 /**
  * A carpet of grass tufts that wraps around the camera. Placement, density and tint are read
@@ -28,8 +29,8 @@ export class GrassField extends Mesh<InstancedBufferGeometry, MeshLambertMateria
     geometry.instanceCount = count
     const material = new MeshLambertMaterial({ map: foliage.atlas, alphaTest: 0.4, side: DoubleSide })
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uWind: foliage.wind, uCover: ground.cover, uExtent: ground.extent, uRadius: { value: radius } })
-      shader.vertexShader = 'attribute vec4 seed; uniform float uWind, uRadius; uniform sampler2D uCover; uniform vec4 uExtent; varying vec3 vGrass;\n' + shader.vertexShader
+      Object.assign(shader.uniforms, lampUniforms, { uWind: foliage.wind, uCover: ground.cover, uExtent: ground.extent, uRadius: { value: radius } })
+      shader.vertexShader = 'attribute vec4 seed; uniform float uWind, uRadius; uniform sampler2D uCover; uniform vec4 uExtent; varying vec3 vGrass, vLamp;\n' + lampGlsl + '\n' + shader.vertexShader
         .replace('#include <project_vertex>', /* glsl */ `
           float span = uRadius * 2.;
           vec2 at = (seed.xy - .5) * span;
@@ -46,10 +47,12 @@ export class GrassField extends Mesh<InstancedBufferGeometry, MeshLambertMateria
           p.xz += vec2(.06, .03) * gust * uv.y * position.y * tall * 4.;
           vGrass = mix(vec3(.50, .56, .42), vec3(.86, .74, .56), seed.w) * mix(.6, 1., position.y);
           transformed = p + vec3(at.x, .165, at.y);
+          vLamp = lampLight(transformed);
           vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
           gl_Position = projectionMatrix * mvPosition;`)
-      shader.fragmentShader = 'varying vec3 vGrass;\n' + shader.fragmentShader
+      shader.fragmentShader = 'varying vec3 vGrass, vLamp;\n' + shader.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGrass;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vLamp;')
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
     }
     material.customProgramCacheKey = () => 'ssn-grass'

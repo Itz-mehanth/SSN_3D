@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  NoColorSpace, Path, PlaneGeometry, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  NoColorSpace, Path, PlaneGeometry, Points, PointsMaterial, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three'
 import type { CampusData } from '../campus-scene'
 import { Forest, forestQuality, foliageMaterial, type ForestShared } from './forest'
 import { buildSpecies } from './tree-models'
 import { blendRig, createSky, rigs, skyEnvironment, type LightRig, type Lighting } from './sky'
+import { bakeLamps, lampUniforms, type Lamp } from './night'
 import { live } from '../life/live'
 import { splashStep } from '../splash'
 import { architectureMaterial, asphaltMaterial, glassMaterial, marshMaterial, pavingMaterial, terrainMaterial, waterMaterial, yardMaterial, type GroundShared } from './materials'
@@ -170,7 +171,7 @@ function signTexture(sign: Sign) {
 export class CampusWorld extends Group {
   readonly forest: Forest
   readonly grass: GrassField | null
-  readonly sky = createSky()
+  readonly sky: ReturnType<typeof createSky>
   readonly sun = new DirectionalLight()
   readonly fill = new HemisphereLight()
   private readonly time = { value: 0 }
@@ -185,7 +186,7 @@ export class CampusWorld extends Group {
   private turn = 1
   private storm = -1
   private clock = 0
-  private pools: InstancedMesh | null = null
+  private halos: Points | null = null
   private readonly facades: { center: Vector3; radius: number; detail: Mesh[]; simple: Mesh[] }[] = []
   private readonly shadowKey = new Vector4()
   private frame = 0
@@ -196,6 +197,7 @@ export class CampusWorld extends Group {
     super()
     const { world } = assets
     const low = quality === 'low'
+    this.sky = createSky(low ? 3 : 5)
     const wind = { value: 0 }
     this.shared = {
       cover: { value: assets.cover }, light: { value: assets.light }, detail: { value: assets.detail }, asphalt: { value: assets.asphalt }, paving: { value: assets.paving },
@@ -276,7 +278,7 @@ export class CampusWorld extends Group {
       mesh.updateMatrix()
     }
 
-    this.lightPools(own)
+    this.lightLamps(tower?.position, fountain?.position, own)
 
     // ---------------------------------------------------------------- planting
     this.forest = new Forest(gl, assets.forest, world.species, this.foliage, forestQuality[quality])
@@ -420,25 +422,32 @@ export class CampusWorld extends Group {
     }
   }
 
-  /** Soft discs under each lamp: the glow of three hundred lights for one draw call. */
-  private lightPools(own: <T extends { dispose(): void }>(t: T) => T) {
+  /** Paints every lamp into the light map that all night surfaces read, and hangs a small halo on each head. */
+  private lightLamps(tower: P2 | undefined, fountain: P2 | undefined, own: <T extends { dispose(): void }>(t: T) => T) {
+    const extent = this.shared.extent.value, lamps: Lamp[] = this.lamps.map((l) => l.tall
+      ? { x: l.x + Math.cos(l.yaw) * 1.5, y: 8.2, z: l.z - Math.sin(l.yaw) * 1.5, color: '#ffd29a', power: 430, radius: 26, reach: 8 }
+      : { x: l.x, y: 3.4, z: l.z, color: '#ffdca8', power: 78, radius: 14, reach: 4.5 })
+    const heads = lamps.length
+    for (const [dx, dz] of [[13, 0], [-13, 0], [0, 13], [0, -13]]) if (tower) lamps.push({ x: tower[0] + dx, y: 6, z: tower[1] + dz, color: '#ffe6bf', power: 420, radius: 26, reach: 7 })
+    // Floodlights at its foot wash the clock tower to the top.
+    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#ffe2b4', power: 470, radius: 11, reach: 40 })
+    for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) if (fountain) lamps.push({ x: fountain[0] + dx, y: 6, z: fountain[1] + dz, color: '#f1f4ff', power: 300, radius: 26, reach: 7 })
+    lampUniforms.uLamps.value = own(bakeLamps(lamps, extent))
+    lampUniforms.uLampMap.value.copy(extent)
+
     const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 128
-    const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    g.addColorStop(0, 'rgba(255,214,150,.85)'); g.addColorStop(0.35, 'rgba(255,196,120,.34)'); g.addColorStop(1, 'rgba(255,180,100,0)')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+    g.addColorStop(0, 'rgba(255,240,214,1)'); g.addColorStop(0.12, 'rgba(255,222,170,.55)'); g.addColorStop(0.4, 'rgba(255,196,120,.13)'); g.addColorStop(1, 'rgba(255,180,100,0)')
     ctx.fillStyle = g
-    ctx.fillRect(0, 0, 128, 128)
-    const map = own(new CanvasTexture(canvas))
+    ctx.fillRect(0, 0, 64, 64)
+    const map = own(new CanvasTexture(canvas)), points = own(new BufferGeometry())
     map.colorSpace = SRGBColorSpace
-    const mesh = new InstancedMesh(own(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), own(new MeshBasicMaterial({ map, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.5, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -40 })), this.lamps.length)
-    const m = new Matrix4()
-    this.lamps.forEach((l, i) => { const r = l.tall ? 19 : 9, d = l.tall ? 1.5 : 0; mesh.setMatrixAt(i, m.makeScale(r, 1, r).setPosition(l.x + Math.cos(l.yaw) * d, 0.24, l.z - Math.sin(l.yaw) * d)) })
-    mesh.visible = false
-    mesh.renderOrder = 1
-    mesh.computeBoundingSphere()
-    this.pools = mesh
-    this.owned.push(mesh)
-    this.add(mesh)
+    points.setAttribute('position', new Float32BufferAttribute(lamps.slice(0, heads).flatMap((l) => [l.x, l.y - 0.02, l.z]), 3))
+    this.halos = new Points(points, own(new PointsMaterial({ map, size: 2.6, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false })))
+    this.halos.visible = false
+    this.halos.renderOrder = 3
+    this.add(this.halos)
   }
 
   private plantBeds(beds: landmarks.Bed[], own: <T extends { dispose(): void }>(t: T) => T, low: boolean) {
@@ -484,7 +493,9 @@ export class CampusWorld extends Group {
     this.fog.color.copy(displayed(rig.fog, rig.exposure))
     // Haze over land is a shade deeper than the sky behind it, which is what draws the horizon.
     if (!rig.night) this.fog.color.multiply(new Color(0.88, 0.92, 0.94))
-    if (this.pools) this.pools.visible = rig.night > 0.5
+    // Lamps come on as the last of the evening goes.
+    lampUniforms.uLampsOn.value = Math.min(1, Math.max(0, (rig.night - 0.3) / 0.5))
+    if (this.halos) this.halos.visible = lampUniforms.uLampsOn.value > 0.01
     this.fog.density = rig.fogDensity
     this.forest.setLight(rig)
     this.gl.toneMappingExposure = rig.exposure

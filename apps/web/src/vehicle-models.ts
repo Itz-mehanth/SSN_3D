@@ -6,6 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { RideId } from './rides'
+import { litByLamps } from './world/night'
 
 type P2 = [number, number]
 export interface RideRig {
@@ -65,7 +66,7 @@ class Kit {
   tyre = this.keep(new MeshStandardMaterial({ color: '#1b1b1c', roughness: 0.93 }))
   alloy = this.keep(new MeshStandardMaterial({ color: '#b9bec4', roughness: 0.32, metalness: 0.85 }))
   constructor(color: string) { this.paint = this.keep(new MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 })) }
-  keep<T extends { dispose: () => void }>(item: T) { this.made.push(item); return item }
+  keep<T extends { dispose: () => void }>(item: T) { this.made.push(item); if (item instanceof MeshStandardMaterial) litByLamps(item); return item }
   add(geometry: BufferGeometry, material: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const mesh = new Mesh(geometry, material); mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); this.root.add(mesh); return mesh }
   box(material: Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) { return this.add(new BoxGeometry(w, h, d), material, x, y, z, rx) }
   pair(material: Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) { for (const s of [1, -1]) this.box(material, w, h, d, s * x, y, z, rx) }
@@ -193,7 +194,7 @@ async function raceCar(): Promise<RideRig> {
   const { scene } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}vehicles/race-car-01.glb`)
   const root = new Group(), lamps: RideRig['lamps'] = { brake: [], head: [], left: [], right: [] }
   root.add(scene); root.updateMatrixWorld(true)
-  root.traverse((o) => { if (!(o instanceof Mesh)) return; o.castShadow = o.receiveShadow = true; for (const m of [o.material].flat()) if (m instanceof MeshStandardMaterial) { if (/taillight/i.test(m.name) && !lamps.brake.includes(m)) lamps.brake.push(m); if (/headlight/i.test(m.name) && !lamps.head.includes(m)) lamps.head.push(m) } })
+  root.traverse((o) => { if (!(o instanceof Mesh)) return; o.castShadow = o.receiveShadow = true; for (const m of [o.material].flat()) if (m instanceof MeshStandardMaterial) { litByLamps(m); if (/taillight/i.test(m.name) && !lamps.brake.includes(m)) lamps.brake.push(m); if (/headlight/i.test(m.name) && !lamps.head.includes(m)) lamps.head.push(m) } })
   const wheels = ['FL', 'FR', 'RL', 'RR'].flatMap((corner) => {
     const tyre = root.getObjectByName(`Wheel_${corner}`); if (!tyre) return []
     const steer = new Group(), spin = new Group(); new Box3().setFromObject(tyre, true).getCenter(steer.position)

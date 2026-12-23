@@ -1,4 +1,5 @@
 import { Color, MeshLambertMaterial, MeshStandardMaterial, Vector2, Vector3, Vector4, type Texture } from 'three'
+import { lampGlsl, lampUniforms } from './night'
 
 export interface GroundShared {
   cover: { value: Texture }
@@ -35,12 +36,13 @@ function ground(shared: GroundShared, body: string, key: string, parameters = {}
   const soft = key === 'terrain'
   const material = new MeshLambertMaterial({ color: '#ffffff', ...parameters })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uCover: shared.cover, uLight: shared.light, uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uExtent: shared.extent, uRange: shared.range, uBakedSun: shared.bakedSun, uWet: shared.wet, uPuddle: shared.puddle })
+    Object.assign(shader.uniforms, lampUniforms, { uCover: shared.cover, uLight: shared.light, uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uExtent: shared.extent, uRange: shared.range, uBakedSun: shared.bakedSun, uWet: shared.wet, uPuddle: shared.puddle })
     shader.vertexShader = 'varying vec3 vWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;')
-    shader.fragmentShader = groundCommon + "\n" + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+    shader.fragmentShader = groundCommon + lampGlsl + '\n' + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       { vec2 w = vWorld.xz; float dist = distance(cameraPosition, vWorld); vec3 base; ${body}
         diffuseColor.rgb *= base * bakedLight(vWorld) * (1. - uWet * .42); }`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * lampLight(vWorld);
       if (uWet > .01) {
         // Rain fills the low patches first; at a shallow angle they mirror the sky.
         float pool = smoothstep(.62 - uWet * .3, .74, texture2D(uDetail, vWorld.xz / 23.).r * .6 + texture2D(uAsphalt, vWorld.xz / 9.).g * .4), hard = ${soft ? '.12' : '1.'};
@@ -138,12 +140,13 @@ export function marshMaterial(shared: GroundShared, kind: 'mud' | 'reeds', offse
 export function architectureMaterial(shared: GroundShared) {
   const material = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0 })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uRange: shared.range })
+    Object.assign(shader.uniforms, lampUniforms, { uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uRange: shared.range })
     shader.vertexShader = 'attribute vec4 tone; varying vec4 vTone; varying vec3 vWorld; varying vec3 vFace; varying vec2 vPattern;\n' + shader.vertexShader
       .replace('#include <project_vertex>', '#include <project_vertex>\n vTone = vec4(tone.rgb * tone.rgb, floor(tone.a * 255. + .5)); vWorld = (modelMatrix * vec4(transformed, 1.)).xyz; vFace = normal; vPattern = uv;')
     shader.fragmentShader = /* glsl */ `varying vec4 vTone; varying vec3 vWorld; varying vec3 vFace; varying vec2 vPattern;
       uniform sampler2D uDetail, uAsphalt, uPaving; uniform vec2 uRange; float ssnRough; float ssnMetal; float ssnGlow;
-      ` + shader.fragmentShader
+      ${lampGlsl}
+` + shader.fragmentShader
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         {
           float id = floor(vTone.a + .5); vec3 base = vTone.rgb; float dist = distance(cameraPosition, vWorld), fade = 1. - smoothstep(35., 140., dist);
@@ -186,7 +189,7 @@ export function architectureMaterial(shared: GroundShared) {
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ssnRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = ssnMetal;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vTone.rgb * ssnGlow * uRange.y * 3.;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vTone.rgb * ssnGlow * uRange.y * 3. + diffuseColor.rgb * lampLight(vWorld) * (.72 + .28 * vFace.y);')
   }
   material.customProgramCacheKey = () => 'ssn-architecture'
   return material

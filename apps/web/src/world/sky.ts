@@ -61,8 +61,8 @@ const fragment = /* glsl */ `
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-  float fbm(vec2 p) { float v = 0., a = .52; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-    for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= .5; } return v; }
+  float fbm(vec2 p) { float v = SKIPPED, a = .52; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+    for (int i = 0; i < OCTAVES; i++) { v += a * noise(p); p = m * p; a *= .5; } return v; }
   void main() {
     vec3 d = normalize(vDir);
     float h = max(d.y, 0.), s = max(dot(d, uSun), 0.);
@@ -86,18 +86,21 @@ const fragment = /* glsl */ `
     #include <colorspace_fragment>
   }`
 
-export function createSky() {
+/** Fewer octaves of cloud on phones; the average of the missing ones keeps the same amount of sky covered. */
+export function createSky(octaves = 5) {
   const uniforms = {
     uSun: { value: new Vector3(0, 1, 0) }, uZenith: { value: new Color() }, uHorizon: { value: new Color() },
     uGlow: { value: new Color() }, uFog: { value: new Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uClouds: { value: 1 }, uStorm: { value: 0 },
   }
   const material = new ShaderMaterial({
-    uniforms, side: BackSide, depthWrite: false, depthTest: false, fog: false, fragmentShader: fragment,
+    uniforms, side: BackSide, depthWrite: false, fog: false, fragmentShader: fragment,
+    defines: { OCTAVES: octaves, SKIPPED: (0.26 * (2 ** (1 - octaves) - 2 ** -4)).toFixed(4) },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
   })
   const mesh = new Mesh(new SphereGeometry(1, 40, 24), material)
   mesh.frustumCulled = false
-  mesh.renderOrder = -1000
+  // Last of the solid things, so clouds are only worked out where the sky can be seen.
+  mesh.renderOrder = 1000
   return {
     mesh,
     apply(rig: LightRig) {
@@ -120,6 +123,7 @@ export function skyEnvironment(gl: WebGLRenderer, rig: LightRig): { texture: Tex
   const sky = createSky()
   sky.apply(rig)
   // Reflection probes should not contain the raw sun disc; the directional light already does.
+  sky.mesh.material.depthTest = false
   sky.mesh.material.fragmentShader = fragment.replace('float disc = smoothstep(.99965, .99985, s);', 'float disc = 0.; if (d.y < 0.) col = mix(uFog, vec3(.16, .2, .09) * (1.1 - uNight), smoothstep(0., -.12, d.y));')
   scene.add(sky.mesh)
   const generator = new PMREMGenerator(gl)

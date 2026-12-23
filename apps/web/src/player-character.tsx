@@ -21,6 +21,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ActiveEmote, AvatarId, KenneySkinId } from './multiplayer/types'
 import { createRiderRig, type RiderPose } from './rider-pose'
 import { dress } from './outfits'
+import { litByLamps } from './world/night'
 
 export interface PlayerPose {
   x: number
@@ -241,7 +242,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       o.receiveShadow = true
       const materials = Array.isArray(o.material) ? o.material : [o.material]
       const adjusted = materials.map((original) => {
-        const m = original.clone()
+        const m = litByLamps(original.clone())
         if (m instanceof MeshPhongMaterial) {
           m.shininess = 4
           m.specular.setScalar(0.035)
@@ -356,7 +357,7 @@ export function studentMaterial(map: Texture, tint: { value: Color }) {
       .replace('#include <map_fragment>', 'vec4 texel = texture2D(map, vMapUv);\ndiffuseColor.rgb *= texel.rgb * mix(cloth, vec3(1.0), smoothstep(0.6, 0.9, texel.a));')
   }
   material.customProgramCacheKey = () => 'student'
-  return material
+  return litByLamps(material)
 }
 
 function KenneyCharacter({

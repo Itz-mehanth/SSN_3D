@@ -4,6 +4,7 @@ import {
   UniformsLib, UniformsUtils, Vector3, WebGLRenderTarget, type Camera, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three'
 import { buildSpecies, speciesModels } from './tree-models'
+import { lampGlsl, lampUniforms } from './night'
 import type { LightRig } from './sky'
 
 export interface ForestQuality { near: number; mid: number; far: number; impostorSize: number; budget: [number, number] }
@@ -46,8 +47,8 @@ export interface ForestShared { atlas: Texture; wind: { value: number }; sun: { 
 export function foliageMaterial(shared: ForestShared, instanced = true) {
   const material = new MeshLambertMaterial({ map: shared.atlas, alphaTest: 0.42, side: DoubleSide })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
-    shader.vertexShader = `attribute vec2 tone; varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; ${windGlsl}\n` + shader.vertexShader
+    Object.assign(shader.uniforms, lampUniforms, { uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
+    shader.vertexShader = `attribute vec2 tone; varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; varying vec3 vLamp; ${windGlsl}\n${lampGlsl}\n` + shader.vertexShader
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vTone = tone; vTint = vec3(1.); vTree = .2; vLeaf = position;
         ${instanced ? /* glsl */ `vec3 root = instanceMatrix[3].xyz;
@@ -59,11 +60,13 @@ export function foliageMaterial(shared: ForestShared, instanced = true) {
           mvPosition = instanceMatrix * mvPosition;
           mvPosition.xyz += sway(instanceMatrix[3].xyz, tone.y) * min(1.8, length(instanceMatrix[1].xyz) * .16);
         #endif
+        vLamp = lampLight((modelMatrix * mvPosition).xyz);
         mvPosition = modelViewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;`)
-    shader.fragmentShader = `varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; uniform vec3 uSun; uniform vec3 uSunLight;\n${leafGlsl}\n` + shader.fragmentShader
+    shader.fragmentShader = `varying vec2 vTone; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; varying vec3 vLamp; uniform vec3 uSun; uniform vec3 uSunLight;\n${leafGlsl}\n` + shader.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = leafTone(diffuseColor.rgb, vTree, vLeaf.xz + vLeaf.y * vec2(.7, -.6)) * 1.35 * vTone.x;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vLamp;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         vec3 sunView = normalize((viewMatrix * vec4(uSun, 0.)).xyz);
         float through = pow(max(dot(normalize(-vViewPosition), sunView), 0.), 3.) * .55 + max(dot(-normal, sunView), 0.) * .22;
@@ -131,8 +134,9 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
     vertexShader: /* glsl */ `
       attribute vec4 plant; // x, z, height, crown
       attribute vec3 kind; // species row, nominal height, nominal crown
-      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan;
+      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan; varying vec3 vLamp;
       ${windGlsl}
+      ${lampGlsl}
       #include <fog_pars_vertex>
       void main() {
         vec3 center = vec3(plant.x, .17 + plant.z * .5, plant.y);
@@ -154,6 +158,7 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         vec3 world = center + right * position.x * 2. * size.x + up * position.y * 2. * size.y;
         world += sway(vec3(plant.x, 0., plant.y), uv.y) * min(1.8, plant.z * .16);
         vRight = right; vUp = up; vToward = toward;
+        vLamp = lampLight(world);
         vTree = hash; vSpan = position.xy * 2. * size + hash * 40.;
         vec4 mvPosition = viewMatrix * vec4(world, 1.);
         gl_Position = projectionMatrix * mvPosition;
@@ -161,7 +166,7 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D map; uniform vec3 uSun, uSunLight, uFill, uGround;
-      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan;
+      varying vec2 vUv; varying vec2 vCell; varying vec2 vCellB; varying float vBlend; varying vec3 vRight; varying vec3 vUp; varying vec3 vToward; varying float vTree; varying vec2 vSpan; varying vec3 vLamp;
       ${leafGlsl}
       #include <common>
       #include <fog_pars_fragment>
@@ -177,7 +182,7 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         vec3 light = uSunLight * (wrap + through * vec3(1.05, 1.15, .45)) + mix(uGround, uFill, n.y * .5 + .5);
         // Crowns shade themselves and their neighbours, so each one falls away into dark at its skirt.
         float skirt = mix(.22, 1.06, smoothstep(-.85, .35, p.y + (1. - abs(p.x)) * .35));
-        gl_FragColor = vec4(albedo * light * skirt * RECIPROCAL_PI, 1.);
+        gl_FragColor = vec4(albedo * (light * skirt * RECIPROCAL_PI + vLamp), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -253,7 +258,7 @@ export class Forest extends Group {
     geometry.setAttribute('kind', kind)
     geometry.instanceCount = 0
     const material = impostorMaterial(shared, this.target.texture, names.length)
-    Object.assign(material.uniforms, { map: { value: this.target.texture }, uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
+    Object.assign(material.uniforms, lampUniforms, { map: { value: this.target.texture }, uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
     this.impostors = new Mesh(geometry, material)
     this.impostors.frustumCulled = false
     this.add(this.impostors)
