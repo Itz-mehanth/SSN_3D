@@ -227,7 +227,8 @@ export function CampusApp() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [socialPanel, setSocialPanel] = useState<SocialPanel>(null)
   // The campus is the welcome screen; choosing an avatar waits until someone steps into it.
-  const onboarding = socialSnapshot.needsOnboarding && view === 'drive'
+  // It has a 3D view of its own, so it waits until the campus has loaded and the notice has been read.
+  const onboarding = socialSnapshot.needsOnboarding && view === 'drive' && splashDone && !noticeOpen
   const socialSuspended = settingsOpen || mapOpen || noticeOpen || photoMode || wardrobeOpen || onboarding || Boolean(keepsake)
   const inputBlocked = socialSuspended || socialPanel !== null || selectedPlayerId !== null
   const selectPlayer = useCallback((id: string | null) => {
