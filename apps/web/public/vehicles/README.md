@@ -1,3 +1,3 @@
 # Vehicle assets
 
-Upload `race-car-01.glb` here. Record the source and redistribution license for each vehicle asset.
+Authors and licenses are listed in [THIRD-PARTY.md](../../../../THIRD-PARTY.md). Add an entry there for every vehicle that someone else made.

@@ -1,3 +1,3 @@
 # Character assets
 
-Place the licensed `Casual_Hoodie.fbx` model in this directory. The player loader uses this filename. Verify redistribution rights before committing third-party assets.
+The Kenney characters are CC0. The source of `Casual_Hoodie.fbx` has not been confirmed, so it is not covered by the project license. See [THIRD-PARTY.md](../../../../THIRD-PARTY.md).

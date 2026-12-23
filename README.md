@@ -200,9 +200,11 @@ Browser tests use installed Google Chrome; set `SSN_BROWSER_CHANNEL=msedge` to u
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) — geographic data, ODbL.
 - [SSN campus greenery inventory](https://www.ssn.edu.in/wp-content/uploads/2025/02/7.1.6_Details-of-Campus-Greenary.pdf) — aggregate reference data.
 
-## Licensing and release status
+## License
 
-Open-source release is planned. A repository-wide code license and third-party asset rights audit are pending; no blanket redistribution permission is asserted by this README. OSM data retains its applicable ODbL terms and attribution requirements. Third-party models, photographs, institutional marks and reference data may have separate rights. Do not assume that public repository visibility grants permission to reuse all content.
+SSN World is open source under the [MIT License](LICENSE). You can use, change and share the code, including for your own campus, as long as you keep the copyright notice.
+
+Map data and some models come from other people and keep their own terms. [THIRD-PARTY.md](THIRD-PARTY.md) lists each one, along with the files that are not covered. Map data is © OpenStreetMap contributors, under the ODbL.
 
 ## Vision
 

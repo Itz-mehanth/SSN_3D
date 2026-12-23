@@ -79,12 +79,13 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           <p>If you know the campus, tell us what is wrong or missing. Photos of buildings help most. Please leave out anything private and any faces.</p>
           <p>{link(issuesUrl, 'Report something wrong')}</p>
           <h3>The code is open</h3>
-          <p>Designers and developers are welcome. {link(`${repoUrl}#readme`, 'Read how it is built')}, borrow ideas for your own campus, or send an improvement.</p>
+          <p>Designers and developers are welcome. {link(`${repoUrl}#readme`, 'Read how it is built')}, use it for your own campus, or send an improvement. It is free to reuse under the {link(`${repoUrl}/blob/main/LICENSE`, 'MIT licence')}.</p>
           <SourceLink />
           <h3>What we count</h3>
           <p>We count visits and a few actions, such as places reached and jobs finished, to see what works. There are no cookies in it and nothing that says who you are.</p>
           <h3>Credits</h3>
           <p>Characters by Kenney (CC0), with outfits redrawn for this project. Voices are computer-generated with Kokoro (Apache 2.0), and the people are fictional. Music and sound effects are made in your browser as you play.</p>
+          <p>The race car is {link('https://vinish.dev/free-3d-models/low-poly-cars/', 'Race Car 01 by vinish.dev')}, used under {link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')} with moving wheels added. {link(`${repoUrl}/blob/main/THIRD-PARTY.md`, 'All credits')}</p>
           {data && <p><a href={data.source.licenseUrl}>{data.source.attribution}</a></p>}
         </div>}
       </div>

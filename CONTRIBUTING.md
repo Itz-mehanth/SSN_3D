@@ -82,4 +82,4 @@ npm run build:demo
 
 Use a focused branch, e.g. `feat/library-model`. Do not commit generated files under `apps/web/public/world/`, node_modules, dist or raw imagery. Do not bypass the approved-dataset production build gate. Open a PR with a summary, evidence, changed files, checks actually run, screenshots where applicable, and known limitations. If you cannot run a check, say so.
 
-See [README](README.md), [data provenance](docs/DATA-PROVENANCE.md), [status](docs/STATUS.md) and [toolchain](docs/TOOLCHAIN.md). Code and asset licensing review remains pending; contribute only material you have rights to submit.
+See [README](README.md), [data provenance](docs/DATA-PROVENANCE.md), [status](docs/STATUS.md) and [toolchain](docs/TOOLCHAIN.md). The project is under the [MIT License](LICENSE), and contributions are accepted under the same license. Contribute only material you have rights to submit, and add anything made by someone else to [THIRD-PARTY.md](THIRD-PARTY.md) with its author, source and license.
