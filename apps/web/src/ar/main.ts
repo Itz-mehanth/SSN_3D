@@ -47,7 +47,7 @@ async function start() {
   if (device === 'quicklook' || device === 'viewer') { button.disabled = false; caption.textContent = 'Place it in my room'; button.onclick = device === 'quicklook' ? quickLook : sceneViewer }
 
   let renderer: WebGLRenderer
-  try { renderer = new WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { caption.textContent = 'This browser can’t show 3D'; return }
+  try { renderer = new WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { if (device === 'webxr') caption.textContent = 'This browser can’t show 3D'; if (device === 'computer') lead.textContent = 'Stand this model on your own desk with a phone, and walk around it.'; return }
   renderer.toneMapping = NeutralToneMapping
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.01, 60), sun = new DirectionalLight('#fff3e0', 1)
   const pmrem = new PMREMGenerator(renderer)
