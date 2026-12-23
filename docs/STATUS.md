@@ -22,6 +22,8 @@ Simpler shrub and palm meshes reduced the sampled Low street view at 1440 × 900
 
 ## Phase 2 Social Multiplayer v0.2
 
+The server side described here was replaced on 23 December 2026 by `20261223_people_chat_and_safety.sql`; the earlier `social_phase2` file was never applied to the live project and had a hole in its friendship rule. See [Safety](SAFETY.md).
+
 - **Identity & Wardrobe (`apps/web/src/multiplayer/profiles.ts`, `wardrobe-modal.tsx`, `player-character.tsx`)**: Extended `public.player_profiles` migration (`supabase/migrations/20261219_social_phase2.sql`) with `avatar`, `skin`, `car_color`, `bio`, `created_at`, and display-name validation. Added onboarding/wardrobe modal with live rotatable 3D preview across Kenney models (`kenney-medium`, `kenney-feminine`, `kenney-large`, `kenney-small`), Kenney skins (`skater-masculine`, `skater-feminine`, `adventurer`, `cyborg-feminine`, `criminal-masculine`), and `casual-hoodie`.
 - **Proximity Chat & Speech Bubbles (`apps/web/src/multiplayer/network.ts`, `remote-players.tsx`, `social-hud.tsx`)**: Ephemeral Broadcast chat (default 30 m radius, configurable 10–80 m), Unicode/Tamil support, 160-char limit, rate limiting (1/s, 5/10s), duplicate suppression, floating camera-facing speech bubbles with wrap/fade, Enter/Escape keyboard handling, and session history. Note: client-side proximity filtering is a presentation feature, not a privacy boundary.
 - **Nearby Players, Friends & Safety (`apps/web/src/multiplayer/social-service.ts`, `social-hud.tsx`)**: Distance-sorted nearby list, 3D click-to-select player menu, persistent `friend_requests` / `friendships` with `respond_friend_request` RPC, local mute, persistent `player_blocks`, and write-only `player_reports`.
@@ -185,3 +187,11 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Night: frame time at street level on Low, 412 x 860, software renderer: 862 ms before, 646 ms now, against 626 ms by day. All live lamps are gone; `world/night.ts` paints them into one map.
 - AR: 398 to 407 ms a frame before, 307 to 313 ms now, and 75,000 triangles instead of 109,000. Buildings and landmarks are unchanged. These are software timings, so a real phone still has to confirm them.
 - Two iPhone visits were counted as unable to start 3D. The cause is not known. The site runs in WebKit 2.44 and 2.52 (Linux builds of Safari's engine, close to iOS 17 and 26), so it is probably memory or a browser setting on those phones. The page now retries twice on the lightest settings, asks for a plainer 3D surface if the first is refused, and records what went wrong.
+
+## Security pass before launch (23 December 2026)
+
+- Found on the live site: the multiplayer channel was open to anyone holding the public key, without signing in, and messages were trusted to say who sent them. The second database file had never been run, so friends, reports and saved outfits did not work. There were no security headers.
+- Changed: private rooms, chat that only the server can send, signed movement, no direct table access, a word and contact filter, limits, switches and bans, rooms of 12 with a message budget, no account until someone steps into the campus, and a strict page policy. Details in [Safety](SAFETY.md).
+- Checked on a local Postgres with PostgREST and a small stand-in for Supabase's sign-in and realtime servers: 100 attempts to break the database rules, and a two-player run with a third client forging movement and chat. This is not the real Supabase service, so the live site still needs one check after the file is run.
+- Until `20261223_people_chat_and_safety.sql` is run in the Supabase SQL editor, the site shows Solo mode on purpose.
+- `npm audit`: nothing in what visitors download; four moderate findings in a build-only tool.

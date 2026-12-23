@@ -114,12 +114,6 @@ export interface EmotePayload {
   durationMs: number
 }
 
-export interface HornPayload {
-  vehicleId: string
-  senderId: string
-  ts: number
-}
-
 export interface ActiveEmote {
   emote: EmoteId
   seq: number
@@ -178,7 +172,11 @@ const VALID_STATES = new Set<MovementState>(['idle', 'walk', 'run', 'jump', 'dri
 const VALID_AVATARS = new Set<AvatarId>(['casual-hoodie', 'kenney-medium', 'kenney-feminine', 'kenney-large', 'kenney-small'])
 const VALID_SKINS = new Set<KenneySkinId>(['adventurer', 'skater-masculine', 'skater-feminine', 'cyborg-feminine', 'criminal-masculine'])
 const VALID_EMOTES = new Set<EmoteId>(['wave', 'greeting', 'celebrate', 'dance', 'sit', 'clap', 'laugh'])
-const RESERVED_NAME_RE = /^(admin|system|moderator|ssn_official|support|staff)/i
+const RESERVED_NAME_RE = /admin|moderator|official|principal|security|^(system|support|staff|ssn|mod|hod|dean|police)$/i
+const isReserved = (name: string) => RESERVED_NAME_RE.test(name.replace(/[^A-Za-z]/g, ''))
+/** Control, zero-width and direction-changing characters, which can hide or reorder what someone wrote. */
+const HIDDEN_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g
+export const tidyText = (raw: string) => raw.replace(HIDDEN_RE, '').replace(/\s+/g, ' ').trim()
 const NAME_FORMAT_RE = /^[A-Za-z0-9 _.-]{2,20}$/
 
 function isFiniteInRange(value: unknown, min: number, max: number): value is number {
@@ -193,7 +191,7 @@ export function validateDisplayName(raw: string): { ok: true; value: string } | 
   if (!NAME_FORMAT_RE.test(cleaned)) {
     return { ok: false, error: 'Use letters, numbers, spaces, _, -, or .' }
   }
-  if (RESERVED_NAME_RE.test(cleaned)) {
+  if (isReserved(cleaned)) {
     return { ok: false, error: 'That display name is reserved.' }
   }
   return { ok: true, value: cleaned }
@@ -202,13 +200,13 @@ export function validateDisplayName(raw: string): { ok: true; value: string } | 
 export function sanitizeName(raw: unknown, fallback = 'Explorer'): string {
   if (typeof raw !== 'string') return fallback
   const cleaned = raw.replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 20)
-  if (cleaned.length < 2 || RESERVED_NAME_RE.test(cleaned)) return fallback
+  if (cleaned.length < 2 || isReserved(cleaned)) return fallback
   return cleaned
 }
 
 export function sanitizeBio(raw: unknown): string {
   if (typeof raw !== 'string') return ''
-  return raw.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140)
+  return tidyText(raw).slice(0, 140)
 }
 
 export function sanitizeColor(raw: unknown, fallback: string): string {
@@ -287,7 +285,7 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
   if (!raw || typeof raw !== 'object') return null
   const obj = raw as Record<string, unknown>
   if (typeof obj.id !== 'string' || obj.id.length < 4 || obj.id.length > 64) return null
-  if (!isFiniteInRange(obj.seq, 0, 1e12)) return null
+  if (!isFiniteInRange(obj.seq, 0, 1e15)) return null
   if (!isFiniteInRange(obj.ts, 0, 1e15)) return null
   if (!isFiniteInRange(obj.x, -1500, 1500)) return null
   if (!isFiniteInRange(obj.y, -120, 200)) return null
@@ -358,7 +356,7 @@ export function validateChatPayload(raw: unknown): ChatPayload | null {
   if (typeof obj.id !== 'string' || obj.id.length < 4 || obj.id.length > 64) return null
   if (typeof obj.senderId !== 'string' || obj.senderId.length < 4 || obj.senderId.length > 64) return null
   if (typeof obj.text !== 'string') return null
-  const text = obj.text.replace(/[\r\n\t]+/g, ' ').trim()
+  const text = tidyText(obj.text.slice(0, 400))
   if (text.length === 0 || text.length > 160) return null
   if (!isFiniteInRange(obj.x, -1500, 1500)) return null
   if (!isFiniteInRange(obj.z, -1500, 1500)) return null
@@ -379,7 +377,7 @@ export function validateEmotePayload(raw: unknown): EmotePayload | null {
   const obj = raw as Record<string, unknown>
   if (typeof obj.playerId !== 'string' || obj.playerId.length < 4 || obj.playerId.length > 64) return null
   if (typeof obj.emote !== 'string' || !VALID_EMOTES.has(obj.emote as EmoteId)) return null
-  if (!isFiniteInRange(obj.seq, 0, 1e12)) return null
+  if (!isFiniteInRange(obj.seq, 0, 1e15)) return null
   if (!isFiniteInRange(obj.startTime, 0, 1e15)) return null
   if (!isFiniteInRange(obj.durationMs, 500, 15_000)) return null
   return {
@@ -389,13 +387,4 @@ export function validateEmotePayload(raw: unknown): EmotePayload | null {
     startTime: obj.startTime,
     durationMs: obj.durationMs,
   }
-}
-
-export function validateHornPayload(raw: unknown): HornPayload | null {
-  if (!raw || typeof raw !== 'object') return null
-  const obj = raw as Record<string, unknown>
-  if (typeof obj.vehicleId !== 'string' || obj.vehicleId.length < 4 || obj.vehicleId.length > 64) return null
-  if (typeof obj.senderId !== 'string' || obj.senderId.length < 4 || obj.senderId.length > 64) return null
-  if (!isFiniteInRange(obj.ts, 0, 1e15)) return null
-  return { vehicleId: obj.vehicleId, senderId: obj.senderId, ts: obj.ts }
 }

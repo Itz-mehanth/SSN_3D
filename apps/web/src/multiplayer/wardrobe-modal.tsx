@@ -75,7 +75,8 @@ export function WardrobeModal({
   onboarding: boolean
   ride: RideId
   onRide: (ride: RideId) => void
-  onSave: (next: PlayerAppearance) => void
+  /** Resolves to a reason when the server turns the card down. */
+  onSave: (next: PlayerAppearance) => Promise<string | undefined>
   onClose: () => void
 }) {
   const [draft, setDraft] = useState<PlayerAppearance>(initial)
@@ -83,7 +84,7 @@ export function WardrobeModal({
   const [loading, setLoading] = useState(true)
   const [nameError, setNameError] = useState<string | null>(null)
 
-  const submit = () => {
+  const submit = async () => {
     const check = validateDisplayName(draft.name)
     if (!check.ok) {
       setNameError(check.error)
@@ -91,7 +92,7 @@ export function WardrobeModal({
     }
     setNameError(null)
     onRide(nextRide)
-    onSave({ ...draft, name: check.value })
+    setNameError((await onSave({ ...draft, name: check.value })) ?? null)
   }
 
   const colours = (label: string, value: string, options: string[], onPick: (colour: string) => void) => <fieldset className="dress-field">
@@ -104,7 +105,7 @@ export function WardrobeModal({
   </fieldset>
   return (
     <div className="dress-shade" role="dialog" aria-modal="true" aria-label={onboarding ? 'Choose your character' : 'Your character and ride'} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); event.stopPropagation() }}>
-      <form className="dress" onSubmit={(event) => { event.preventDefault(); submit() }}>
+      <form className="dress" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <div className="dress-stage" aria-label="Your character. Drag to turn.">
           <Canvas camera={{ position: [0, 1.15, 3.5], fov: 37 }} dpr={[1, 1.75]} gl={{ alpha: true }}>
             <Suspense key={`${draft.avatar}:${draft.skin}`} fallback={<PreviewLoading onLoading={setLoading} />}>

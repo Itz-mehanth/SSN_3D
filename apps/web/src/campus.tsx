@@ -229,7 +229,6 @@ export function CampusApp() {
   useEffect(() => {
     const unsub = multiplayer.subscribe(setMpSnapshot)
     const unsubSocial = multiplayer.subscribeSocial(setSocialSnapshot)
-    void multiplayer.connect()
     return () => {
       unsub()
       unsubSocial()
@@ -386,6 +385,9 @@ export function CampusApp() {
   useEffect(() => { driveControls.current.ride = ride; saveRide(ride) }, [ride])
   useEffect(() => driving ? watchPlay() : undefined, [driving])
   useEffect(() => { if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [error])
+  // People only join the live campus once they step into it, which keeps accounts and connections to those who play.
+  const localPlay = new URLSearchParams(window.location.search).get('multiplayer') === 'local'
+  useEffect(() => { if (driving || localPlay) void multiplayer.connect() }, [driving, localPlay, multiplayer])
   useEffect(() => { if (driving && mpSnapshot.players.length) moment('/met-someone') }, [driving, mpSnapshot.players.length])
   useEffect(() => { if (photoMode) moment('/photo') }, [photoMode])
   useEffect(() => { if (!driving) setTravelled(false); else if (drive.distance > 45) setTravelled(true) }, [driving, drive.distance])
@@ -595,9 +597,10 @@ export function CampusApp() {
                 onboarding={onboarding && !wardrobeOpen}
                 ride={ride}
                 onRide={setRide}
-                onSave={(next) => {
-                  void multiplayer.updateProfile(next)
-                  setWardrobeOpen(false)
+                onSave={async (next) => {
+                  const res = await multiplayer.updateProfile(next)
+                  if (res.ok) setWardrobeOpen(false)
+                  return res.error
                 }}
                 onClose={() => {
                   if (onboarding && !wardrobeOpen) multiplayer.skipOnboarding()

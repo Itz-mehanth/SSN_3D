@@ -145,18 +145,21 @@ function RemotePlayerItem({
     const dt = Math.min(delta, 0.1)
     const alpha = 1 - Math.exp(-dt * 12)
     const { target, current } = remote
+    // Updates can be a second or more apart in a full room, so people keep going the way they were heading in between.
+    const ahead = Math.min(1.3, (performance.now() - remote.lastSeenAt) / 1000)
+    const step = Math.abs(target.speed) > 0.05 ? target.speed * ahead : 0, tx = target.x + Math.sin(target.yaw) * step, tz = target.z + Math.cos(target.yaw) * step
 
-    const dist = Math.hypot(target.x - current.x, target.z - current.z)
+    const dist = Math.hypot(tx - current.x, tz - current.z)
     if (dist > TELEPORT_DISTANCE_M) {
-      current.x = target.x
+      current.x = tx
       current.y = target.y
-      current.z = target.z
+      current.z = tz
       current.yaw = target.yaw
       current.speed = target.speed
     } else {
-      current.x += (target.x - current.x) * alpha
+      current.x += (tx - current.x) * alpha
       current.y += (target.y - current.y) * alpha
-      current.z += (target.z - current.z) * alpha
+      current.z += (tz - current.z) * alpha
       current.yaw = lerpAngle(current.yaw, target.yaw, alpha)
       current.speed += (target.speed - current.speed) * alpha
     }
@@ -176,17 +179,18 @@ function RemotePlayerItem({
     if (carGroupRef.current) {
       carGroupRef.current.visible = Boolean(v?.active)
       if (v?.active) {
-        const vDist = Math.hypot(v.x - current.carX, v.z - current.carZ)
+        const vStep = Math.abs(v.speed) > 0.05 ? v.speed * ahead : 0, vx = v.x + Math.sin(v.yaw) * vStep, vz = v.z + Math.cos(v.yaw) * vStep
+        const vDist = Math.hypot(vx - current.carX, vz - current.carZ)
         if (vDist > TELEPORT_DISTANCE_M) {
-          current.carX = v.x
+          current.carX = vx
           current.carY = v.y
-          current.carZ = v.z
+          current.carZ = vz
           current.carYaw = v.yaw
           current.carSpeed = v.speed
         } else {
-          current.carX += (v.x - current.carX) * alpha
+          current.carX += (vx - current.carX) * alpha
           current.carY += (v.y - current.carY) * alpha
-          current.carZ += (v.z - current.carZ) * alpha
+          current.carZ += (vz - current.carZ) * alpha
           current.carYaw = lerpAngle(current.carYaw, v.yaw, alpha)
           current.carSpeed += (v.speed - current.carSpeed) * alpha
         }

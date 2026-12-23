@@ -1,20 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import {
-  createDefaultAppearance,
-  saveAppearance,
-  sanitizeAvatar,
-  sanitizeBio,
-  sanitizeColor,
-  sanitizeName,
-  sanitizeSkin,
-  type PlayerAppearance,
-} from './types'
-
-export interface ProfileLoadResult {
-  appearance: PlayerAppearance
-  isNew: boolean
-  persistedRemote: boolean
-}
+import type { PlayerAppearance } from './types.ts'
 
 const ONBOARDING_DONE_KEY = 'ssn-world-onboarded-v2'
 
@@ -34,71 +19,18 @@ export function markOnboardingCompleted(): void {
   }
 }
 
-export async function loadPlayerProfile(
-  client: SupabaseClient | null,
-  userId: string,
-): Promise<ProfileLoadResult> {
-  const local = createDefaultAppearance(userId)
-  if (!client || !userId || userId.startsWith('peer-')) {
-    return { appearance: local, isNew: !hasCompletedOnboarding(), persistedRemote: false }
-  }
+export interface EnterResult { ok: boolean; field?: 'name'; error?: string; /** The server's clock, in milliseconds. */ rev?: number }
 
+/** Saves the player's card. The server checks the name and decides who is asking from their sign-in. */
+export async function enterCampus(client: SupabaseClient, look: PlayerAppearance, publicKey: string): Promise<EnterResult> {
   try {
-    const { data, error } = await client
-      .from('player_profiles')
-      .select('display_name, accent_color, avatar, skin, car_color, bio')
-      .eq('id', userId)
-      .maybeSingle()
-
-    if (error || !data) {
-      return { appearance: local, isNew: !hasCompletedOnboarding(), persistedRemote: false }
-    }
-
-    const appearance = saveAppearance({
-      name: sanitizeName(data.display_name, local.name),
-      avatar: sanitizeAvatar(data.avatar, local.avatar),
-      skin: sanitizeSkin(data.skin, local.skin),
-      shirtColor: sanitizeColor(data.accent_color, local.shirtColor),
-      carColor: sanitizeColor(data.car_color, local.carColor),
-      bio: sanitizeBio(data.bio),
+    const { data, error } = await client.rpc('enter_campus', {
+      p_name: look.name, p_shirt: look.shirtColor, p_car: look.carColor, p_avatar: look.avatar, p_skin: look.skin, p_bio: look.bio, p_key: publicKey,
     })
-    markOnboardingCompleted()
-    return { appearance, isNew: false, persistedRemote: true }
+    // 23503: the account behind this browser's sign-in was deleted, so forget it and start fresh next time.
+    if (error?.code === '23503') await client.auth.signOut({ scope: 'local' })
+    return error || !data ? { ok: false, error: 'Your card could not be saved. Try again in a moment.' } : data as EnterResult
   } catch {
-    return { appearance: local, isNew: !hasCompletedOnboarding(), persistedRemote: false }
-  }
-}
-
-export async function savePlayerProfile(
-  client: SupabaseClient | null,
-  userId: string,
-  draft: PlayerAppearance,
-): Promise<{ appearance: PlayerAppearance; persistedRemote: boolean; error?: string }> {
-  const clean = saveAppearance(draft)
-  markOnboardingCompleted()
-  if (!client || !userId || userId.startsWith('peer-')) {
-    return { appearance: clean, persistedRemote: false }
-  }
-
-  try {
-    const { error } = await client.from('player_profiles').upsert(
-      {
-        id: userId,
-        display_name: clean.name,
-        accent_color: clean.shirtColor,
-        avatar: clean.avatar,
-        skin: clean.skin,
-        car_color: clean.carColor,
-        bio: clean.bio,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' },
-    )
-    if (error) {
-      return { appearance: clean, persistedRemote: false, error: error.message }
-    }
-    return { appearance: clean, persistedRemote: true }
-  } catch {
-    return { appearance: clean, persistedRemote: false }
+    return { ok: false, error: 'Your card could not be saved. Check your connection.' }
   }
 }

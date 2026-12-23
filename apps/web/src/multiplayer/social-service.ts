@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { sanitizeName } from './types.ts'
 
 export interface FriendRequestRecord {
   id: string
@@ -65,24 +66,26 @@ export async function fetchBlockedIds(client: SupabaseClient | null, userId: str
   }
 }
 
-export async function blockPlayer(
-  client: SupabaseClient | null,
-  userId: string,
-  targetId: string,
-): Promise<boolean> {
+/** What every server function answers with. */
+interface Answer { ok: boolean; error?: string }
+async function ask(client: SupabaseClient | null, name: string, args: Record<string, unknown>): Promise<Answer> {
+  if (!client) return { ok: false, error: 'You are offline.' }
+  try {
+    const { data, error } = await client.rpc(name, args)
+    if (error) return { ok: false, error: 'That did not work. Try again in a moment.' }
+    return data && typeof data === 'object' ? data as Answer : { ok: Boolean(data) }
+  } catch {
+    return { ok: false, error: 'That did not work. Check your connection.' }
+  }
+}
+const signedIn = (userId: string) => Boolean(userId) && !userId.startsWith('peer-')
+
+export async function blockPlayer(client: SupabaseClient | null, userId: string, targetId: string): Promise<boolean> {
   if (!targetId || targetId === userId) return false
   const local = loadLocalSet(BLOCKED_STORAGE_KEY)
   local.add(targetId)
   saveLocalSet(BLOCKED_STORAGE_KEY, local)
-  if (!client || !userId || userId.startsWith('peer-')) return true
-  try {
-    const { error } = await client
-      .from('player_blocks')
-      .upsert({ blocker_id: userId, blocked_id: targetId }, { onConflict: 'blocker_id,blocked_id' })
-    return !error
-  } catch {
-    return false
-  }
+  return signedIn(userId) ? (await ask(client, 'block_player', { p_id: targetId })).ok : true
 }
 
 export async function unblockPlayer(
@@ -106,32 +109,11 @@ export async function unblockPlayer(
   }
 }
 
-export async function submitPlayerReport(
-  client: SupabaseClient | null,
-  userId: string,
-  reportedId: string,
-  category: ReportCategory,
-  details: string,
-  context: Record<string, unknown>,
-): Promise<{ ok: boolean; error?: string }> {
-  if (!reportedId || reportedId === userId) return { ok: false, error: 'Cannot report yourself.' }
-  const cleanDetails = details.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300)
-  if (!client || !userId || userId.startsWith('peer-')) {
-    return { ok: true }
-  }
-  try {
-    const { error } = await client.from('player_reports').insert({
-      reporter_id: userId,
-      reported_id: reportedId,
-      category,
-      details: cleanDetails,
-      context,
-    })
-    if (error) return { ok: false, error: error.message }
-    return { ok: true }
-  } catch {
-    return { ok: false, error: 'Network error submitting report.' }
-  }
+/** The server adds what the person last said, so a report can't be made up. */
+export async function submitPlayerReport(client: SupabaseClient | null, userId: string, reportedId: string, category: ReportCategory, details: string): Promise<Answer> {
+  if (!reportedId || reportedId === userId) return { ok: false, error: 'You can’t report yourself.' }
+  if (!signedIn(userId)) return { ok: false, error: 'You are offline, so the report was not sent.' }
+  return ask(client, 'report_player', { p_id: reportedId, p_category: category, p_details: details })
 }
 
 export async function fetchSocialGraph(
@@ -164,12 +146,10 @@ export async function fetchSocialGraph(
 
     const names = new Map<string, string>()
     if (otherIds.size > 0) {
-      const { data: profiles } = await client
-        .from('player_profiles')
-        .select('id, display_name')
-        .in('id', [...otherIds])
-      for (const p of profiles ?? []) {
-        names.set(p.id as string, p.display_name as string)
+      const { data } = await client.rpc('who_is', { p_ids: [...otherIds].slice(0, 50) })
+      const profiles = (Array.isArray(data) ? data : []) as { id: string; display_name: string }[]
+      for (const p of profiles) {
+        names.set(p.id, sanitizeName(p.display_name))
       }
     }
 
@@ -201,47 +181,17 @@ export async function fetchSocialGraph(
   }
 }
 
-export async function sendFriendRequest(
-  client: SupabaseClient | null,
-  userId: string,
-  recipientId: string,
-): Promise<{ ok: boolean; error?: string }> {
-  if (!client || !userId || userId.startsWith('peer-')) {
-    return { ok: false, error: 'Friends require live Supabase connection.' }
-  }
-  if (!recipientId || recipientId === userId) {
-    return { ok: false, error: 'Cannot send a friend request to yourself.' }
-  }
-  try {
-    const { error } = await client.from('friend_requests').insert({
-      sender_id: userId,
-      recipient_id: recipientId,
-      status: 'pending',
-    })
-    if (error) return { ok: false, error: error.message }
-    return { ok: true }
-  } catch {
-    return { ok: false, error: 'Failed to send friend request.' }
-  }
+export async function sendFriendRequest(client: SupabaseClient | null, userId: string, recipientId: string): Promise<Answer> {
+  if (!signedIn(userId)) return { ok: false, error: 'You are offline.' }
+  if (!recipientId || recipientId === userId) return { ok: false, error: 'You can’t add yourself.' }
+  return ask(client, 'send_friend_request', { p_to: recipientId })
 }
 
-export async function respondFriendRequest(
-  client: SupabaseClient | null,
-  requestId: string,
-  action: 'accepted' | 'rejected' | 'cancelled',
-): Promise<{ ok: boolean; error?: string }> {
-  if (!client) return { ok: false, error: 'Offline.' }
-  try {
-    const { error } = await client.rpc('respond_friend_request', {
-      p_request_id: requestId,
-      p_action: action,
-    })
-    if (error) return { ok: false, error: error.message }
-    return { ok: true }
-  } catch {
-    return { ok: false, error: 'Failed to update friend request.' }
-  }
-}
+export const respondFriendRequest = (client: SupabaseClient | null, requestId: string, action: 'accepted' | 'rejected' | 'cancelled') =>
+  ask(client, 'respond_friend_request', { p_request_id: requestId, p_action: action })
+
+export const sayNearby = (client: SupabaseClient | null, room: number, text: string, x: number, z: number) =>
+  ask(client, 'say', { p_room: room, p_text: text, p_x: x, p_z: z }) as Promise<Answer & { id?: string; text?: string }>
 
 export async function removeFriendship(
   client: SupabaseClient | null,
@@ -250,43 +200,9 @@ export async function removeFriendship(
   if (!client) return { ok: false, error: 'Offline.' }
   try {
     const { error } = await client.from('friendships').delete().eq('id', friendshipId)
-    if (error) return { ok: false, error: error.message }
+    if (error) return { ok: false, error: 'That did not work. Try again in a moment.' }
     return { ok: true }
   } catch {
     return { ok: false, error: 'Failed to remove friend.' }
-  }
-}
-
-export async function claimVehicleSeat(
-  client: SupabaseClient | null,
-  userId: string,
-  vehicleId: string,
-  seatIndex: 0 | 1,
-  vehicleType = 'campus-coupe',
-): Promise<boolean> {
-  if (!client || !userId || userId.startsWith('peer-')) return true
-  try {
-    const { data, error } = await client.rpc('claim_vehicle_seat', {
-      p_vehicle_id: vehicleId,
-      p_seat_index: seatIndex,
-      p_vehicle_type: vehicleType,
-    })
-    if (error) return false
-    return Boolean(data)
-  } catch {
-    return false
-  }
-}
-
-export async function releaseVehicleSeat(
-  client: SupabaseClient | null,
-  userId: string,
-  vehicleId?: string,
-): Promise<void> {
-  if (!client || !userId || userId.startsWith('peer-')) return
-  try {
-    await client.rpc('release_vehicle_seat', { p_vehicle_id: vehicleId ?? null })
-  } catch {
-    // Best-effort release.
   }
 }

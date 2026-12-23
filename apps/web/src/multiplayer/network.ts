@@ -1,18 +1,18 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { ensureAnonymousSession, getSupabaseClient } from './supabase-client'
-import { loadPlayerProfile, markOnboardingCompleted, savePlayerProfile } from './profiles'
+import { enterCampus, hasCompletedOnboarding, markOnboardingCompleted } from './profiles'
+import { Directory, Signer, genuine, playerId, readEnvelope } from './identity'
 import {
   BLOCKED_STORAGE_KEY,
   MUTED_STORAGE_KEY,
   blockPlayer,
-  claimVehicleSeat,
   fetchBlockedIds,
   fetchSocialGraph,
   loadLocalSet,
-  releaseVehicleSeat,
   removeFriendship,
   respondFriendRequest,
   saveLocalSet,
+  sayNearby,
   sendFriendRequest,
   submitPlayerReport,
   unblockPlayer,
@@ -24,9 +24,9 @@ import {
   EMOTE_OPTIONS,
   createDefaultAppearance,
   saveAppearance,
+  tidyText,
   validateChatPayload,
   validateEmotePayload,
-  validateHornPayload,
   validateMovePayload,
   type ActiveEmote,
   type ChatMessage,
@@ -34,21 +34,28 @@ import {
   type ConnectionStatus,
   type EmoteId,
   type EmotePayload,
-  type HornPayload,
   type MultiplayerSnapshot,
   type PlayerAppearance,
   type PlayerMovePayload,
   type RemotePlayerState,
 } from './types'
 
-const CHANNEL_NAME = 'ssn-campus-main'
-const MOVE_INTERVAL_MS = 100 // 10 Hz max while moving
-const IDLE_HEARTBEAT_MS = 2000 // 0.5 Hz when stationary
-const STALE_PLAYER_MS = 15_000
+/**
+ * Every message is paid for once by its sender and once by each person who hears it, so a room of n people moving at
+ * f updates a second costs n x n x f. `BUDGET` is what one room may spend a second; updates slow down as a room fills.
+ * Supabase's free plan allows 100 a second for the whole project. On a bigger plan, set VITE_REALTIME_BUDGET higher.
+ */
+const BUDGET = Math.max(20, Number(import.meta.env.VITE_REALTIME_BUDGET) || 80)
+const ROOM_SIZE = Math.max(12, Math.min(40, Math.round(Math.sqrt(BUDGET / 0.55))))
+const ROOMS = 20 // the server's rules allow no others
+const HEARTBEAT_MS = 10_000
+const STALE_PLAYER_MS = 45_000
 const CLEANUP_INTERVAL_MS = 3000
-const MAX_INCOMING_PER_SEC = 25
+const LEAVE_WHEN_HIDDEN_MS = 90_000
 const SPEECH_BUBBLE_MS = 6500
 const MAX_CHAT_HISTORY = 80
+/** How far a signed message's clock may be from ours before it counts as an old one played back. */
+const CLOCK_SLACK_MS = 30_000
 
 export interface SocialSnapshot {
   needsOnboarding: boolean
@@ -58,8 +65,8 @@ export interface SocialSnapshot {
   friendRequests: FriendRequestRecord[]
   blockedIds: string[]
   mutedIds: string[]
-  hornCount: number
-  lastHornAt: number
+  /** Something to tell the player once, such as a name the server refused. */
+  notice: string | null
 }
 
 type Listener = (snapshot: MultiplayerSnapshot) => void
@@ -76,34 +83,49 @@ export class MultiplayerManager {
   private appearance: PlayerAppearance
   private needsOnboarding = false
   private channel: RealtimeChannel | null = null
+  private chatChannel: RealtimeChannel | null = null
   private localBroadcast: BroadcastChannel | null = null
   private listeners = new Set<Listener>()
   private socialListeners = new Set<SocialListener>()
+  private room = 1
+  private signer: Signer | null = null
+  private readonly directory = new Directory(getSupabaseClient, (id) => this.refreshCard(id))
+  /** Who the server says is in this room. Messages from anyone else are ignored. */
+  private present = new Set<string>()
+  /** The latest move from people whose card is still on its way. */
+  private readonly early = new Map<string, unknown>()
+  /** Server time minus this device's time. */
+  private clockOffset = 0
+  private rev = 0
+  /** The look the server has. */
+  private saved: PlayerAppearance | null = null
   private seq = 0
-  private emoteSeq = 0
   private lastSentAt = 0
   private lastSentMode: 'walk' | 'drive' | null = null
   private lastSentState: string | null = null
+  private lastMoving = false
+  private greetAt = 0
   private messagesSent = 0
   private messagesReceived = 0
   private rateLimits = new Map<string, { windowStart: number; count: number }>()
   private cleanupTimer: number | null = null
   private reconnectTimer: number | null = null
+  private hiddenTimer: number | null = null
   private reconnectAttempt = 0
+  private wanted = false
+  private connecting = false
   private disposed = false
 
   // Social & chat state
   private chatRadiusM = 30
   private chatMessages: ChatMessage[] = []
   private chatTimestamps: number[] = []
-  private lastChatText = ''
   private lastChatAt = 0
   private friends: FriendshipRecord[] = []
   private friendRequests: FriendRequestRecord[] = []
   private blockedIds = new Set<string>()
   private mutedIds = new Set<string>()
-  private hornCount = 0
-  private lastHornAt = 0
+  private notice: string | null = null
 
   private onUnload = () => {
     if (this.localBroadcast) {
@@ -113,15 +135,19 @@ export class MultiplayerManager {
         // Ignore errors during page unload.
       }
     }
-    const client = getSupabaseClient()
-    if (client && this.localId && !this.localId.startsWith('peer-')) {
-      void releaseVehicleSeat(client, this.localId)
-    }
+  }
+
+  /** A tab nobody is looking at gives its place back after a while and returns when it is opened again. */
+  private onVisibility = () => {
+    if (this.hiddenTimer !== null) { clearTimeout(this.hiddenTimer); this.hiddenTimer = null }
+    if (document.hidden) this.hiddenTimer = window.setTimeout(() => { if (this.localBroadcast || !this.channel) return; this.leaveRoom(); this.setStatus('offline') }, LEAVE_WHEN_HIDDEN_MS)
+    else if (this.wanted && this.status === 'offline') void this.connect()
   }
 
   constructor() {
     this.localId = this.getOrCreateLocalFallbackId()
     this.appearance = createDefaultAppearance(this.localId)
+    this.needsOnboarding = !hasCompletedOnboarding()
     this.mutedIds = loadLocalSet(MUTED_STORAGE_KEY)
     this.blockedIds = loadLocalSet(BLOCKED_STORAGE_KEY)
   }
@@ -148,23 +174,21 @@ export class MultiplayerManager {
   }
 
   async updateProfile(next: Partial<PlayerAppearance>): Promise<{ ok: boolean; error?: string }> {
-    const merged = saveAppearance({ ...this.appearance, ...next })
+    const before = this.appearance, merged = saveAppearance({ ...this.appearance, ...next })
+    const client = getSupabaseClient()
+    if (client && this.signer && this.status === 'connected' && !this.localBroadcast) {
+      const res = await enterCampus(client, merged, this.signer.publicKey)
+      if (!res.ok) { saveAppearance(before); return { ok: false, error: res.error } }
+      this.rev = res.rev ?? this.rev
+      this.saved = merged
+    }
+    markOnboardingCompleted()
     this.appearance = merged
     this.needsOnboarding = false
     this.lastSentState = null
-    const client = getSupabaseClient()
-    const res = await savePlayerProfile(client, this.localId, merged)
-    if (this.channel && this.status === 'connected') {
-      void this.channel.track({
-        id: this.localId,
-        name: this.appearance.name,
-        shirtColor: this.appearance.shirtColor,
-        joinedAt: Date.now(),
-      })
-    }
     this.emit()
     this.emitSocial()
-    return res.error ? { ok: false, error: res.error } : { ok: true }
+    return { ok: true }
   }
 
   skipOnboarding() {
@@ -214,8 +238,7 @@ export class MultiplayerManager {
       friendRequests: this.friendRequests,
       blockedIds: [...this.blockedIds],
       mutedIds: [...this.mutedIds],
-      hornCount: this.hornCount,
-      lastHornAt: this.lastHornAt,
+      notice: this.notice,
     }
   }
 
@@ -247,113 +270,121 @@ export class MultiplayerManager {
     this.emit()
   }
 
+  /** Safe to call again: it does nothing while a connection is up or on its way. */
   async connect() {
-    if (this.disposed) return
+    if (this.disposed || this.connecting || this.channel || this.localBroadcast) return
+    this.wanted = true
+    this.connecting = true
+    try { await this.open() } finally { this.connecting = false }
+  }
+
+  private async open() {
     this.startCleanupLoop()
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pagehide', this.onUnload)
-      window.addEventListener('beforeunload', this.onUnload)
-    }
+    window.addEventListener('pagehide', this.onUnload)
+    window.addEventListener('beforeunload', this.onUnload)
+    document.addEventListener('visibilitychange', this.onVisibility)
 
-    const localMode =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('multiplayer') === 'local'
-
-    if (localMode && typeof BroadcastChannel !== 'undefined') {
-      const profile = await loadPlayerProfile(null, this.localId)
-      this.appearance = profile.appearance
-      this.needsOnboarding = profile.isNew
-      this.emitSocial()
+    if (new URLSearchParams(window.location.search).get('multiplayer') === 'local' && typeof BroadcastChannel !== 'undefined') {
       this.connectLocalChannel()
       return
     }
-
     const client = getSupabaseClient()
-    if (!client) {
-      const profile = await loadPlayerProfile(null, this.localId)
-      this.appearance = profile.appearance
-      this.needsOnboarding = profile.isNew
-      this.emitSocial()
-      this.setStatus('fallback')
-      return
-    }
+    if (!client || !globalThis.crypto?.subtle) { this.setStatus('fallback'); return }
 
     this.setStatus('connecting')
+    // The switches are read before signing in, so a closed campus creates no accounts.
+    const { data: switches, error } = await client.from('site_switches').select('multiplayer').maybeSingle()
+    if (this.disposed) return
+    if (error && error.code !== 'PGRST205' && error.code !== '42P01') { this.scheduleReconnect(); return }
+    // No switches means the server's safety rules are not set up yet, and without them nobody should meet strangers.
+    if (!switches?.multiplayer) { this.setStatus('fallback'); return }
+
     const userId = await ensureAnonymousSession(client)
     if (this.disposed) return
-    if (!userId) {
-      this.scheduleReconnect()
-      return
-    }
+    if (!userId) { this.scheduleReconnect(); return }
     this.localId = userId
-
-    const [profileRes, blocked] = await Promise.all([
-      loadPlayerProfile(client, userId),
-      fetchBlockedIds(client, userId),
-    ])
-    if (this.disposed) return
-    this.appearance = profileRes.appearance
-    this.needsOnboarding = profileRes.isNew
-    this.blockedIds = blocked
+    const signer = await Signer.load(userId)
+    this.signer = signer
+    if (!(await this.saveCard(signer))) { if (!this.disposed) this.scheduleReconnect(); return }
+    this.blockedIds = await fetchBlockedIds(client, userId)
     void this.refreshSocialGraph()
+    await client.realtime.setAuth()
+    if (!this.disposed) this.joinRoom(1)
+    this.emitSocial()
+  }
 
-    const channel = client.channel(CHANNEL_NAME, {
-      config: {
-        broadcast: { self: false, ack: false },
-        presence: { key: this.localId },
-      },
-    })
+  /** Tells the server how this player looks. A name it refuses is swapped for a plain one. */
+  private async saveCard(signer: Signer): Promise<boolean> {
+    const client = getSupabaseClient()
+    if (!client) return false
+    let look = this.appearance, entered = await enterCampus(client, look, signer.publicKey)
+    if (!entered.ok && entered.field === 'name') {
+      this.notice = `The name “${look.name}” can’t be used here, so you got a new one. You can change it.`
+      look = this.appearance = saveAppearance({ ...look, name: `Explorer-${1000 + Math.floor(Math.random() * 9000)}` })
+      entered = await enterCampus(client, look, signer.publicKey)
+      this.emitSocial()
+    }
+    if (!entered.ok || this.disposed) return false
+    this.saved = look
+    this.rev = entered.rev ?? 0
+    this.clockOffset = this.rev ? this.rev - Date.now() : 0
+    return true
+  }
 
+  /** Joins the first room with space. Both channels are private, so the server checks the sign-in at the door. */
+  private joinRoom(room: number) {
+    const client = getSupabaseClient()
+    if (!client || this.disposed) return
+    if (room > ROOMS) { this.setStatus('fallback'); return }
+    this.leaveRoom()
+    this.room = room
+    const channel = client.channel(`ssn-campus-room-${room}`, { config: { private: true, broadcast: { self: false, ack: false }, presence: { key: this.localId } } })
+    let settled = false
+    const settle = () => {
+      if (settled || this.channel !== channel || this.disposed) return
+      settled = true
+      if (this.present.size >= ROOM_SIZE) { this.joinRoom(room + 1); return }
+      this.reconnectAttempt = 0
+      void channel.track({ at: Date.now() })
+      const chat = this.chatChannel = client.channel(`ssn-campus-chat-${room}`, { config: { private: true, broadcast: { self: false, ack: false } } })
+      chat.on('broadcast', { event: 'chat' }, ({ payload }) => this.handleIncomingChat(payload)).subscribe()
+      this.setStatus('connected')
+      // Someone who picked a name while we were connecting is still known by the old one.
+      if (this.saved !== this.appearance && this.signer) void this.saveCard(this.signer)
+    }
     channel
-      .on('broadcast', { event: 'move' }, ({ payload }) => this.handleIncomingMove(payload))
-      .on('broadcast', { event: 'chat' }, ({ payload }) => this.handleIncomingChat(payload))
-      .on('broadcast', { event: 'emote' }, ({ payload }) => this.handleIncomingEmote(payload))
-      .on('broadcast', { event: 'horn' }, ({ payload }) => this.handleIncomingHorn(payload))
+      .on('broadcast', { event: 'move' }, ({ payload }) => void this.receive('move', payload))
+      .on('broadcast', { event: 'emote' }, ({ payload }) => void this.receive('emote', payload))
       .on('presence', { event: 'sync' }, () => {
-        const state = channel.presenceState<{ id?: string }>()
-        const nextIds = new Set<string>()
-        for (const [key, entries] of Object.entries(state)) {
-          if (key && key !== this.localId) nextIds.add(key)
-          for (const entry of entries) {
-            if (entry.id && entry.id !== this.localId) nextIds.add(entry.id)
-          }
-        }
+        if (this.channel !== channel) return
+        const here = new Set(Object.keys(channel.presenceState()).filter((id) => id !== this.localId && playerId.test(id)).slice(0, ROOM_SIZE * 2))
+        // Someone new can't see us until we next speak. Spread the hellos out so a full room doesn't all answer at once.
+        if ([...here].some((id) => !this.present.has(id))) this.greetAt = performance.now() + 400 + Math.random() * 1200
+        this.present = here
+        for (const id of here) this.directory.ask(id)
         let removed = false
-        for (const id of this.players.keys()) {
-          if (!nextIds.has(id)) {
-            this.players.delete(id)
-            removed = true
-          }
-        }
+        for (const id of this.players.keys()) if (!here.has(id)) { this.players.delete(id); removed = true }
         if (removed) this.emit()
+        settle()
       })
-      .on('presence', { event: 'leave' }, ({ key }) => {
-        if (key && this.players.delete(key)) {
-          this.emit()
-        }
-      })
-
     this.channel = channel
-    channel.subscribe(async (status) => {
-      if (this.disposed) return
-      if (status === 'SUBSCRIBED') {
-        this.reconnectAttempt = 0
-        this.setStatus('connected')
-        try {
-          await channel.track({
-            id: this.localId,
-            name: this.appearance.name,
-            shirtColor: this.appearance.shirtColor,
-            joinedAt: Date.now(),
-          })
-        } catch {
-          // Presence track failure does not block broadcast.
-        }
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-        this.cleanupSupabaseChannel()
+    channel.subscribe((status) => {
+      if (this.disposed || this.channel !== channel) return
+      if (status === 'SUBSCRIBED') window.setTimeout(settle, 2500)
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        this.leaveRoom()
         this.scheduleReconnect()
       }
     })
+  }
+
+  private leaveRoom() {
+    const client = getSupabaseClient(), old = [this.channel, this.chatChannel]
+    this.channel = this.chatChannel = null
+    for (const channel of old) if (channel && client) void client.removeChannel(channel)
+    this.present.clear()
+    this.early.clear()
+    if (this.players.size) { this.players.clear(); this.emit() }
   }
 
   private connectLocalChannel() {
@@ -364,7 +395,6 @@ export class MultiplayerManager {
       if (msg?.type === 'move') this.handleIncomingMove(msg.payload)
       else if (msg?.type === 'chat') this.handleIncomingChat(msg.payload)
       else if (msg?.type === 'emote') this.handleIncomingEmote(msg.payload)
-      else if (msg?.type === 'horn') this.handleIncomingHorn(msg.payload)
       else if (msg?.type === 'leave' && typeof msg.payload === 'string') {
         if (this.players.delete(msg.payload)) this.emit()
       }
@@ -380,7 +410,8 @@ export class MultiplayerManager {
       return
     }
     this.setStatus('reconnecting')
-    const delay = Math.min(15_000, 1000 * 2 ** this.reconnectAttempt)
+    // The random part stops everyone coming back in the same second after an outage.
+    const delay = Math.min(30_000, 1000 * 2 ** this.reconnectAttempt) * (0.6 + Math.random() * 0.8)
     this.reconnectAttempt++
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null
@@ -399,6 +430,7 @@ export class MultiplayerManager {
           changed = true
         }
       }
+      if (this.rateLimits.size > 200) this.rateLimits.clear()
       const wallNow = Date.now()
       for (const [id, bubble] of this.speechBubbles) {
         if (wallNow > bubble.expiresAt) this.speechBubbles.delete(id)
@@ -407,40 +439,76 @@ export class MultiplayerManager {
     }, CLEANUP_INTERVAL_MS)
   }
 
-  private broadcastEvent(event: 'move' | 'chat' | 'emote' | 'horn', payload: unknown) {
+  private broadcastEvent(event: 'move' | 'emote', payload: object) {
     if (this.status !== 'connected') return
     this.messagesSent++
     if (this.localBroadcast) {
       this.localBroadcast.postMessage({ type: event, payload })
       return
     }
-    if (this.channel) {
-      void this.channel.send({ type: 'broadcast', event, payload })
-    }
+    const { channel, signer } = this
+    if (!channel || !signer) return
+    // The room and the kind of message are signed too, so neither can be swapped.
+    void signer.seal(this.localId, { ...payload, e: event, r: this.room, v: this.rev }).then((sealed) => {
+      if (this.channel === channel) void channel.send({ type: 'broadcast', event, payload: sealed })
+    })
   }
 
-  private checkRateLimit(senderId: string): boolean {
+  private allow(who: string, perSecond: number): boolean {
     const now = performance.now()
-    const rate = this.rateLimits.get(senderId) ?? { windowStart: now, count: 0 }
+    const rate = this.rateLimits.get(who) ?? { windowStart: now, count: 0 }
     if (now - rate.windowStart > 1000) {
       rate.windowStart = now
       rate.count = 0
     }
     rate.count++
-    this.rateLimits.set(senderId, rate)
-    return rate.count <= MAX_INCOMING_PER_SEC
+    this.rateLimits.set(who, rate)
+    return rate.count <= perSecond
+  }
+
+  /** Checks a message from another browser: right room, known person, their own signature, not a repeat. */
+  private async receive(event: 'move' | 'emote', raw: unknown) {
+    const sealed = readEnvelope(raw)
+    if (!sealed || sealed.i === this.localId || !this.present.has(sealed.i) || this.blockedIds.has(sealed.i)) return
+    if (!this.allow(sealed.i, 14) || !this.allow('everyone', 150)) return
+    const card = this.directory.get(sealed.i)
+    if (!card) {
+      if (event === 'move' && (this.early.has(sealed.i) || this.early.size < 40)) this.early.set(sealed.i, raw)
+      this.directory.ask(sealed.i)
+      return
+    }
+    if (!(await genuine(card.key, sealed)) || this.disposed) return
+    let message: Record<string, unknown>
+    try { message = JSON.parse(sealed.b) as Record<string, unknown> } catch { return }
+    const { e, r, v, ts, seq } = message
+    if (e !== event || r !== this.room || typeof ts !== 'number' || Math.abs(ts - Date.now() - this.clockOffset) > CLOCK_SLACK_MS) return
+    if (typeof seq !== 'number' || !(seq > card.seq)) return
+    card.seq = seq
+    if (typeof v === 'number' && v > card.rev) this.directory.ask(sealed.i, v)
+    if (event === 'move') this.handleIncomingMove({ ...message, id: sealed.i, appearance: card.appearance })
+    else this.handleIncomingEmote({ ...message, playerId: sealed.i, startTime: ts })
+  }
+
+  /** Someone's card arrived or changed. */
+  private refreshCard(id: string) {
+    const early = this.early.get(id)
+    if (early) { this.early.delete(id); void this.receive('move', early) }
+    const player = this.players.get(id), card = this.directory.get(id)
+    if (!player || !card) return
+    player.target = { ...player.target, appearance: card.appearance }
+    this.emit()
   }
 
   private handleIncomingMove(raw: unknown) {
     const payload = validateMovePayload(raw)
     if (!payload || payload.id === this.localId || this.blockedIds.has(payload.id)) return
-    if (!this.checkRateLimit(payload.id)) return
 
     const now = performance.now()
     const existing = this.players.get(payload.id)
     if (existing && payload.seq <= existing.lastSeq && now - existing.lastSeenAt < 5000) {
       return
     }
+    if (!existing && this.players.size >= ROOM_SIZE * 2) return
 
     this.messagesReceived++
     if (!existing) {
@@ -480,12 +548,12 @@ export class MultiplayerManager {
     }
   }
 
-  // Note: Client-side proximity filtering is a presentation feature, not a privacy boundary.
+  // Only the server can write to the chat channel, and it fills in the sender. Distance is for comfort, not privacy.
   private handleIncomingChat(raw: unknown) {
     const payload = validateChatPayload(raw)
     if (!payload || payload.senderId === this.localId) return
     if (this.blockedIds.has(payload.senderId) || this.mutedIds.has(payload.senderId)) return
-    if (!this.checkRateLimit(`chat:${payload.senderId}`)) return
+    if (!this.allow(`chat:${payload.senderId}`, 3)) return
 
     const dist = Math.hypot(payload.x - this.localPosition.x, payload.z - this.localPosition.z)
     if (dist > this.chatRadiusM) return
@@ -514,11 +582,9 @@ export class MultiplayerManager {
     }
   }
 
-  private handleIncomingHorn(raw: unknown) {
-    const payload = validateHornPayload(raw)
-    if (!payload || payload.senderId === this.localId || this.blockedIds.has(payload.senderId)) return
-    this.hornCount++
-    this.lastHornAt = Date.now()
+  clearNotice() {
+    if (!this.notice) return
+    this.notice = null
     this.emitSocial()
   }
 
@@ -527,58 +593,47 @@ export class MultiplayerManager {
     this.emitSocial()
   }
 
-  sendChatMessage(rawText: string): { ok: boolean; error?: string } {
-    const text = rawText.replace(/[\r\n\t]+/g, ' ').trim()
+  async sendChatMessage(rawText: string): Promise<{ ok: boolean; error?: string }> {
+    const text = tidyText(rawText)
     if (!text) return { ok: false, error: 'Enter a message.' }
     if (text.length > 160) return { ok: false, error: 'Message exceeds 160 characters.' }
+    if (this.status !== 'connected') return { ok: false, error: 'Nobody else can hear you right now.' }
 
+    // The server enforces its own limits; these only answer faster.
     const now = Date.now()
-    if (now - this.lastChatAt < 1000) {
-      return { ok: false, error: 'Wait 1 second between messages.' }
-    }
+    if (now - this.lastChatAt < 1000) return { ok: false, error: 'Wait 1 second between messages.' }
     this.chatTimestamps = this.chatTimestamps.filter((t) => now - t < 10_000)
-    if (this.chatTimestamps.length >= 5) {
-      return { ok: false, error: 'Rate limit: max 5 messages per 10 seconds.' }
-    }
-    if (text === this.lastChatText && now - this.lastChatAt < 4000) {
-      return { ok: false, error: 'Duplicate message ignored.' }
-    }
+    if (this.chatTimestamps.length >= 5) return { ok: false, error: 'Slow down a little.' }
 
+    const { x, z } = this.localPosition
+    let id = `msg-${this.localId.slice(0, 6)}-${now}`
     this.lastChatAt = now
-    this.lastChatText = text
-    this.chatTimestamps.push(now)
-
-    const payload: ChatPayload = {
-      id: `msg-${this.localId.slice(0, 6)}-${now}`,
-      senderId: this.localId,
-      senderName: this.appearance.name,
-      text,
-      x: this.localPosition.x,
-      z: this.localPosition.z,
-      ts: now,
+    if (!this.localBroadcast) {
+      const res = await sayNearby(getSupabaseClient(), this.room, text, x, z)
+      if (!res.ok) return { ok: false, error: res.error }
+      id = res.id ?? id
     }
-    const expiresAt = now + SPEECH_BUBBLE_MS
+    this.chatTimestamps.push(now)
+    const payload: ChatPayload = { id, senderId: this.localId, senderName: this.appearance.name, text, x, z, ts: now }
+    const expiresAt = Date.now() + SPEECH_BUBBLE_MS
     this.speechBubbles.set(this.localId, { text, expiresAt })
     this.chatMessages = [
       ...this.chatMessages.slice(-(MAX_CHAT_HISTORY - 1)),
       { ...payload, expiresAt },
     ]
     this.emitSocial()
-
-    if (this.status === 'connected') {
-      this.broadcastEvent('chat', payload)
-    }
+    this.localBroadcast?.postMessage({ type: 'chat', payload })
     return { ok: true }
   }
 
   triggerEmote(emote: EmoteId) {
     const option = EMOTE_OPTIONS.find((e) => e.id === emote)
     if (!option) return
-    this.emoteSeq++
-    const now = Date.now()
+    if (!this.allow('my-emotes', 2)) return
+    const now = Date.now(), seq = this.nextSeq()
     this.localEmote = {
       emote,
-      seq: this.emoteSeq,
+      seq,
       startedAt: now,
       durationMs: option.durationMs,
     }
@@ -586,43 +641,12 @@ export class MultiplayerManager {
       const payload: EmotePayload = {
         playerId: this.localId,
         emote,
-        seq: this.emoteSeq,
+        seq,
         startTime: now,
         durationMs: option.durationMs,
       }
-      this.broadcastEvent('emote', payload)
+      if (this.present.size || this.localBroadcast) this.broadcastEvent('emote', { ...payload, ts: this.now() })
     }
-  }
-
-  sendHorn(vehicleId: string) {
-    this.hornCount++
-    this.lastHornAt = Date.now()
-    this.emitSocial()
-    if (this.status === 'connected') {
-      const payload: HornPayload = {
-        vehicleId,
-        senderId: this.localId,
-        ts: Date.now(),
-      }
-      this.broadcastEvent('horn', payload)
-    }
-  }
-
-  async claimSeat(vehicleId: string, seatIndex: 0 | 1): Promise<boolean> {
-    if (this.disposed || this.status !== 'connected' || !this.channel || this.localId.startsWith('peer-')) return false
-    const client = getSupabaseClient()
-    if (!client) return false
-    const userId = this.localId
-    const claimed = await claimVehicleSeat(client, userId, vehicleId, seatIndex)
-    if (claimed && (this.disposed || this.status !== 'connected' || this.localId !== userId)) {
-      await releaseVehicleSeat(client, userId, vehicleId)
-      return false
-    }
-    return claimed
-  }
-
-  async releaseSeat(vehicleId?: string): Promise<void> {
-    await releaseVehicleSeat(getSupabaseClient(), this.localId, vehicleId)
   }
 
   toggleMute(targetId: string) {
@@ -648,10 +672,7 @@ export class MultiplayerManager {
   }
 
   async reportUser(targetId: string, category: ReportCategory, details: string) {
-    return submitPlayerReport(getSupabaseClient(), this.localId, targetId, category, details, {
-      position: this.localPosition,
-      ts: Date.now(),
-    })
+    return submitPlayerReport(getSupabaseClient(), this.localId, targetId, category, details)
   }
 
   async refreshSocialGraph() {
@@ -679,51 +700,45 @@ export class MultiplayerManager {
     return res
   }
 
+  private now() { return Math.round(Date.now() + this.clockOffset) }
+  /** Always rising, even across visits, so an old message can never pass for a new one. */
+  private nextSeq() { return this.seq = Math.max(this.seq + 1, this.now()) }
+
+  /** Milliseconds between updates while moving: quick in a small room, slower as it fills or when nobody is near. */
+  private moveInterval() {
+    if (this.localBroadcast) return 100
+    const people = this.present.size + 1, share = 1000 * people * people / BUDGET
+    let nearest = Infinity
+    for (const { target } of this.players.values()) nearest = Math.min(nearest, Math.hypot(target.x - this.localPosition.x, target.z - this.localPosition.z))
+    return Math.max(125, Math.min(4000, nearest > 120 ? Math.max(share, 2000) : share))
+  }
+
   publishMovement(sample: Omit<PlayerMovePayload, 'id' | 'seq' | 'ts' | 'appearance'>) {
     this.localPosition = { x: sample.x, z: sample.z }
-    if (this.status !== 'connected') return
-    const now = performance.now()
-    const moving =
-      Math.abs(sample.speed) > 0.05 ||
-      sample.airborne ||
-      Math.abs(sample.vehicle?.speed ?? 0) > 0.05
-    const stateChanged = sample.mode !== this.lastSentMode || sample.state !== this.lastSentState
-    const interval = moving ? MOVE_INTERVAL_MS : IDLE_HEARTBEAT_MS
+    // Alone in the room, there is nobody to tell.
+    if (this.status !== 'connected' || (!this.present.size && !this.localBroadcast)) return
+    const now = performance.now(), since = now - this.lastSentAt
+    const moving = Math.abs(sample.speed) > 0.05 || sample.airborne || Math.abs(sample.vehicle?.speed ?? 0) > 0.05
+    const changed = sample.mode !== this.lastSentMode || sample.state !== this.lastSentState || moving !== this.lastMoving
+    const pace = this.moveInterval(), greet = this.greetAt > 0 && now > this.greetAt
+    if (since < (changed || greet ? Math.min(pace, 300) : moving ? pace : this.localBroadcast ? 2000 : HEARTBEAT_MS)) return
 
-    if (!stateChanged && now - this.lastSentAt < interval) return
-
+    this.greetAt = greet ? 0 : this.greetAt
     this.lastSentAt = now
     this.lastSentMode = sample.mode
     this.lastSentState = sample.state
-    this.seq++
-
-    const payload: PlayerMovePayload = {
-      ...sample,
-      id: this.localId,
-      seq: this.seq,
-      ts: Date.now(),
-      appearance: this.appearance,
-    }
-    this.broadcastEvent('move', payload)
-  }
-
-  private cleanupSupabaseChannel() {
-    if (!this.channel) return
-    const client = getSupabaseClient()
-    if (client) {
-      void client.removeChannel(this.channel)
-    }
-    this.channel = null
+    this.lastMoving = moving
+    const payload = { ...sample, seq: this.nextSeq(), ts: this.now() }
+    this.broadcastEvent('move', this.localBroadcast ? { ...payload, id: this.localId, appearance: this.appearance } : payload)
   }
 
   dispose() {
     if (this.disposed) return
     this.disposed = true
-    void this.releaseSeat()
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pagehide', this.onUnload)
-      window.removeEventListener('beforeunload', this.onUnload)
-    }
+    window.removeEventListener('pagehide', this.onUnload)
+    window.removeEventListener('beforeunload', this.onUnload)
+    document.removeEventListener('visibilitychange', this.onVisibility)
+    if (this.hiddenTimer !== null) clearTimeout(this.hiddenTimer)
     if (this.cleanupTimer !== null) {
       clearInterval(this.cleanupTimer)
       this.cleanupTimer = null
@@ -737,7 +752,8 @@ export class MultiplayerManager {
       this.localBroadcast.close()
       this.localBroadcast = null
     }
-    this.cleanupSupabaseChannel()
+    this.leaveRoom()
+    this.directory.clear()
     this.players.clear()
     this.listeners.clear()
     this.socialListeners.clear()

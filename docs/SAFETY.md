@@ -1,0 +1,50 @@
+# Safety
+
+How the multiplayer side is protected, and what to do when someone misbehaves.
+
+## What a visitor can and cannot do
+
+The Supabase address and publishable key are in the site's code, as they have to be, so assume everyone has them. What protects people is on the server, in `supabase/migrations/20261223_people_chat_and_safety.sql`.
+
+| Risk | What stops it |
+| --- | --- |
+| Speaking as someone else | Chat goes through `say()`, which takes the name from the caller's own card. Browsers cannot write to a chat channel |
+| Moving someone else's character | Movement is signed by each browser (`identity.ts`) and checked against the key on the sender's card |
+| Invented crowds | A character needs a signed-in account with a card, and must be in the room's member list. A room draws a limited number of people |
+| Downloading the player list | No table of people can be read. `who_is()` answers only for ids the caller already has, 50 at a time |
+| Adding yourself as a friend | Only the person who was asked can accept. Nobody can write a friendship |
+| Abuse, links and phone numbers in chat | Checked on the server, with limits of one message a second, five in ten seconds and fifteen a minute |
+| Scripts slipped into the page, or the site framed by another | The page policy in `vercel.json` |
+
+Not covered: someone with many accounts can still fill rooms or use up the project's message allowance, which puts everyone into Solo mode. The campus itself keeps working. The switches below are the quick answer.
+
+## Switches
+
+In Supabase, open Table Editor, `site_switches`, and untick `chat` or `multiplayer`. Chat stops at once. With `multiplayer` off nobody new can join, and people already in a room drop out within the hour.
+
+## Reports
+
+Reports land in the `private` schema, table `player_reports`, with the last ten things the person said. In the SQL editor:
+
+```sql
+select created_at, reported_name, category, details, last_messages, reported_id from private.player_reports where not handled order by created_at desc;
+select private.ban('reported_id here', 'why', 7);              -- out for 7 days; leave the number out for good
+delete from private.player_bans where player_id = 'id here';   -- let them back in
+select private.block_word('word');                             -- add a word to the chat and name filter
+```
+
+Chat lines are kept for three days so that reports can be checked, and then deleted.
+
+## Settings to keep in Supabase
+
+- Realtime, Settings: "Allow public access" off, so only the checked rooms exist.
+- Authentication, Sign In / Providers: anonymous sign-ins on, email and everything else off.
+- Authentication, Rate Limits: anonymous sign-ins are counted per internet address, and a whole campus can share one. The default of 30 an hour is too low for a launch on campus Wi-Fi.
+
+## Capacity
+
+A room of n people moving at once costs about n x n messages for every update. `network.ts` slows updates down as a room fills so that one room stays near 80 messages a second, and opens another room at 12 people. Supabase's free plan allows 200 connections and 100 messages a second for the whole project. On a paid plan, set `VITE_REALTIME_BUDGET` in Vercel to 300 or more.
+
+## After editing the opening script
+
+The page policy names the inline script in `index.html` by its fingerprint. `npm test` fails with the new value if the script changes; copy it into `vercel.json`.

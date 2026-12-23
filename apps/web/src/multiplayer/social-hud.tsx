@@ -108,9 +108,14 @@ export function SocialHud({
 
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 2600)
+    const timer = window.setTimeout(() => setToast(null), Math.max(2600, toast.length * 70))
     return () => clearTimeout(timer)
   }, [toast])
+  useEffect(() => {
+    if (!social.notice || suspended) return
+    setToast(social.notice)
+    manager.clearNotice()
+  }, [social.notice, suspended, manager])
 
   useEffect(() => {
     if (suspended) return
@@ -133,8 +138,12 @@ export function SocialHud({
     return () => window.removeEventListener('keydown', onKey)
   }, [driving, onSelectPlayer, onPanelChange, panel, suspended])
 
-  const sendChat = () => {
-    const res = manager.sendChatMessage(draft)
+  const sending = useRef(false)
+  const sendChat = async () => {
+    if (sending.current) return
+    sending.current = true
+    const res = await manager.sendChatMessage(draft)
+    sending.current = false
     if (!res.ok) {
       setChatError(res.error ?? 'Could not send message.')
       return
@@ -151,7 +160,7 @@ export function SocialHud({
       {toast && <div className="ssn-social-toast" role="status">{toast}</div>}
 
       <div className="ssn-social-bar" aria-label="Social controls">
-        <button
+        {mpSnapshot.status !== 'offline' && <button
           type="button"
           className="mp-pill"
           style={{userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation"}}
@@ -168,7 +177,7 @@ export function SocialHud({
                 ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 12a8 8 0 1 1-8-8"/><path d="M12 4h8v8"/></svg>
                 : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg>}
           </span>
-        </button>
+        </button>}
 
         {driving && <>
         <button
@@ -262,7 +271,7 @@ export function SocialHud({
           </label>
           <div ref={chatLog} className="ssn-chat-log" style={{ minHeight: 0, flex: '1 1 auto', overscrollBehavior: 'contain' }} aria-live="polite" onScroll={(e) => { const el = e.currentTarget; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 32; followLatest.current = near; setAtLatest(near) }}>
             {social.chatMessages.length === 0 ? (
-              <p className="ssn-empty">No messages yet. Say hello in English or தமிழ்.</p>
+              <p className="ssn-empty">No messages yet. Say hello in English or தமிழ். Everyone nearby can read this, and messages are kept for three days so reports can be checked.</p>
             ) : (
               social.chatMessages.map((m) => (
                 <div key={m.id} className="ssn-chat-msg">
@@ -289,11 +298,11 @@ export function SocialHud({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
-                  sendChat()
+                  void sendChat()
                 }
               }}
             />
-            <button type="button" className="ssn-btn-primary" onClick={sendChat}>Send</button>
+            <button type="button" className="ssn-btn-primary" onClick={() => void sendChat()}>Send</button>
           </div>
         </section>
       )}
