@@ -62,19 +62,26 @@ export class GrassField extends Mesh<InstancedBufferGeometry, MeshLambertMateria
           float span = uRadius * 2.;
           vec2 at = (seed.xy - .5) * span;
           at += span * floor((cameraPosition.xz - at) / span + .5);
+          float d = distance(at, cameraPosition.xz);
+          // Most tufts are behind the camera, out of reach or on paving: drop them before any real work.
+          vec4 seen = projectionMatrix * viewMatrix * vec4(at.x, .2, at.y, 1.);
+          gl_Position = vec4(0., 0., 2., 1.);
+          if (d > uRadius || seen.w < -.4 || abs(seen.x) > seen.w + 1.2) return;
           vec2 map = vec2((at.x - uExtent.x) / uExtent.z, 1. - (at.y - uExtent.y) / uExtent.w);
           vec3 cover = textureLod(uCover, map, 0.).rgb;
+          float paved = textureLod(uPaved, vec2(map.x, 1. - map.y), 0.).r;
+          if (paved > .5 || (cover.r < .1 && cover.g > .25) || cover.b > .7) return;
           vec3 near = textureLod(uDetail, at / 5.3, 3.).rgb, mid = textureLod(uDetail, at.yx / 37., 2.).rgb, macro = textureLod(uDetail, at / 311., 0.).rgb;
-          float d = distance(at, cameraPosition.xz);
           // The same edge, growth and dry patches as the ground shader, so tufts stand only where lawn is painted.
           float lawn = smoothstep(.5, .75, cover.r + (near.r - .5) * .35 + (mid.r - .5) * .25), rough = step(cover.r, .16) * step(cover.g, .2) * step(cover.b, .06) * step(.55, seed.w) * (1. - lawn);
-          float keep = max(lawn, rough) * (1. - smoothstep(.05, .5, textureLod(uPaved, vec2(map.x, 1. - map.y), 0.).r)) * (1. - smoothstep(uRadius * .45, uRadius * .98, d + (seed.z - .5) * uRadius * .3));
+          float keep = max(lawn, rough) * (1. - smoothstep(.05, .5, paved)) * (1. - smoothstep(uRadius * .45, uRadius * .98, d + (seed.z - .5) * uRadius * .3));
+          if (keep < .02) return;
           // Mown to a few centimetres, a little longer in patches and wild under the trees.
           float tall = mix(.05, .135, seed.z * .6 + mid.g * .4) * mix(1., 4.2, rough) * keep;
           float c = cos(seed.w * 6.283), s = sin(seed.w * 6.283);
           vec3 p = transformed; mat2 turn = mat2(c, -s, s, c);
           // Blades widen a little with distance so they stay thicker than a pixel instead of sparkling.
-          p.xz = turn * (p.xz * mix(.17, .27, seed.z) * mix(1., 1.8, rough) + side.xy * (.0062 + d * .0013)) * step(.02, keep);
+          p.xz = turn * (p.xz * mix(.17, .27, seed.z) * mix(1., 1.8, rough) + side.xy * (.0062 + d * .0013));
           p.y *= tall;
           float gust = sin(uWind * 1.7 + at.x * .32 + at.y * .21) + .5 * sin(uWind * 3.7 + at.y * 1.7);
           p.xz += (turn * side.zw * .55 + vec2(.2, .1) * gust * position.y) * tall;
