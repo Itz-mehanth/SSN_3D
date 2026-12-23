@@ -1,7 +1,6 @@
 import './ar.css'
-import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Timer, WebGLRenderer } from 'three'
+import { PerspectiveCamera, Scene, Timer, WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { moment, startAnalytics } from '../analytics'
 import { CampusModel } from './model'
 
@@ -49,13 +48,7 @@ async function start() {
 
   let renderer: WebGLRenderer
   try { renderer = new WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { if (device === 'webxr') caption.textContent = 'This browser can’t show 3D'; if (device === 'computer') lead.textContent = 'Stand this model on your own desk with a phone, and walk around it.'; return }
-  renderer.toneMapping = NeutralToneMapping
-  const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.01, 60), sun = new DirectionalLight('#fff3e0', 1)
-  const pmrem = new PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  pmrem.dispose()
-  sun.position.set(0.56, 0.9, 0.55)
-  scene.add(sun)
+  const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.01, 60), handheld = matchMedia('(pointer: coarse)').matches
 
   await document.fonts.load('650 44px "Instrument Sans Variable"').catch(() => {})
   let model: CampusModel
@@ -69,7 +62,7 @@ async function start() {
   /** Leaves room for the words: beside the model on a wide screen, under it on a tall one. */
   const frame = (reset = false) => {
     const w = innerWidth, h = innerHeight, wide = w > h
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false)
+    renderer.setPixelRatio(Math.min(devicePixelRatio, handheld ? 1.75 : 2)); renderer.setSize(w, h, false)
     camera.aspect = w / h
     const words_ = document.querySelector<HTMLElement>('.intro')!.getBoundingClientRect(), free = wide ? w - words_.right : words_.top
     camera.setViewOffset(w, h, wide ? -(w - free) / 2 : 0, wide ? 0 : (h - free) / 2 - 26, w, h)
@@ -86,10 +79,6 @@ async function start() {
   const shade = (seconds: number) => {
     const tall = renderer.xr.isPresenting ? innerHeight : view.clientHeight
     model.tick(seconds, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera, tall)
-    const day = 1 - model.darkness
-    scene.environmentIntensity = 0.13 + 0.56 * day
-    sun.intensity = 0.1 + 1.09 * day
-    sun.color.setRGB(0.45 + 0.55 * day, 0.6 + 0.32 * day, 1 - 0.18 * day)
   }
   const preview = (time: number) => {
     timer.update(time)
@@ -116,7 +105,7 @@ async function start() {
       moment('/ar/opened/webxr', '/ar/opened/[device]')
       const { placeInRoom } = await session
       try {
-        await placeInRoom({ renderer, scene, camera, model, screen, onPlace: () => moment('/ar/placed'), onFrame: shade, onEnd: () => {
+        await placeInRoom({ renderer, scene, camera, model, screen, onPlace: () => moment('/ar/placed'), onSpeed: (fps) => moment(`/ar/speed/${fps >= 27 ? 'smooth' : fps >= 20 ? 'okay' : 'slow'}`, '/ar/speed/[result]'), onFrame: shade, onEnd: () => {
           model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.scale.setScalar(1); model.visible = true
           button.disabled = false
           frame(true); timer.reset(); renderer.setAnimationLoop(preview)

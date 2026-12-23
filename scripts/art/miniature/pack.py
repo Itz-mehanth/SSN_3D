@@ -9,11 +9,11 @@ Z = np.load(WORK + 'parts.npz'); frame = json.load(open(WORK + 'frame.json'))
 def jpeg(name, q, size=None):
     im = Image.open(WORK + name + '.png').convert('RGB')
     if size: im = im.resize(size, Image.LANCZOS)
-    im.save(WORK + name + '.jpg', quality=q, subsampling=0 if name == 'solid' else 2, optimize=True); return WORK + name + '.jpg'
-SURFACES = [('ground', 'ground', None, 'rough'), ('walls', 'solid', .82, None), ('glass', 'solid', .16, None), ('trees', 'leaves', .95, None)]
+    im.save(WORK + name + '.jpg', quality=q, subsampling=0 if name == 'upright' else 2, optimize=True); return WORK + name + '.jpg'
+SURFACES = [('ground', 'ground', None, 'rough'), ('upright', 'upright', .8, None), ('trees', 'leaves', .95, None)]
 
-def glb(path, trees):
-    images = [jpeg('ground', 86), jpeg('solid', 93), jpeg('leaves', 88), jpeg('rough', 80)]; which = {'ground': 0, 'solid': 1, 'leaves': 2, 'rough': 3}
+def glb(path):
+    images = [jpeg('ground', 86), jpeg('upright', 88), jpeg('leaves', 88), jpeg('rough', 80)]; which = {'ground': 0, 'upright': 1, 'leaves': 2, 'rough': 3}
     blob, views, acc, meshes, nodes, mats = bytearray(), [], [], [], [], []
     def view(b, target=None):
         while len(blob) % 4: blob.append(0)
@@ -21,12 +21,12 @@ def glb(path, trees):
     def accessor(a, kind, target, **kw):
         ct = {np.dtype('float32'): 5126, np.dtype('uint32'): 5125, np.dtype('uint16'): 5123}[a.dtype]; acc.append({'bufferView': view(a.tobytes(), target), 'componentType': ct, 'count': len(a), 'type': kind, **kw}); return len(acc) - 1
     for name, tex, rough, rtex in SURFACES:
-        k = trees if name == 'trees' else name; p, uv, i = Z[k + '_p'], Z[k + '_uv'], Z[k + '_i']
+        k = 'trees_light' if name == 'trees' else name; p, uv, i = Z[k + '_p'], Z[k + '_uv'], Z[k + '_i']
         at = {'POSITION': accessor(p, 'VEC3', 34962, min=p.min(0).tolist(), max=p.max(0).tolist()), 'TEXCOORD_0': accessor(uv.astype(np.float32), 'VEC2', 34962)}
         if k + '_n' in Z: at['NORMAL'] = accessor(Z[k + '_n'], 'VEC3', 34962)
         pbr = {'baseColorTexture': {'index': which[tex]}, 'metallicFactor': 0, 'roughnessFactor': 1 if rtex else rough}
         if rtex: pbr['metallicRoughnessTexture'] = {'index': which[rtex]}
-        mats.append({'name': name, 'pbrMetallicRoughness': pbr, 'doubleSided': name == 'trees'})
+        mats.append({'name': name, 'pbrMetallicRoughness': pbr, 'doubleSided': False})
         meshes.append({'name': name, 'primitives': [{'attributes': at, 'indices': accessor(i.reshape(-1), 'SCALAR', 34963), 'material': len(mats) - 1}]}); nodes.append({'name': name, 'mesh': len(meshes) - 1})
     imgs = [{'bufferView': view(open(f, 'rb').read()), 'mimeType': 'image/jpeg'} for f in images]
     while len(blob) % 4: blob.append(0)
@@ -38,7 +38,7 @@ def glb(path, trees):
 def usdz(path):
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
     work = WORK + 'usd/'; os.makedirs(work, exist_ok=True)
-    for n, q in (('ground', 90), ('solid', 93), ('leaves', 90), ('rough', 80)): os.replace(jpeg(n, q), work + n + '.jpg')
+    for n, q in (('ground', 90), ('upright', 90), ('leaves', 90), ('rough', 80)): os.replace(jpeg(n, q), work + n + '.jpg')
     file = work + 'campus.usdc'
     if os.path.exists(file): os.remove(file)
     stage = Usd.Stage.CreateNew(file); UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y); UsdGeom.SetStageMetersPerUnit(stage, 1)
@@ -64,7 +64,7 @@ def usdz(path):
             t = np.ascontiguousarray(np.column_stack([uv[:, 0], 1 - uv[:, 1]]), np.float32); UsdGeom.PrimvarsAPI(g).CreatePrimvar('st', Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex).Set(Vt.Vec2fArray.FromNumpy(t))
         UsdShade.MaterialBindingAPI.Apply(g.GetPrim()).Bind(look); return g
     for name, tex, rough, rtex in SURFACES:
-        k = {'trees': 'trees_small', 'walls': 'walls_small'}.get(name, name); mesh(f'/SSN_World/{name}', Z[k + '_p'], Z[k + '_i'], material(name, .9 if rtex else rough, tex, rtex), Z[k + '_uv'], Z[k + '_n'], name == 'trees')
+        k = 'trees_light' if name == 'trees' else name; mesh(f'/SSN_World/{name}', Z[k + '_p'], Z[k + '_i'], material(name, .9 if rtex else rough, tex, rtex), Z[k + '_uv'], Z[k + '_n'])
     # Cars drive their loops: two minutes a lap, so the end of the film meets its beginning.
     life = json.load(open(OUT + 'life.json')); LAP, FPS, STEP = 120, 24, 12; stage.SetTimeCodesPerSecond(FPS); stage.SetFramesPerSecond(FPS); stage.SetStartTimeCode(0); stage.SetEndTimeCode(LAP * FPS)
     s = life['scale']; c = np.array(life['centre']); linear = lambda h: [float((int(h[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)]
@@ -87,4 +87,4 @@ def usdz(path):
     print(len(tests), 'checks'); [print(e.GetType(), e.GetName(), e.GetMessage()[:200]) for e in found[:12]]; print(path, os.path.getsize(path) / 1e6, 'MB', k, 'cars')
 if __name__ == '__main__':
     if 'usdz' in sys.argv: usdz(OUT + 'campus.usdz')
-    else: glb(WORK + 'campus-raw.glb', 'trees')
+    else: glb(WORK + 'campus-raw.glb')

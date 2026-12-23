@@ -85,7 +85,7 @@ def tile_uv(tile, u, v): return np.stack([(tile % TILE + u) / TILE, (tile // TIL
 def crown(x, z, h, c, kind, tile, seed, rings):
     """A lumpy dome, open underneath. Its texture is addressed by direction, so foliage never stretches."""
     r = np.random.default_rng(seed); R = c / 2 * 1.06; bottom = h * (.02 if kind == 'bougainvillea' else .16); top = h
-    shape = {36: ((6, 42), (8, 80), (8, 118)), 18: ((6, 58), (6, 112))}[rings]
+    shape = {36: ((6, 42), (8, 80), (8, 118)), 18: ((6, 58), (6, 112)), 15: ((5, 56), (5, 112)), 6: ((6, 86),)}[rings]
     pts, uv, nor = [[x + r.normal(0, .06) * R, top, z + r.normal(0, .06) * R]], [[.5, .5]], [[0, 1, 0]]
     cy = bottom + (top - bottom) * .46; ry = top - cy; idx = []; start = 1; prev = None; turn = r.random() * 6.283
     for n, deg in shape:
@@ -108,35 +108,37 @@ def crown(x, z, h, c, kind, tile, seed, rings):
     nor = np.array(nor); nor /= np.linalg.norm(nor, axis=1, keepdims=True)
     return np.array(pts), nor, tile_uv(tile, *np.array(uv).T), np.array(idx)
 
-def palm(x, z, h, c, seed):
+def palm(x, z, h, c, seed, simple=False):
     r = np.random.default_rng(seed); pts, uv, nor, idx = [], [], [], []; L = c * .6; lean = r.normal(0, .5, 2)
     def add(p, n, t, f): b = len(pts); pts.extend(p); nor.extend([n] * len(p)); uv.extend(t); idx.extend([[a + b for a in q] for q in f])
-    hx, hz, n = x + lean[0], z + lean[1], 9
-    for k in range(3):
+    hx, hz, n = x + lean[0], z + lean[1], 6 if simple else 9
+    if simple:
+        for k in range(3): a, b = k * 2.094, (k + 1) * 2.094; add([[x + np.cos(a) * .32, 0, z + np.sin(a) * .32], [x + np.cos(b) * .32, 0, z + np.sin(b) * .32], [hx, h * .92, hz]], [np.cos(a + 1), .1, np.sin(a + 1)], [[.05, .95], [.1, .95], [.08, .88]], [[0, 2, 1]])
+    for k in range(0 if simple else 3):
         a, b = k * 2.094, (k + 1) * 2.094; w = .15
         add([[x + np.cos(a) * w * 1.5, 0, z + np.sin(a) * w * 1.5], [x + np.cos(b) * w * 1.5, 0, z + np.sin(b) * w * 1.5], [hx + np.cos(b) * w, h * .9, hz + np.sin(b) * w], [hx + np.cos(a) * w, h * .9, hz + np.sin(a) * w]], [np.cos(a + 1), .1, np.sin(a + 1)], [[.05, .95], [.1, .95], [.1, .88], [.05, .88]], [[0, 2, 1], [0, 3, 2]])
     for k in range(n):
         a = (k + r.normal(0, .15)) / n * 6.2832; ux, uz = np.cos(a), np.sin(a); up = r.uniform(.4, 1.2); w = L * .3
         root, bend, tip = [hx, h * .9, hz], [hx + ux * L * .55, h * .9 + up, hz + uz * L * .55], [hx + ux * L, h * .9 + up - L * .42, hz + uz * L]
-        add([root, [bend[0] - uz * w, bend[1] - .5, bend[2] + ux * w], [bend[0] + uz * w, bend[1] - .5, bend[2] - ux * w], tip], [ux * .2, .97, uz * .2], [[.5, .05], [.2, .45], [.8, .45], [.5, .82]], [[0, 1, 2], [1, 3, 2]])
+        add([root, [bend[0] - uz * w, bend[1] - .5, bend[2] + ux * w], [bend[0] + uz * w, bend[1] - .5, bend[2] - ux * w], tip], [ux * .2, .97, uz * .2], [[.5, .05], [.2, .45], [.8, .45], [.5, .82]], [[0, 1, 2], [1, 3, 2]] + ([[0, 2, 1], [1, 2, 3]] if simple else []))
     return np.array(pts), np.array(nor), tile_uv(15, *np.array(uv).T), np.array(idx)
 
-def plant(minimum, hug, big, palm_every):
+def plant(minimum, hug, big, palm_every, sides=(36, 18)):
     out, base = [[], [], [], []], 0
     todo = pick(minimum, hug); count = [0, 0]
     for i in todo:
-        x, z, h, c, _ = tree[i]; s = species[i]; opts = sprites[s]; g = crown(x, z, h, c, s, opts[i % len(opts)] if s != 'neem' or i % 23 else 9, i, 36 if c > big else 18)
+        x, z, h, c, _ = tree[i]; s = species[i]; opts = sprites[s]; g = crown(x, z, h, c, s, opts[i % len(opts)] if s != 'neem' or i % 23 else 9, i, sides[0] if c > big else sides[1])
         count[int(c > big)] += 1
         for a, b in zip(out, (g[0], g[1], g[2], g[3] + base)): a.append(b)
         base += len(g[0])
     for n, i in enumerate(k for k in order if species[k] in palms):
         if n % palm_every: continue
-        x, z, h, c, _ = tree[i]; g = palm(x, z, h, c, i)
+        x, z, h, c, _ = tree[i]; g = palm(x, z, h, c, i, sides[1] < 18)
         for a, b in zip(out, (g[0], g[1], g[2], g[3] + base)): a.append(b)
         base += len(g[0])
     res = [np.concatenate(a) for a in out]; print('trees', count, 'triangles', len(res[3])); return res
 forest = plant(3.6, .5, 6.2, 1)
-forest_small = plant(4.8, .78, 7.6, 2)
+forest_light = plant(4.2, .64, 7.4, 2, (15, 6))    # drawn on phones, where a tree is a few pixels wide
 
 # ------------------------------------------------------------------ light
 def box(x0, x1, y0, y1, z0, z1):
@@ -323,10 +325,91 @@ facing = lambda a: (lambda c: np.repeat(c / np.maximum(1e-9, np.linalg.norm(c, a
 p, uv, n, idx = weld(p, uv, facing(p)); parts['ground'] = (p, uv, n, idx)
 wp, wuv_ = Tw.reshape(-1, 3), wall_uv; g3 = np.repeat(glassy[wall], 3)
 wpa, wua = np.concatenate([wp[~g3], np.array(quads['p'], float)]), np.concatenate([wuv_[~g3], np.array(quads['uv'], float)])
-big = np.repeat(np.linalg.norm(np.cross(wpa[1::3] - wpa[::3], wpa[2::3] - wpa[::3]), axis=1) / 2 > .8, 3)   # sills and rails are finer than a hair at this size
-for key_, use in (('walls', np.ones(len(big), bool)), ('walls_small', big)): p, uv, n, idx = weld(wpa[use], wua[use], facing(wpa[use])); parts[key_] = (p, uv, n, idx)
+p, uv, n, idx = weld(wpa, wua, facing(wpa)); parts['walls'] = (p, uv, n, idx)
 p, uv, n, idx = weld(wp[g3], wuv_[g3], facing(wp[g3])); parts['glass'] = (p, uv, n, idx)
-parts['trees'] = (forest[0], forest[2], forest[1], forest[3]); parts['trees_small'] = (forest_small[0], forest_small[2], forest_small[1], forest_small[3])
+parts['trees'] = (forest[0], forest[2], forest[1], forest[3]); parts['trees_light'] = (forest_light[0], forest_light[2], forest_light[1], forest_light[3])
+
+# ------------------------------------------------------------------ the phone version of everything upright
+# A facade here is a plain rectangle with its windows painted on. One picture holds the facades, and the painted sheet in its corner colours what stays solid.
+ATLAS, DENSE, PAD = 2048, 4.6, 3
+# the clock tower's curved blades stay solid
+tower_ = np.array(campus['landmarks'][[l['id'] for l in campus['landmarks']].index('clock-tower')]['position']) if any(l['id'] == 'clock-tower' for l in campus['landmarks']) else np.array([33.68, -59.91])
+upright = np.where((np.abs(nrm[:, 1]) < .2) & (np.hypot(T[:, :, 0].mean(1) - tower_[0], T[:, :, 2].mean(1) - tower_[1]) > 9))[0]
+area_ = np.linalg.norm(cross_ := np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2
+heading = np.round(np.degrees(np.arctan2(nrm[upright, 2], nrm[upright, 0]))).astype(int) % 360
+covered = np.zeros(len(T), bool); facades = []
+def grow(mask):
+    """Splits a filled grid into few rectangles."""
+    left = mask.copy(); out = []
+    while left.any():
+        i, j = np.argwhere(left)[0]; w = 1
+        while i + w < left.shape[0] and left[i + w, j]: w += 1
+        h = 1
+        while j + h < left.shape[1] and left[i:i + w, j + h].all(): h += 1
+        left[i:i + w, j:j + h] = False; out.append((i, i + w, j, j + h))
+    return out
+for deg in np.unique(heading):
+    ids = upright[heading == deg]; nn = np.array([np.cos(np.radians(deg)), 0, np.sin(np.radians(deg))]); side_ = np.array([-nn[2], 0, nn[0]])
+    depth = (T[ids] @ nn).mean(1); order_ = np.argsort(depth); cuts = np.where(np.diff(depth[order_]) > .4)[0] + 1
+    for group in np.split(ids[order_], cuts):
+        if area_[group].sum() < 8: continue
+        s_, y_ = T[group] @ side_, T[group][:, :, 1]; s0, s1, y0, y1 = s_.min(1), s_.max(1), y_.min(1), y_.max(1)
+        # separate buildings that happen to share a plane
+        o = np.argsort(s0); reach_ = np.maximum.accumulate(s1[o]); runs = np.split(o, np.where(s0[o][1:] > reach_[:-1] + .3)[0] + 1)
+        for run in runs:
+            if area_[group[run]].sum() < 8: continue
+            snap = lambda v: np.unique(np.round(v / .1).astype(int)) * .1
+            xs_, ys_ = snap(np.r_[s0[run], s1[run]]), snap(np.r_[y0[run], y1[run]]); keep_x = np.r_[True, np.diff(xs_) > .24]; keep_y = np.r_[True, np.diff(ys_) > .24]; keep_x[-1] = keep_y[-1] = True; xs_, ys_ = xs_[keep_x], ys_[keep_y]
+            if len(xs_) < 2 or len(ys_) < 2: continue
+            mx_, my_ = (xs_[1:] + xs_[:-1]) / 2, (ys_[1:] + ys_[:-1]) / 2; mask = np.zeros((len(mx_), len(my_)), bool)
+            for q in run: mask[np.searchsorted(mx_, s0[q] - .02):np.searchsorted(mx_, s1[q] + .02), np.searchsorted(my_, y0[q] - .02):np.searchsorted(my_, y1[q] + .02)] = True
+            w_ = area_[group[run]] * ~glassy[group[run]]; plane = np.average(depth[np.searchsorted(ids, group[run])] if False else (T[group[run]] @ nn).mean(1), weights=w_ + 1e-6)
+            for a, b, c, d in grow(mask):
+                if (xs_[b] - xs_[a]) < 1.6 or (ys_[d] - ys_[c]) < 1.6 or (xs_[b] - xs_[a]) * (ys_[d] - ys_[c]) < 6: continue
+                m_s, m_y = s_[run].mean(1), y_[run].mean(1); mine = group[run][(m_s > xs_[a]) & (m_s < xs_[b]) & (m_y > ys_[c]) & (m_y < ys_[d])]
+                if area_[mine].sum() < .72 * (xs_[b] - xs_[a]) * (ys_[d] - ys_[c]): continue      # railings and frames have gaps
+                facades.append((nn, side_, plane, xs_[a], xs_[b], ys_[c], ys_[d])); covered[mine] = True
+span = np.array([(f[4] - f[3], f[6] - f[5]) for f in facades]); print('facades', len(facades), 'covering', covered.sum(), 'of', len(upright), 'triangles,', int(span.prod(1).sum()), 'square metres')
+def arrange(dense):
+    """Shelves: the right half beside the painted sheet, then the lower half."""
+    place = {}; shelves = [(1024, 0, 1024, 1024), (0, 1024, 2048, 1024)]; k = 0; x, y, tallest = shelves[0][0], shelves[0][1], 0
+    size_ = np.ceil(span * dense).astype(int) + 2 * PAD
+    for f in np.argsort(-size_[:, 1]):
+        w, h = size_[f]
+        while True:
+            bx, by_, bw, bh = shelves[k]
+            if w > bw and k == 1: return None
+            if x + w <= bx + bw and y + h <= by_ + bh: break
+            if x > bx and w <= bw: x, y, tallest = bx, y + tallest, 0
+            if y + h > by_ + bh or w > bw:
+                k += 1
+                if k > 1: return None
+                x, y, tallest = shelves[k][0], shelves[k][1], 0
+        place[f] = (x, y, w, h); x += w; tallest = max(tallest, h)
+    return place
+while (place := arrange(DENSE)) is None: DENSE *= .96
+print('facade picture', round(DENSE, 2), 'texels a metre')
+atlas = np.zeros((ATLAS, ATLAS, 3), np.float32); atlas[:1024, :1024] = solid; glow_ = np.zeros((ATLAS, ATLAS, 3), np.float32); glow_[:1024, :1024] = night
+shell = np.where(wall)[0]; walls_only = tracer(T[shell]); per = np.zeros((len(T), 3, 2)); per[shell] = wall_uv.reshape(-1, 3, 2)
+light_p, light_n, light_uv = [], [], []
+for f, (x, y, w, h) in place.items():
+    nn, side_, plane, a, b, c, d = facades[f]; SS = 2
+    u = a + ((np.arange(w * SS) + .5) / SS - PAD) / DENSE; v = d - ((np.arange(h * SS) + .5) / SS - PAD) / DENSE; uu_, vv_ = np.meshgrid(np.clip(u, a + .02, b - .02), np.clip(v, c + .02, d - .02))
+    o = nn * (plane + .8) + side_ * uu_.reshape(-1, 1); o[:, 1] = vv_.ravel(); r_ = walls_only.run(o.astype(np.float32), np.tile(-nn, (len(o), 1)).astype(np.float32), query='INTERSECT', output=1)
+    tri, near_ = r_['primID'], (r_['tfar'] < 1.7) & (r_['primID'] >= 0); bu, bv = r_['u'][:, None], r_['v'][:, None]; q = per[shell[np.where(near_, tri, 0)]]; uv_ = q[:, 0] * (1 - bu - bv) + q[:, 1] * bu + q[:, 2] * bv
+    px, py = np.clip(uv_[:, 0] * 1024, 0, 1023).astype(int), np.clip(uv_[:, 1] * 1024, 0, 1023).astype(int); col, gl = solid[py, px], night[py, px]
+    if near_.any(): col = np.where(near_[:, None], col, np.median(col[near_], 0)); gl = np.where(near_[:, None], gl, 0)
+    down_ = lambda i: i.reshape(h, SS, w, SS, 3).mean((1, 3)); atlas[y:y + h, x:x + w] = down_(col); glow_[y:y + h, x:x + w] = down_(gl)
+    P4 = [nn * plane + side_ * s + np.array([0, t, 0]) for s, t in ((a, d), (a, c), (b, c), (b, d))]; U4 = [[(x + PAD + s * DENSE) / ATLAS, (y + PAD + t * DENSE) / ATLAS] for s, t in ((0, 0), (0, d - c), (b - a, d - c), (b - a, 0))]
+    turn_ = np.dot(np.cross(P4[1] - P4[0], P4[2] - P4[0]), nn) > 0
+    for t in ((0, 1, 2), (0, 2, 3)) if turn_ else ((0, 2, 1), (0, 3, 2)): light_p += [P4[k] for k in t]; light_uv += [U4[k] for k in t]
+edge_ = np.linalg.norm(T - np.roll(T, 1, 1), axis=2).max(1); at_tower = np.hypot(T[:, :, 0].mean(1) - tower_[0], T[:, :, 2].mean(1) - tower_[1]) < 9
+rest = wall & ~covered & (((area_ > .8) & (2 * area_ / edge_ > .45)) | (at_tower & (area_ > .15)))      # rails and sills are finer than a hair at this size
+print('kept solid', rest.sum(), 'triangles')
+rp, ru = T[rest].reshape(-1, 3), per[rest].reshape(-1, 2) * .5; bp, bu_ = np.array(quads['p'], float), np.array(quads['uv'], float) * .5
+lp = np.concatenate([np.array(light_p), rp, bp]); lu = np.concatenate([np.array(light_uv), ru, bu_]); p, uv, n, idx = weld(lp, lu, facing(lp)); parts['upright'] = (p, uv, n, idx)
+Image.fromarray((np.clip(atlas, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK + 'upright.png'); Image.fromarray((np.clip(glow_, 0, 1) * 255 + .5).astype(np.uint8)).resize((1024, 1024), Image.BOX).save(WORK + 'upright-night.png')
+
 mid_x, mid_z = (bx0 + bx1) / 2, (bz0 + bz1) / 2
 save = {}
 for k, (p, uv, n, idx) in parts.items():

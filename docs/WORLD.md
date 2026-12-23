@@ -47,6 +47,8 @@ Voices are generated offline with `scripts/art/make-voices.py` from `scripts/art
 
 The model is made from the generated world, not drawn separately. `scripts/art/miniature/render.sh` photographs the built site from above, takes its building geometry and trees, traces daylight into the textures, and writes `apps/web/public/ar/`. Run it again after changing buildings, roads or trees, then commit the result: the site build does not do this by itself.
 
+The phone is also running its camera and tracking, so the model is kept near 110,000 triangles and a dozen draw calls. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. If frames still come late, `session.ts` draws fewer pixels, down to half resolution.
+
 Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 
 ## Counting visits
@@ -62,6 +64,7 @@ Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 | `/talked`, `/photo`, `/met-someone` | Spoke to a character, opened the camera, was there with another player |
 | `/stayed/1-min`, `/stayed/5-min`, `/stayed/15-min` | Time spent with the page in view |
 | `/ar/`, `/ar/opened/webxr`, `/ar/placed` | AR page, camera opened, model put down |
+| `/ar/speed/smooth`, `okay` or `slow` | How well a phone keeps up in AR: 27 frames a second or more, 20 or more, or fewer |
 | `/speed/smooth`, `/speed/okay`, `/speed/slow` | 50 or more, 28 to 50, or fewer frames a second on the ground |
 | `/problem/no-3d`, `/problem/did-not-load`, `/problem/ar-did-not-start` | Visitors it failed for |
 

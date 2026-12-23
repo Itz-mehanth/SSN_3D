@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  AdditiveBlending, BoxGeometry, BufferAttribute, CanvasTexture, Color, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   PlaneGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, Vector3, BufferGeometry, Float32BufferAttribute, type Camera, type Object3D, type Texture,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -10,6 +10,8 @@ interface Life { centre: [number, number, number]; scale: number; size: [number,
 interface Loop { points: number[]; at: number[]; length: number }
 
 const base = `${import.meta.env.BASE_URL}ar/`
+/** Matches the painted light to daylight on a phone camera's picture. */
+const tints: Record<string, Color> = { ground: new Color(1.16, 1.17, 1.1), upright: new Color(1.1, 1.09, 1.07), trees: new Color(1.5, 1.56, 1.2) }
 const paints = ['#e9e9e6', '#efeeea', '#b7babd', '#7b1f23', '#23303f', '#d9d3c4', '#24506f', '#e9b411']
 
 /** The scale model: 1 unit is 1 metre on the table, and the group stands on y = 0. */
@@ -18,8 +20,9 @@ export class CampusModel extends Group {
   /** Everything placed in full-size campus metres. */
   private readonly campus = new Group()
   private readonly labels = new Group()
-  private readonly glow: (MeshStandardMaterial | MeshBasicMaterial)[] = []
+  private readonly glow: MeshBasicMaterial[] = []
   private readonly rise = { value: 1 }
+  private readonly dark = { value: 0 }
   private readonly loops: Loop[]
   private readonly cars: InstancedMesh
   private readonly beams: InstancedMesh
@@ -39,21 +42,18 @@ export class CampusModel extends Group {
     parts.updateMatrixWorld(true)
     parts.traverse((o) => {
       if (!(o instanceof Mesh)) return
-      const m = o.material as MeshStandardMaterial, level = (ground + 0.35 * s - o.matrixWorld.elements[13]) / o.matrixWorld.elements[5]
-      const [ax, bx, az, bz] = [o.matrixWorld.elements[0], o.matrixWorld.elements[12], o.matrixWorld.elements[10], o.matrixWorld.elements[14]]
-      if (m.map) m.map.anisotropy = 8
-      if (m.name === 'walls' || m.name === 'glass') { m.emissiveMap = night; m.emissive = new Color('#ffffff'); m.emissiveIntensity = 0; this.glow.push(m) }
-      // The campus grows out of its map, in a ring that spreads from the clock tower.
-      m.onBeforeCompile = (shader) => {
-        shader.uniforms.uRise = this.rise
-        shader.vertexShader = 'uniform float uRise;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+      const { name, map } = o.material as MeshBasicMaterial, e = o.matrixWorld.elements, level = (ground + 0.35 * s - e[13]) / e[5]
+      map!.anisotropy = name === 'trees' ? 1 : 4
+      // Sun, sky and shadow are painted into the pictures already, so nothing here is lit again. That is most of what keeps a phone quick.
+      o.material = this.painted(new MeshBasicMaterial({ name, map, color: tints[name] }), name === 'upright' ? night : undefined, `
           if (uRise < 1. && transformed.y > ${level.toFixed(6)}) {
-            float reach = length(vec2(transformed.x * ${ax.toExponential(5)} + ${bx.toFixed(6)}, transformed.z * ${az.toExponential(5)} + ${bz.toFixed(6)})) / .42;
+            float reach = length(vec2(transformed.x * ${e[0].toExponential(5)} + ${e[12].toFixed(6)}, transformed.z * ${e[10].toExponential(5)} + ${e[14].toFixed(6)})) / .42;
             float k = clamp((uRise * 1.7 - reach * .7) / 1., 0., 1.), e = 1. - pow(1. - k, 3.); e *= 1. + .35 * sin(k * 3.1416) * (1. - k);
             transformed.y = ${level.toFixed(6)} + (transformed.y - ${level.toFixed(6)}) * max(e, .002);
           }`)
-      }
     })
+    // Near things first, so what they hide is never drawn.
+    parts.traverse((o) => { if (o instanceof Mesh) o.renderOrder = o.name === 'ground' ? 0.5 : o.name === 'trees' ? 0.25 : 0 })
     this.add(parts, this.campus)
 
     // ---- the table under it
@@ -70,15 +70,19 @@ export class CampusModel extends Group {
     })
     this.loops.forEach((loop, k) => { const n = Math.max(2, Math.round(loop.length / 420)); for (let i = 0; i < n; i++) this.traffic.push({ loop, along: loop.length * (i + (k * 0.37) % 1) / n, speed: 13 + (k + i * 3) % 5 }) })
     const body = mergeGeometries([new BoxGeometry(2, 0.95, 4.4).translate(0, 0.8, 0), new BoxGeometry(1.8, 0.75, 2.3).translate(0, 1.6, -0.2)])!
-    this.cars = new InstancedMesh(body, new MeshStandardMaterial({ roughness: 0.35 }), this.traffic.length)
+    // Bright on top, dimmer down the sides, in place of a light.
+    const facing = body.getAttribute('normal'), tone = new Float32Array(facing.count * 3)
+    for (let i = 0; i < facing.count; i++) tone.fill(facing.getY(i) > 0.5 ? 1 : 0.5 + 0.16 * (facing.getX(i) + facing.getZ(i)), i * 3, i * 3 + 3)
+    body.setAttribute('color', new BufferAttribute(tone, 3))
+    this.cars = new InstancedMesh(body, this.painted(new MeshBasicMaterial({ vertexColors: true })), this.traffic.length)
     this.traffic.forEach((_, i) => this.cars.setColorAt(i, new Color(paints[(i * 5) % paints.length])))
     const light = radial()
-    this.beams = new InstancedMesh(new PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(0, 0.5, 9), this.lit(light, '#fff0cf'), this.traffic.length)
+    this.beams = new InstancedMesh(new PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(0, 0.5, 9), this.lit(light, '#d8bf92'), this.traffic.length)
     this.cars.frustumCulled = this.beams.frustumCulled = false
 
     // ---- lamps
     const count = life.lamps.length / 3, matrix = new Matrix4()
-    const pools = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.lit(light, '#ffbf73'), count)
+    const pools = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.lit(light, '#c9791c'), count)
     for (let i = 0; i < count; i++) { const r = life.lamps[i * 3 + 2] ? 44 : 22; pools.setMatrixAt(i, matrix.makeScale(r, 1, r).setPosition(life.lamps[i * 3], 0.6, life.lamps[i * 3 + 1])) }
     pools.frustumCulled = false
     this.campus.add(this.cars, this.beams, pools)
@@ -108,6 +112,19 @@ export class CampusModel extends Group {
     return new CampusModel(gltf.scene, await life, night)
   }
 
+  /** A surface whose light is already in its picture. It darkens at dusk, when `glow` comes on. */
+  private painted(material: MeshBasicMaterial, glow?: Texture, move = '') {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { uRise: this.rise, uDark: this.dark, uGlow: { value: glow } })
+      shader.vertexShader = 'uniform float uRise;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${move}`)
+      shader.fragmentShader = `uniform float uDark;\n${glow ? 'uniform sampler2D uGlow;\n' : ''}` + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.105, .125, .16), uDark);
+        ${glow ? 'diffuseColor.rgb += texture2D(uGlow, vMapUv).rgb * uDark * 1.1;' : ''}`)
+    }
+    material.customProgramCacheKey = () => `campus${move}${!!glow}`
+    return material
+  }
+
   private lit(map: Texture, color: string) {
     const material = new MeshBasicMaterial({ map, color, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
     this.glow.push(material)
@@ -116,8 +133,6 @@ export class CampusModel extends Group {
 
   get names() { return this.labels.visible }
   set names(show: boolean) { this.labels.visible = show }
-  /** 0 by day, 1 when it is fully dark. The scene lights follow this. */
-  get darkness() { return this.dusk }
 
   /** Skips the opening movement, for pictures and tests. */
   settle(night = this.night) { this.risen = 1; this.night = this.dusk = night; this.tick(0) }
@@ -128,7 +143,8 @@ export class CampusModel extends Group {
     this.risen = Math.min(1, this.risen + seconds / 2.4)
     this.rise.value = this.risen
     this.dusk += Math.sign(this.night - this.dusk) * Math.min(Math.abs(this.night - this.dusk), seconds / 1.2)
-    for (const m of this.glow) if (m instanceof MeshStandardMaterial) m.emissiveIntensity = this.dusk * 1.4; else { m.opacity = this.dusk; m.visible = this.dusk > 0.01 }
+    this.dark.value = this.dusk
+    for (const m of this.glow) { m.opacity = this.dusk; m.visible = this.dusk > 0.01 }
     const grown = this.risen > 0.96
     this.cars.visible = grown
     this.beams.visible = grown && this.dusk > 0.01
