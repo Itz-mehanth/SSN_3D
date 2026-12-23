@@ -5,11 +5,11 @@
   </picture>
 </h1>
 
-[![Giant letters reading SSN stand among the campus trees beside the clock tower](apps/web/public/brand/preview.jpg)](https://ssn-3d.vercel.app/)
+[![Giant letters reading SSN stand among the campus trees beside the clock tower](apps/web/public/brand/preview.jpg)](https://campus.ssncc.in/)
 
 **Explore SSN College of Engineering as an interactive, geographically grounded 3D campus.**
 
-[Live demo](https://ssn-3d.vercel.app/) · [Roadmap](#roadmap) · [Contributor TODO](TODO.md) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
+[Live demo](https://campus.ssncc.in/) · [Roadmap](#roadmap) · [Contributor TODO](TODO.md) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
 
 SSN World is a student-led digital twin project for the SSN campus in Kalavakkam, Tamil Nadu. Our goal is a recognizable, navigable, realistic campus that runs directly in a browser, including on mobile devices. This is an independent project, not an official survey or college navigation service.
 
@@ -28,7 +28,7 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Landscaping | CDC pilot, Vama Sundari Park, procedural palms, broadleaf trees, shrubs, grass and textured surfaces |
 | Vegetation expansion | Main Road depth bands, CSE/IT planting, cricket/football margins and thirteen supplementary internal road corridors; estimated placement |
 | Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
-| AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://ssn-3d.vercel.app/ar/) |
+| AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://campus.ssncc.in/ar/) |
 | Campus life | Traffic, students who talk, six jobs, campus security, car radio, monsoon rain and a passing day |
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
@@ -68,7 +68,7 @@ Open the URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script exe
 - On foot: W A S D or arrows to move, Shift to run, Space to jump, E to get in or ride, T to talk, B for gestures.
 - Driving: W/S to go and reverse, A/D to steer, Space for the handbrake, G for the horn, Q for the radio, C for the camera.
 - Anywhere: M for the map, J for a nearby job, N to mute, H for the full list. Touch controls and gamepads are supported.
-- Direct driving URL: [/?view=drive](https://ssn-3d.vercel.app/?view=drive).
+- Direct driving URL: [/?view=drive](https://campus.ssncc.in/?view=drive).
 
 ## Technology and architecture
 
