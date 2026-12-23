@@ -1,4 +1,5 @@
 import type { CampusData } from '../campus-scene'
+import { moment } from '../analytics'
 import type { KenneySkinId } from '../multiplayer/types'
 import type { Crowd } from './crowd-model'
 import { game, rupees, showCard, type JobView } from './game'
@@ -69,6 +70,7 @@ export class Jobs {
   private goal(at: Spot, label: string, radius = 5, kind: Marker['kind'] = 'goal') { this.markers = [{ ...at, kind, radius, id: 'goal' }]; game.set({ goal: { x: at.x, z: at.z, label } }) }
   private finish(kind: 'win' | 'lose', title: string, detail: string, amount = 0, count = true) {
     const id = this.run!.id
+    if (kind === 'win') moment(`/job/${id}/done`, '/job/[job]/done')
     if (amount) game.earn(amount)
     if (kind === 'win' && count) { const done = game.get().done; game.set({ done: { ...done, [id]: (done[id] ?? 0) + 1 } }) }
     showCard({ kind, title, detail, amount: amount || undefined }); window.dispatchEvent(new CustomEvent('ssn-game-feedback', { detail: kind === 'win' ? 'win' : 'lose' }))
@@ -80,6 +82,7 @@ export class Jobs {
     const offer = this.offers.find((o) => o.info.id === id); if (!offer || this.run) return
     const { info, at } = offer
     showCard({ kind: 'start', title: info.title, detail: info.how }, 4.5); window.dispatchEvent(new CustomEvent('ssn-game-feedback', { detail: 'start' }))
+    moment(`/job/${id}/started`, '/job/[job]/started')
     this.run = { id, step: 0, time: 0 }; live.pins = offer.pin ? [offer.pin] : []
     const speak = (mood: string) => { const g = givers[id]; if (g) window.setTimeout(() => say(g.voice, mood, { name: g.name, at: offer.pin, priority: 3 }), 500) }
     const road = this.roads.nearest(at.x, at.z), a = this.roads.nodes[road.a], b = this.roads.nodes[road.b], yaw = Math.atan2(b.x - a.x, b.z - a.z)

@@ -9,9 +9,9 @@ const messages = {
 }
 
 /** Runs one WebXR visit: find a surface, place the model, then let fingers or controllers move it. */
-export async function placeInRoom({ renderer, scene, camera, model, screen, onFrame, onEnd }: {
+export async function placeInRoom({ renderer, scene, camera, model, screen, onFrame, onPlace, onEnd }: {
   renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera; model: CampusModel; screen: HTMLElement
-  onFrame: (seconds: number) => void; onEnd: () => void
+  onFrame: (seconds: number) => void; onPlace: () => void; onEnd: () => void
 }) {
   const session = await navigator.xr!.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors', 'local-floor'], domOverlay: { root: screen } } as XRSessionInit)
   const hint = screen.querySelector<HTMLElement>('.hint')!
@@ -46,6 +46,7 @@ export async function placeInRoom({ renderer, scene, camera, model, screen, onFr
     model.visible = true
     target.visible = false
     model.unfold()
+    onPlace()
     screen.classList.add('placed')
     say(messages.use, 6500)
     anchor = undefined

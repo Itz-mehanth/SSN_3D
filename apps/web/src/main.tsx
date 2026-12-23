@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
 import { clearFixture, FixtureScene, type MeshStats, type Preset } from './scene'
 import { CampusApp } from './campus'
+import { startAnalytics } from './analytics'
 import './styles.css'
 
 interface Fixture {
@@ -145,6 +146,7 @@ function App() {
   )
 }
 
+startAnalytics()
 const showFixtures = new URLSearchParams(window.location.search).get('view') === 'fixtures'
 createRoot(document.getElementById('root')!).render(showFixtures ? <App /> : <CampusApp />)
 

@@ -49,6 +49,23 @@ The model is made from the generated world, not drawn separately. `scripts/art/m
 
 Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 
+## Counting visits
+
+`apps/web/src/analytics.ts` counts visits with Vercel Web Analytics. The free plan records page views only, so moments inside the campus are sent as page views too, each once per visit and at most 14 a visit:
+
+| Page in the dashboard | Meaning |
+| --- | --- |
+| `/walk`, `/drive/hatch`, `/drive/auto`, `/drive/bus`, `/drive/two-wheeler` | How people get about |
+| `/place/library` and others | First time someone reaches a place |
+| `/job/bus/started`, `/job/bus/done` | Jobs taken and finished |
+| `/talked`, `/photo`, `/met-someone` | Spoke to a character, opened the camera, was there with another player |
+| `/stayed/1-min`, `/stayed/5-min`, `/stayed/15-min` | Time spent with the page in view |
+| `/ar/`, `/ar/opened/webxr`, `/ar/placed` | AR page, camera opened, model put down |
+| `/speed/smooth`, `/speed/okay`, `/speed/slow` | 50 or more, 28 to 50, or fewer frames a second on the ground |
+| `/problem/no-3d`, `/problem/did-not-load`, `/problem/ar-did-not-start` | Visitors it failed for |
+
+Nothing is sent from localhost or with `?debug`. Everything in a link except `ref` and `utm_` tags is removed first.
+
 ## The loading screen
 
 The markup, styles and first paint live in `apps/web/index.html`, so it appears before any script loads. `splash.ts` feeds it real progress. Its picture is rendered from this same campus: `scripts/art/splash/render.sh` exports the clock tower, trees and student, path-traces them in Blender, and writes `apps/web/public/splash/`. The SSN lettering comes from `scripts/art/make-splash.py`.

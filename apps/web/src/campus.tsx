@@ -16,6 +16,7 @@ import { splashReady, splashStep } from './splash'
 import './hud.css'
 import { featured, Landing, Pins } from './landing'
 import { worldObstacles } from './world/world'
+import { moment, watchPlay } from './analytics'
 import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
 import { SocialHud, type SocialPanel } from './multiplayer/social-hud'
 import { WardrobeModal } from './multiplayer/wardrobe-modal'
@@ -296,7 +297,7 @@ export function CampusApp() {
     const [x,z]=drive.position
     const nearby=discoverable.filter(p=>!discovered.includes(p.id)).map(p=>({p,d:Math.hypot(p.position[0]-x,p.position[1]-z)})).filter(v=>v.d<=22).sort((a,b)=>a.d-b.d)[0]
     if(!nearby)return
-    setDiscovered(old=>old.includes(nearby.p.id)?old:[...old,nearby.p.id]);setDiscoveryToast(nearby.p.name)
+    moment(`/place/${nearby.p.id.replace(/\W+/g,'-')}`,'/place/[place]');setDiscovered(old=>old.includes(nearby.p.id)?old:[...old,nearby.p.id]);setDiscoveryToast(nearby.p.name)
   },[driving,drive.position,discoverable,discovered])
   useEffect(()=>{if(!discoveryToast)return;const timer=window.setTimeout(()=>setDiscoveryToast(null),3500);return()=>window.clearTimeout(timer)},[discoveryToast])
   // Time and weather move only while someone is exploring. Showers build and clear over about half a minute.
@@ -359,6 +360,10 @@ export function CampusApp() {
     if (driving && !socialSuspended) mapRef.current?.focus({ preventScroll: true })
   }, [driving, socialSuspended])
   useEffect(() => { driveControls.current.ride = ride; saveRide(ride) }, [ride])
+  useEffect(() => driving ? watchPlay() : undefined, [driving])
+  useEffect(() => { if (unsupported) moment('/problem/no-3d', '/problem/[kind]'); else if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [unsupported, error])
+  useEffect(() => { if (driving && mpSnapshot.players.length) moment('/met-someone') }, [driving, mpSnapshot.players.length])
+  useEffect(() => { if (photoMode) moment('/photo') }, [photoMode])
   useEffect(() => { if (!driving) setTravelled(false); else if (drive.distance > 45) setTravelled(true) }, [driving, drive.distance])
   useEffect(() => { if (discoveryToast) playSound(discovered.at(-1) === 'clock-tower' ? 'bell' : 'discover') }, [discoveryToast, playSound])
 

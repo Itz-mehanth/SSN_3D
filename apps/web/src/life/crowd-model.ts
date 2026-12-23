@@ -13,6 +13,7 @@ export interface Agent extends Person {
   mode: Mode; time: number; speed: number; from: number; to: number; side: number; stuck: number; home: { x: number; z: number; yaw: number } | null
   pin: Pin | null; vx: number; vz: number; cool: number; chat: number; heard: number; pace: number
 }
+import { moment } from '../analytics'
 const looks: { skin: KenneySkinId; voices: string[]; colors: string[]; names: Record<string, string[]> }[] = [
   { skin: 'skater-masculine', voices: ['arjun', 'karthik'], colors: ['#2f6fb0', '#b8322a', '#2b3038', '#1f7a5c', '#d99a26'], names: { arjun: ['Arjun', 'Rahul', 'Naveen', 'Ashwin'], karthik: ['Karthik', 'Surya', 'Dinesh', 'Vijay'] } },
   { skin: 'skater-feminine', voices: ['priya'], colors: ['#1f7a5c', '#b5452f', '#6a4c93', '#d99a26', '#2f6fb0'], names: { priya: ['Priya', 'Divya', 'Meera', 'Anitha'] } },
@@ -208,6 +209,7 @@ export class Crowd {
     const first = target.chat !== -99 && target.mode !== 'talk'
     const mood = first && target.cool < 8 ? 'hello' : Math.random() < 0.3 && live.rain > 0.4 ? 'rain' : Math.random() < 0.3 && live.night ? 'night' : 'chat'
     const seconds = say(target.voice, target.role ?? mood, { name: target.name, at: target, priority: 2 }) || say(target.voice, 'hello', { name: target.name, at: target, priority: 2 })
+    if (seconds) moment('/talked')
     if (seconds) { target.mode = 'talk'; target.time = seconds + 3; target.cool = 14 }
     return target
   }

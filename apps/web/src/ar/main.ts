@@ -2,6 +2,7 @@ import './ar.css'
 import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Timer, WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { moment, startAnalytics } from '../analytics'
 import { CampusModel } from './model'
 
 type Device = 'webxr' | 'quicklook' | 'viewer' | 'computer' | 'none'
@@ -44,7 +45,7 @@ async function start() {
   const device = new URLSearchParams(location.search).has('none') ? 'none' : await detect()
   page.dataset.device = device
   lead.textContent = words[device]
-  if (device === 'quicklook' || device === 'viewer') { button.disabled = false; caption.textContent = 'Place it in my room'; button.onclick = device === 'quicklook' ? quickLook : sceneViewer }
+  if (device === 'quicklook' || device === 'viewer') { button.disabled = false; caption.textContent = 'Place it in my room'; button.onclick = () => { moment(`/ar/opened/${device}`, '/ar/opened/[device]'); (device === 'quicklook' ? quickLook : sceneViewer)() } }
 
   let renderer: WebGLRenderer
   try { renderer = new WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { if (device === 'webxr') caption.textContent = 'This browser can’t show 3D'; if (device === 'computer') lead.textContent = 'Stand this model on your own desk with a phone, and walk around it.'; return }
@@ -112,15 +113,17 @@ async function start() {
     caption.textContent = 'Place it in my room'
     button.onclick = async () => {
       button.disabled = true
+      moment('/ar/opened/webxr', '/ar/opened/[device]')
       const { placeInRoom } = await session
       try {
-        await placeInRoom({ renderer, scene, camera, model, screen, onFrame: shade, onEnd: () => {
+        await placeInRoom({ renderer, scene, camera, model, screen, onPlace: () => moment('/ar/placed'), onFrame: shade, onEnd: () => {
           model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.scale.setScalar(1); model.visible = true
           button.disabled = false
           frame(true); timer.reset(); renderer.setAnimationLoop(preview)
         } })
       } catch (error) {
         console.error(error)
+        moment('/problem/ar-did-not-start', '/problem/[kind]')
         button.disabled = false
         lead.textContent = (error as Error).name === 'NotAllowedError' ? 'AR needs your camera. Allow it for this site, then try again.' : 'AR didn’t start. Close other apps that use the camera, then try again.'
         model.visible = true
@@ -130,4 +133,5 @@ async function start() {
   }
 }
 const session = import('./session')
+startAnalytics()
 void start()

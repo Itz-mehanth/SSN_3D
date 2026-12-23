@@ -79,6 +79,8 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           <p>If you know the campus, tell us what is wrong or missing. Photos of buildings help most. Please leave out anything private and any faces.</p>
           <p>{link(issuesUrl, 'Report something wrong')}</p>
           <p>Designers and developers are welcome too: {link('https://github.com/Itz-mehanth/SSN_3D#readme', 'read how it is built')} or {link('https://github.com/Itz-mehanth/SSN_3D', 'see the source on GitHub')}.</p>
+          <h3>What we count</h3>
+          <p>We count visits and a few actions, such as places reached and jobs finished, to see what works. There are no cookies in it and nothing that says who you are.</p>
           <h3>Credits</h3>
           <p>Characters by Kenney (CC0), with outfits redrawn for this project. Voices are computer-generated with Kokoro (Apache 2.0), and the people are fictional. Music and sound effects are made in your browser as you play.</p>
           {data && <p><a href={data.source.licenseUrl}>{data.source.attribution}</a></p>}
