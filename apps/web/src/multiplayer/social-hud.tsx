@@ -88,6 +88,10 @@ export function SocialHud({
     [nearbyPlayers, selectedPlayerId],
   )
 
+  const names = useMemo(() => new Map(mpSnapshot.players.map((p) => [p.id, p.name])), [mpSnapshot.players])
+  const doing = (p: { mode: string; riding: string | null }) => p.riding ? `Riding with ${p.riding === mpSnapshot.localId ? 'you' : names.get(p.riding) ?? 'someone'}` : p.mode === 'drive' ? 'Driving' : 'Walking'
+  const lift = selectedPlayer && driving ? manager.lift(selectedPlayer.id) : null
+
   function setPanel(next: SocialPanel) {
     if (next && document.activeElement instanceof HTMLElement) opener.current = document.activeElement
     if (next) onSelectPlayer(null)
@@ -332,7 +336,7 @@ export function SocialHud({
                 <div className="ssn-list-meta">
                   <strong>{p.name}</strong>
                   <small>
-                    {Math.round(p.distance)} m · {p.mode === 'drive' ? 'Driving' : 'Walking'}
+                    {Math.round(p.distance)} m · {doing(p)}
                     {friendIds.has(p.id) ? ' · Friend' : ''}
                   </small>
                 </div>
@@ -399,7 +403,7 @@ export function SocialHud({
             <strong>{selectedPlayer.name}</strong>
             <button type="button" className="ssn-close-btn" aria-label="Close player menu" onClick={() => { onSelectPlayer(null); setReportingId(null) }}>×</button>
           </div>
-          <p className="ssn-empty">{selectedPlayer.bio || `${selectedPlayer.mode === 'drive' ? 'Driving' : 'Walking'} · ${Math.round(selectedPlayer.distance)} m away`}</p>
+          <p className="ssn-empty">{selectedPlayer.bio || `${doing(selectedPlayer)} · ${Math.round(selectedPlayer.distance)} m away`}</p>
           {reportingId === selectedPlayer.id ? (
             <div className="ssn-subsec">
               <select value={reportCategory} onChange={(e) => setReportCategory(e.target.value as ReportCategory)}>
@@ -434,6 +438,14 @@ export function SocialHud({
             </div>
           ) : (
             <div className="ssn-chip-row">
+              {lift && manager.riding?.id !== selectedPlayer.id && (
+                <button type="button" className="ssn-chip" disabled={lift.free < 1} onClick={() => { manager.wish = selectedPlayer.id; onSelectPlayer(null); setPanel(null) }}>
+                  {lift.free < 1 ? `The ${lift.thing} is full` : `Get in the ${lift.thing}`}
+                </button>
+              )}
+              {selectedPlayer.riding === mpSnapshot.localId && (
+                <button type="button" className="ssn-chip" onClick={() => { manager.askToGetOut(selectedPlayer.id); setToast(`${selectedPlayer.name} has to get out`) }}>Ask to get out</button>
+              )}
               {!friendIds.has(selectedPlayer.id) && (
                 <button
                   type="button"

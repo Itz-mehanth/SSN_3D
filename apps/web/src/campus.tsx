@@ -386,6 +386,11 @@ export function CampusApp() {
   useEffect(() => driving ? watchPlay() : undefined, [driving])
   useEffect(() => { if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [error])
   // People only join the live campus once they step into it, which keeps accounts and connections to those who play.
+  const [takesPassengers, setTakesPassengers] = useState(() => multiplayer.getTakesPassengers())
+  const company = useMemo(() => {
+    const name = (id?: string) => mpSnapshot.players.find((p) => p.id === id)?.name
+    return { driver: name(drive.riding), lift: drive.lift ? multiplayer.lift(drive.lift) ?? undefined : undefined, riders: multiplayer.ridersOf(mpSnapshot.localId).map(name).filter((n): n is string => Boolean(n)) }
+  }, [mpSnapshot, drive.riding, drive.lift, multiplayer])
   const localPlay = new URLSearchParams(window.location.search).get('multiplayer') === 'local'
   useEffect(() => { if (driving || localPlay) void multiplayer.connect() }, [driving, localPlay, multiplayer])
   useEffect(() => { if (driving && mpSnapshot.players.length) moment('/met-someone') }, [driving, mpSnapshot.players.length])
@@ -412,7 +417,7 @@ export function CampusApp() {
     else if (action === 'camera') input.camera = (input.camera ?? 0) + 1
     else if (action === 'punch') input.punch = (input.punch ?? 0) + 1
     else if (action === 'ignition') input.ignition = (input.ignition ?? 0) + 1
-    else if (action === 'horn') { playSound('horn'); if (drive.mode !== 'walk') live.horns++ }
+    else if (action === 'horn') { if (!drive.riding) { playSound('horn'); if (drive.mode !== 'walk') live.horns++ } }
     else if (action === 'talk') commands.current?.talk()
     else if (action === 'job') { if (game.get().job) commands.current?.quit(); else commands.current?.job() }
     else if (action === 'radio') commands.current?.radio()
@@ -609,13 +614,14 @@ export function CampusApp() {
               />
             )}
             <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-            {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} sound={audio.enabled} sprint={sprintEnabled} travelled={travelled}
+            {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} company={company} sound={audio.enabled} sprint={sprintEnabled} travelled={travelled}
               target={guide && guideDistance !== null ? { place: guide, distance: guideDistance, angle: guideAngle, job: guide === jobGoal } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}
             {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget ?? jobGoal} onPick={setNavigationTarget} onTravel={(place)=>{setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
             {settingsOpen && <Menu tab={settingsTab} onTab={setSettingsTab} onClose={()=>setSettingsOpen(false)} data={data} driving={driving} touch={inputKind==='touch'} places={discoverable} discovered={discovered} challenges={challenges}
               quality={quality} tier={effectiveQuality} onQuality={(level)=>{setAutoTier(startingTier());setQuality(level)}} lighting={lighting} onLighting={setLighting} view={view} onView={(mode)=>{setView(mode);setSettingsOpen(false)}}
               sound={audio.enabled} volume={audio.volume} onSound={audio.toggle} onVolume={audio.setVolume} haptics={haptics} onHaptics={()=>setHaptics(v=>!v)}
+              passengers={takesPassengers} onPassengers={()=>{multiplayer.setTakesPassengers(!takesPassengers);setTakesPassengers(!takesPassengers)}}
               performance={showPerformance} onPerformance={()=>{setMetrics(null);setShowPerformance(v=>!v)}} fullscreen={expanded} onFullscreen={()=>void toggleFullscreen()}
               onPhoto={()=>{calm();setSettingsOpen(false);setPhotoMode(true)}} onRestart={()=>{recoverGraphics();setSettingsOpen(false)}} onReset={()=>{goTo();setSettingsOpen(false)}}
               weather={weather} onWeather={(next)=>{setWeather(next);remember('ssn-weather',next)}} flowing={flowing} onFlowing={()=>{remember('ssn-time',flowing?'still':'moving');setFlowing(!flowing)}}

@@ -2,14 +2,16 @@ import { Group, Object3D, Quaternion, Vector3 } from 'three'
 import { rideableProfiles, type RideableKind } from './rideables'
 
 /** Seat, handlebar and foot positions for everything that shows its rider. */
-const seats: Record<RideableKind | 'auto', { seat: readonly number[]; grip: readonly number[]; peg: readonly number[]; axis: number; tilt: number }> = {
+const seats: Record<RideableKind | 'auto' | 'bench', { seat: readonly number[]; grip: readonly number[]; peg: readonly number[]; axis: number; tilt: number }> = {
   bicycle: { ...rideableProfiles.bicycle, axis: 0.42, tilt: 0.25 },
   motorcycle: { ...rideableProfiles.motorcycle, axis: 0.49, tilt: 0.28 },
-  auto: { seat: [0, 0.6, -0.04], grip: [0.27, 1.02, 0.5], peg: [0.15, 0.42, 0.42], axis: 0.56, tilt: 0.06 },
+  auto: { seat: [0, 0.53, -0.04], grip: [0.27, 1.02, 0.5], peg: [0.15, 0.42, 0.42], axis: 0.56, tilt: 0.06 },
+  /** The back seat of an auto, hands on knees. */
+  bench: { seat: [0, 0.5, -0.86], grip: [0.13, 0.76, -0.5], peg: [0.1, 0.36, -0.34], axis: 0, tilt: 0.03 },
 }
 
 export interface RiderPose {
-  id: RideableKind | 'auto'
+  id: RideableKind | 'auto' | 'bench'
   steer: number
   lean: number
   pitch?: number

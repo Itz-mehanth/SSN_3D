@@ -35,6 +35,10 @@ select private.block_word('word');                             -- add a word to 
 
 Chat lines are kept for three days so that reports can be checked, and then deleted.
 
+## Riding together
+
+Anyone can get into a vehicle someone is driving, by walking up to it or from their card. Nothing is stored about it. A passenger's own browser says whose vehicle they are in, in the same signed messages as movement, and every browser works out the seats from them in the same way (`multiplayer/riding.ts`). The driver has the last word: *Ask to get out* on a passenger's card, blocking someone, or *Let other people ride with you* in the menu. A passenger can always get out.
+
 ## Settings to keep in Supabase
 
 - Realtime, Settings: "Allow public access" off, so only the checked rooms exist.

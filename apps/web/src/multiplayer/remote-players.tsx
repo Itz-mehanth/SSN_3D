@@ -1,13 +1,17 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { CanvasTexture, SRGBColorSpace, type Group, type Sprite } from 'three'
+import { CanvasTexture, SRGBColorSpace, type Group, type Object3D, type Sprite } from 'three'
 import { asRide, type RideId } from '../rides'
 import { driveRig, useRide, type RideRig } from '../vehicle-models'
 import { PlayerCharacter, type PlayerPose } from '../player-character'
 import type { MultiplayerManager } from './network'
-import { lerpAngle, type AvatarId, type KenneySkinId } from './types'
+import { InVehicle } from '../in-vehicle'
+import { advance, benchPlace } from './riding'
+import type { AvatarId, KenneySkinId } from './types'
 
-const TELEPORT_DISTANCE_M = 15
+const hidden: PlayerPose = { x: 0, y: -100, z: 0, yaw: 0, speed: 0 }
+/** Sitting in an open vehicle, measured from its middle. */
+export const seated = (id: 'auto' | 'bench', x: number, at: { x: number; z: number }): PlayerPose => ({ x, y: 0, z: 0, yaw: 0, speed: 0, seated: true, at: { x: at.x, z: at.z }, ride: { id, lean: 0, steer: 0, crank: 0, blend: 1 } })
 
 function makeLabelTexture(name: string, accent: string) {
   const canvas = document.createElement('canvas')
@@ -125,6 +129,7 @@ function RemotePlayerItem({
   onSelectPlayer?: (id: string) => void
 }) {
   const poseRef = useRef<PlayerPose>({ x: 0, y: -100, z: 0, yaw: 0, speed: 0 })
+  const inside = useRef<Object3D | null>(null)
   const carGroupRef = useRef<Group | null>(null)
   const rigRef = useRef<RideRig | null>(null)
   const [ride, setRide] = useState<RideId>('hatch')
@@ -132,84 +137,49 @@ function RemotePlayerItem({
   const bubbleRef = useRef<Sprite>(null)
   const bubbleTextRef = useRef('')
   const bubbleTexRef = useRef<CanvasTexture | null>(null)
-  const labelTexture = useMemo(() => makeLabelTexture(name, shirtColor), [name, shirtColor])
+  const company = manager.ridersOf(id).length
+  const labelTexture = useMemo(() => makeLabelTexture(company ? `${name.slice(0, 12)} +${company}` : name, shirtColor), [name, shirtColor, company])
+  useEffect(() => () => { manager.vehicleObjects.delete(id) }, [manager, id])
 
   useEffect(() => () => {
     labelTexture.dispose()
     bubbleTexRef.current?.dispose()
   }, [labelTexture])
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     const remote = manager.players.get(id)
     if (!remote) return
-    const dt = Math.min(delta, 0.1)
-    const alpha = 1 - Math.exp(-dt * 12)
-    const { target, current } = remote
-    // Updates can be a second or more apart in a full room, so people keep going the way they were heading in between.
-    const ahead = Math.min(1.3, (performance.now() - remote.lastSeenAt) / 1000)
-    const step = Math.abs(target.speed) > 0.05 ? target.speed * ahead : 0, tx = target.x + Math.sin(target.yaw) * step, tz = target.z + Math.cos(target.yaw) * step
-
-    const dist = Math.hypot(tx - current.x, tz - current.z)
-    if (dist > TELEPORT_DISTANCE_M) {
-      current.x = tx
-      current.y = target.y
-      current.z = tz
-      current.yaw = target.yaw
-      current.speed = target.speed
-    } else {
-      current.x += (tx - current.x) * alpha
-      current.y += (target.y - current.y) * alpha
-      current.z += (tz - current.z) * alpha
-      current.yaw = lerpAngle(current.yaw, target.yaw, alpha)
-      current.speed += (target.speed - current.speed) * alpha
-    }
-
-    poseRef.current = {
-      x: current.x,
-      y: current.y,
-      z: current.z,
-      yaw: current.yaw,
-      speed: current.speed,
-      airborne: target.airborne,
-      seated: target.seated,
-      emote: remote.activeEmote,
-    }
-
-    const v = target.vehicle
+    advance(remote, delta, clock.elapsedTime, performance.now())
+    const { target, current } = remote, v = target.vehicle, theirs = asRide(v?.vehicleId?.replace('ride-', '')), driving = target.mode === 'drive' && Boolean(v?.active)
     if (carGroupRef.current) {
       carGroupRef.current.visible = Boolean(v?.active)
       if (v?.active) {
-        const vStep = Math.abs(v.speed) > 0.05 ? v.speed * ahead : 0, vx = v.x + Math.sin(v.yaw) * vStep, vz = v.z + Math.cos(v.yaw) * vStep
-        const vDist = Math.hypot(vx - current.carX, vz - current.carZ)
-        if (vDist > TELEPORT_DISTANCE_M) {
-          current.carX = vx
-          current.carY = v.y
-          current.carZ = vz
-          current.carYaw = v.yaw
-          current.carSpeed = v.speed
-        } else {
-          current.carX += (vx - current.carX) * alpha
-          current.carY += (v.y - current.carY) * alpha
-          current.carZ += (vz - current.carZ) * alpha
-          current.carYaw = lerpAngle(current.carYaw, v.yaw, alpha)
-          current.carSpeed += (v.speed - current.carSpeed) * alpha
-        }
         carGroupRef.current.position.set(current.carX, current.carY + 0.002, current.carZ)
         carGroupRef.current.rotation.y = current.carYaw
-        if (rigRef.current) driveRig(rigRef.current, { spin: current.carSpeed * dt, steer: 0, braking: false, night: false, time: 0, signal: 0 })
-        const theirs = asRide(v.vehicleId?.replace('ride-', ''))
+        if (rigRef.current) driveRig(rigRef.current, { spin: current.carSpeed * Math.min(delta, 0.1), steer: Math.max(-0.5, Math.min(0.5, (remote.turn ?? 0) * 0.35)), braking: false, night: false, time: 0, signal: 0 })
         if (theirs !== ride) setRide(theirs)
+        if (manager.vehicleObjects.get(id) !== carGroupRef.current) manager.vehicleObjects.set(id, carGroupRef.current)
       }
     }
 
-    const lx = target.mode === 'drive' && v?.active ? current.carX : current.x
-    const ly = target.mode === 'drive' && v?.active ? current.carY + 2.25 : current.y + 2.25
-    const lz = target.mode === 'drive' && v?.active ? current.carZ : current.z
+    // People in cars and buses are behind dark glass. An auto is open, so everyone in it can be seen.
+    const place = target.riding ? manager.seatOf(id) : null, host = place ? manager.vehicleObjects.get(place.host) : undefined
+    let lx = current.x, ly = current.y + 2.25, lz = current.z
+    inside.current = null
+    if (target.riding) {
+      const open = host && place!.ride === 'auto'
+      if (open) inside.current = host
+      poseRef.current = open ? seated('bench', benchPlace(place!.index, place!.count), host.position) : { ...hidden }
+      if (host) { lx = host.position.x; ly = host.position.y + 2.25 + 0.5 * (place!.index + 1); lz = host.position.z } else ly = -100
+    } else if (driving) {
+      if (theirs === 'auto' && carGroupRef.current) { inside.current = carGroupRef.current; poseRef.current = seated('auto', 0, carGroupRef.current.position) } else poseRef.current = { ...hidden }
+      lx = current.carX; ly = current.carY + (theirs === 'bus' ? 3.7 : 2.25); lz = current.carZ
+    } else poseRef.current = { x: current.x, y: current.y, z: current.z, yaw: current.yaw, speed: current.speed, airborne: target.airborne, seated: target.seated, emote: remote.activeEmote }
     const camDist = Math.hypot(camera.position.x - lx, camera.position.z - lz)
 
     if (labelRef.current) {
       labelRef.current.position.set(lx, ly, lz)
-      labelRef.current.visible = ly > -20 && camDist < 55
+      labelRef.current.visible = !target.riding && ly > -20 && camDist < 55
     }
 
     if (bubbleRef.current) {
@@ -235,7 +205,7 @@ function RemotePlayerItem({
 
   return (
     <group onClick={onSelectPlayer ? (e) => { e.stopPropagation(); onSelectPlayer(id) } : undefined}>
-      <PlayerCharacter pose={poseRef} avatar={avatar} skinId={skinId} shirtColor={shirtColor} />
+      <InVehicle vehicle={inside}><PlayerCharacter pose={poseRef} avatar={avatar} skinId={skinId} shirtColor={shirtColor} /></InVehicle>
       <Suspense fallback={null}>
         <RemoteVehicle carGroupRef={carGroupRef} rigRef={rigRef} ride={ride} color={carColor} />
       </Suspense>

@@ -16,13 +16,14 @@ function Switch({ label, on, onChange }: { label: string; on: boolean; onChange:
   return <button type="button" role="switch" aria-checked={on} className="menu-switch" onClick={onChange}>{label}<i aria-hidden="true" /></button>
 }
 
-export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, performance, onPerformance, fullscreen, onFullscreen, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
+export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, performance, onPerformance, fullscreen, onFullscreen, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
   tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; data?: CampusData; driving: boolean; touch: boolean
   places: Place[]; discovered: string[]; challenges: Challenge[]
   quality: 'auto' | 'low' | 'balanced' | 'ultra'; tier: string; onQuality: (q: 'auto' | 'low' | 'balanced' | 'ultra') => void
   lighting: 'day' | 'sunset' | 'night'; onLighting: (l: 'day' | 'sunset' | 'night') => void
   view: string; onView: (view: 'aerial' | 'plan' | 'landscape') => void
   sound: boolean; volume: number; onSound: () => void; onVolume: (v: number) => void; haptics: boolean; onHaptics: () => void
+  passengers: boolean; onPassengers: () => void
   performance: boolean; onPerformance: () => void; fullscreen: boolean; onFullscreen: () => void
   onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void; onJob: (id: string) => void
   weather: 'changing' | 'clear' | 'rain'; onWeather: (w: 'changing' | 'clear' | 'rain') => void; flowing: boolean; onFlowing: () => void
@@ -47,6 +48,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
             <Switch label="Sound" on={sound} onChange={onSound} />
             <label className="menu-range">Volume<input type="range" min="0" max="1" step="0.05" value={volume} disabled={!sound} onChange={(e) => onVolume(Number(e.target.value))} /></label>
             {touch && <Switch label="Vibration" on={haptics} onChange={onHaptics} />}
+            <Switch label="Let other people ride with you" on={passengers} onChange={onPassengers} />
             <Switch label="Full screen" on={fullscreen} onChange={onFullscreen} />
             <Switch label="Show frame rate" on={performance} onChange={onPerformance} />
           </div>

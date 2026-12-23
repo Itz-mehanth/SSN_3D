@@ -53,16 +53,19 @@ function Hold({ label, action, controls, className = '', children }: { label: st
 
 export type HudAction = 'interact' | 'camera' | 'horn' | 'map' | 'menu' | 'sound' | 'help' | 'punch' | 'run' | 'leave' | 'ignition' | 'talk' | 'job' | 'radio'
 
-export function ExploreHud({ data, drive, places, near, controls, input, sound, sprint, travelled, target, blocked, act, onNotice, onStopNavigation }: {
+export function ExploreHud({ data, drive, places, near, controls, input, sound, sprint, travelled, target, blocked, company, act, onNotice, onStopNavigation }: {
   data: CampusData; drive: DriveReport; places: Place[]; near?: { place: Place; distance: number }
   controls: RefObject<DriveControls>; input: InputKind; sound: boolean; sprint: boolean; travelled: boolean
   target?: { place: Place; distance: number; angle: number; job?: boolean }; blocked: boolean
+  /** Who we ride with, who we could join, and who rides with us. */
+  company?: { driver?: string; lift?: { name: string; thing: string }; riders: string[] }
   act: (action: HudAction) => void; onNotice: () => void; onStopNavigation: () => void
 }) {
   const walking = drive.mode === 'walk', touch = input === 'touch', pad = input === 'pad'
   const car = !walking && (!drive.vehicle || drive.vehicle === 'car')
   const thing = rideName(walking ? drive.interactionVehicle : drive.vehicle, drive.body)
-  const prompt = !drive.canEnter || drive.doorMoving ? null : walking ? (drive.interactionVehicle === 'car' ? `Get in the ${thing}` : `Ride the ${thing}`) : (car ? 'Get out' : 'Get off')
+  const riding = Boolean(drive.riding), lift = walking && drive.lift ? company?.lift : undefined, riders = company?.riders ?? []
+  const prompt = !drive.canEnter || drive.doorMoving ? null : lift ? `Get in ${lift.name}’s ${lift.thing}` : walking && !drive.interactionVehicle ? null : walking ? (drive.interactionVehicle === 'car' ? `Get in the ${thing}` : `Ride the ${thing}`) : (car ? 'Get out' : 'Get off')
   return (
     <div className="hud" data-input={input} data-mode={walking ? 'walk' : 'drive'} inert={blocked}>
       <div className="hud-top">
@@ -89,31 +92,32 @@ export function ExploreHud({ data, drive, places, near, controls, input, sound, 
         <i style={{ transform: `scaleX(${Math.min(1, drive.speed / (drive.topSpeed ?? 45))})` }} />
         {drive.ignition === false && <em>Engine off</em>}
       </div>}
+      {(riding || riders.length > 0) && <p className="hud-company" role="status">{riding ? `Riding with ${company?.driver ?? 'a friend'}` : `With you: ${riders.slice(0, 3).join(', ')}${riders.length > 3 ? ` and ${riders.length - 3} more` : ''}`}</p>}
       <span className="sr-only" data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
 
       {prompt && !touch && <button type="button" className="hud-prompt" onClick={() => act('interact')}><Key>{pad ? 'Y' : 'E'}</Key>{prompt}</button>}
 
       {!touch && <div className="hud-keys">
         {travelled ? <button type="button" onClick={() => act('help')}><Key>{pad ? 'Start' : 'H'}</Key> Controls</button> : pad ? <>
-          <span><Key>L</Key> {walking ? 'Move' : 'Steer'}</span><span><Key>R</Key> Look</span>
-          {walking ? <span><Key>A</Key> Jump</span> : <><span><Key>RT</Key> Go</span><span><Key>LT</Key> Brake</span><span><Key>X</Key> Horn</span></>}
+          {!riding && <span><Key>L</Key> {walking ? 'Move' : 'Steer'}</span>}<span><Key>R</Key> Look</span>
+          {riding ? null : walking ? <span><Key>A</Key> Jump</span> : <><span><Key>RT</Key> Go</span><span><Key>LT</Key> Brake</span><span><Key>X</Key> Horn</span></>}
         </> : <>
-          <span><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key> {walking ? 'Move' : 'Drive'}</span>
-          {walking ? <><span><Key>Shift</Key> Run</span><span><Key>Space</Key> Jump</span></> : <><span><Key>Space</Key> {car ? 'Handbrake' : 'Brake'}</span><span><Key>G</Key> {drive.vehicle === 'bicycle' ? 'Bell' : 'Horn'}</span>{car && <span><Key>Q</Key> Radio</span>}</>}
+          {!riding && <span><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key> {walking ? 'Move' : 'Drive'}</span>}
+          {riding ? null : walking ? <><span><Key>Shift</Key> Run</span><span><Key>Space</Key> Jump</span></> : <><span><Key>Space</Key> {car ? 'Handbrake' : 'Brake'}</span><span><Key>G</Key> {drive.vehicle === 'bicycle' ? 'Bell' : 'Horn'}</span>{car && <span><Key>Q</Key> Radio</span>}</>}
           <span>Drag to look</span>
           <button type="button" onClick={() => act('help')}><Key>H</Key> All controls</button>
         </>}
       </div>}
 
       {touch && <div className="hud-touch" aria-label="On-screen controls">
-        {walking ? <MovementStick controls={controls} /> : <SteeringPad controls={controls} />}
+        {walking ? <MovementStick controls={controls} /> : riding ? <span /> : <SteeringPad controls={controls} />}
         <div className="hud-actions">
           {prompt && <button type="button" className="hud-enter" onClick={() => act('interact')}>{prompt}</button>}
           {walking ? <div>
             <button type="button" className="hud-round small" aria-label="Punch" onClick={() => act('punch')}><Icon name="punch" /></button>
             <button type="button" className="hud-round" aria-label={sprint ? 'Stop running' : 'Run'} aria-pressed={sprint} onClick={() => act('run')}><Icon name="run" /></button>
             <Hold label="Jump" action="brake" controls={controls} className="big"><Icon name="jump" /></Hold>
-          </div> : <div>
+          </div> : riding ? null : <div>
             <button type="button" className="hud-round small" aria-label={drive.vehicle === 'bicycle' ? 'Bell' : 'Horn'} onPointerDown={() => act('horn')}><Icon name="horn" /></button>
             {car && <button type="button" className="hud-round small" aria-label="Next radio station" onClick={() => act('radio')}><Icon name="radio" /></button>}
             {car && <Hold label="Handbrake" action="handbrake" controls={controls} className="small"><Icon name="hand" /></Hold>}
@@ -144,8 +148,8 @@ export function BigMap({ data, drive, places, target, onPick, onTravel, onClose 
 }
 
 const sets: { title: string; rows: [string[], string][] }[] = [
-  { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby'], [['T'], 'Talk to someone'], [['F'], 'Punch'], [['B'], 'Wave, dance and other gestures']] },
-  { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse. It works on two wheels too'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out']] },
+  { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby, or join someone who has stopped for you'], [['T'], 'Talk to someone'], [['F'], 'Punch'], [['B'], 'Wave, dance and other gestures']] },
+  { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse. It works on two wheels too'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out, also as a passenger']] },
   { title: 'Anywhere', rows: [[['Drag'], 'Look around'], [['Scroll'], 'Move the camera closer or away'], [['C'], 'Change camera'], [['J'], 'Start or stop a job'], [['M'], 'Map'], [['N'], 'Sound on or off'], [['Enter'], 'Chat with people nearby'], [['R'], 'Go back to the start'], [['H'], 'These controls'], [['Esc'], 'Close, or open the menu']] },
   { title: 'Game controller', rows: [[['Left stick'], 'Move or steer'], [['Right stick'], 'Look around'], [['RT', 'LT'], 'Go and brake'], [['A'], 'Jump, or brake'], [['B'], 'Handbrake'], [['X'], 'Horn'], [['Y'], 'Get in or out'], [['RB'], 'Change camera']] },
 ]

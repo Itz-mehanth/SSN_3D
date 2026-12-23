@@ -35,6 +35,8 @@ export interface PlayerPose {
   seated?: boolean
   ride?: RiderPose
   emote?: ActiveEmote | null
+  /** Where the character really is, when x and z are measured inside a vehicle. */
+  at?: { x: number; z: number }
   /** Moves the hands as if in conversation. */
   talking?: boolean
 }
@@ -278,7 +280,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
     root.current.rotation.set(p.ride?.pitch ?? p.reactionTilt ?? 0, p.yaw, p.ride?.lean ?? 0, 'YXZ')
-    const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
+    const dist = Math.hypot(camera.position.x - (p.at ?? p).x, camera.position.z - (p.at ?? p).z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
     if (dist > 30) {
@@ -438,7 +440,7 @@ function KenneyCharacter({
     if (!root.current) return
     root.current.position.set(p.x, p.y, p.z)
     root.current.rotation.set(p.ride?.pitch ?? p.reactionTilt ?? 0, p.yaw, p.ride?.lean ?? 0, 'YXZ')
-    const dist = Math.hypot(camera.position.x - p.x, camera.position.z - p.z)
+    const dist = Math.hypot(camera.position.x - (p.at ?? p).x, camera.position.z - (p.at ?? p).z)
     root.current.visible = p.y > -20 && dist < 85
     if (!root.current.visible) return
     if (dist > 30) {

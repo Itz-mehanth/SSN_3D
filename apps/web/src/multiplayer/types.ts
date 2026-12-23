@@ -54,7 +54,10 @@ export interface VehicleState {
   yaw: number
   speed: number
   color: string
-  passengerId?: string | null
+  /** The driver is not taking passengers. */
+  closed?: boolean
+  /** People the driver asked to get out. */
+  out?: string[]
 }
 
 export interface PlayerAppearance {
@@ -80,8 +83,9 @@ export interface PlayerMovePayload {
   airborne: boolean
   seated: boolean
   vehicle?: VehicleState
-  ridingVehicleId?: string | null
-  ridingSeat?: number | null
+  /** Whose vehicle this person is a passenger in, and since when. */
+  riding?: string | null
+  ridingSince?: number
   appearance: PlayerAppearance
 }
 
@@ -127,6 +131,10 @@ export interface RemotePlayerState {
   lastSeenAt: number
   lastEmoteSeq: number
   activeEmote: ActiveEmote | null
+  /** How fast their vehicle was last turning. */
+  turn?: number
+  /** The frame `current` was last worked out for. */
+  frame?: number
   target: PlayerMovePayload
   current: {
     x: number
@@ -159,7 +167,7 @@ export interface MultiplayerSnapshot {
     z: number
     vehicleActive: boolean
     vehicleId: string
-    passengerId: string | null
+    riding: string | null
   }[]
   messagesSent: number
   messagesReceived: number
@@ -325,7 +333,8 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
         yaw: v.yaw,
         speed: v.speed,
         color: sanitizeColor(v.color, appearance.carColor),
-        passengerId: typeof v.passengerId === 'string' && v.passengerId.length <= 64 ? v.passengerId : null,
+        closed: v.closed === true,
+        out: Array.isArray(v.out) ? v.out.slice(0, 6).filter((id): id is string => typeof id === 'string' && id.length >= 4 && id.length <= 64) : [],
       }
     }
   }
@@ -344,8 +353,8 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
     airborne: Boolean(obj.airborne),
     seated: Boolean(obj.seated),
     vehicle,
-    ridingVehicleId: typeof obj.ridingVehicleId === 'string' ? obj.ridingVehicleId.slice(0, 64) : null,
-    ridingSeat: typeof obj.ridingSeat === 'number' && (obj.ridingSeat === 0 || obj.ridingSeat === 1) ? obj.ridingSeat : null,
+    riding: typeof obj.riding === 'string' && obj.riding.length >= 4 && obj.riding.length <= 64 && obj.riding !== obj.id ? obj.riding : null,
+    ridingSince: isFiniteInRange(obj.ridingSince, 0, 1e15) ? obj.ridingSince : 1e15,
     appearance,
   }
 }

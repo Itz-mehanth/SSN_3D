@@ -1,4 +1,5 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
+import type { Object3D } from 'three'
 import { ensureAnonymousSession, getSupabaseClient } from './supabase-client'
 import { enterCampus, hasCompletedOnboarding, markOnboardingCompleted } from './profiles'
 import { Directory, Signer, genuine, playerId, readEnvelope } from './identity'
@@ -20,6 +21,8 @@ import {
   type FriendshipRecord,
   type ReportCategory,
 } from './social-service'
+import { asRide, rideName, type RideId } from '../rides'
+import { BOARDING_SPEED, MAX_REMOVED, seating, seats, turnRate, type Rider } from './riding'
 import {
   EMOTE_OPTIONS,
   createDefaultAppearance,
@@ -69,14 +72,30 @@ export interface SocialSnapshot {
   notice: string | null
 }
 
+/** Where a vehicle is and who may get in, whether it is ours or someone else's. */
+interface Host { ride: RideId; x: number; z: number; speed: number; closed: boolean; out: string[]; name: string; driving: boolean }
+const openKey = 'ssn-take-passengers'
+
 type Listener = (snapshot: MultiplayerSnapshot) => void
 type SocialListener = (social: SocialSnapshot) => void
+
+function readOpen() { try { return localStorage.getItem(openKey) !== 'off' } catch { return true } }
 
 export class MultiplayerManager {
   readonly players = new Map<string, RemotePlayerState>()
   readonly speechBubbles = new Map<string, { text: string; expiresAt: number }>()
   localEmote: ActiveEmote | null = null
   localPosition: { x: number; z: number } = { x: 0, z: 0 }
+
+  /** Whose vehicle we are a passenger in. */
+  riding: { id: string; since: number } | null = null
+  /** The drawn vehicles, so passengers can be placed in them. */
+  readonly vehicleObjects = new Map<string, Object3D>()
+  /** Set by the player card; the drive scene acts on it. */
+  wish: string | null = null
+  private own = { ride: 'hatch' as RideId, x: 0, z: 0, speed: 0, driving: false }
+  private removed: string[] = []
+  private takesPassengers = readOpen()
 
   private status: ConnectionStatus = 'offline'
   private localId = ''
@@ -213,11 +232,10 @@ export class MultiplayerManager {
         shirtColor: p.target.appearance.shirtColor,
         carColor: p.target.appearance.carColor,
         bio: p.target.appearance.bio,
-        x: p.target.x,
-        z: p.target.z,
+        ...this.placeOf(p),
         vehicleActive: Boolean(p.target.vehicle?.active),
         vehicleId: p.target.vehicle?.vehicleId ?? `veh-${p.id}`,
-        passengerId: p.target.vehicle?.passengerId ?? null,
+        riding: p.target.riding ?? null,
       }))
     return {
       status: this.status,
@@ -540,11 +558,17 @@ export class MultiplayerManager {
         existing.target.appearance.skin !== payload.appearance.skin ||
         existing.target.appearance.shirtColor !== payload.appearance.shirtColor ||
         existing.target.mode !== payload.mode ||
-        existing.target.vehicle?.passengerId !== payload.vehicle?.passengerId
+        existing.target.vehicle?.vehicleId !== payload.vehicle?.vehicleId ||
+        existing.target.vehicle?.closed !== payload.vehicle?.closed ||
+        existing.target.riding !== payload.riding
+      const before = this.ridersOf(this.localId).includes(payload.id)
+      if (existing.target.vehicle && payload.vehicle) existing.turn = turnRate({ yaw: existing.target.vehicle.yaw, ts: existing.target.ts }, { yaw: payload.vehicle.yaw, ts: payload.ts })
       existing.lastSeq = payload.seq
       existing.lastSeenAt = now
       existing.target = payload
       if (metaChanged) this.emit()
+      const after = this.ridersOf(this.localId).includes(payload.id)
+      if (before !== after) this.tell(`${payload.appearance.name} got ${after ? 'in' : 'out'}`)
     }
   }
 
@@ -580,6 +604,91 @@ export class MultiplayerManager {
       startedAt: Date.now(),
       durationMs: payload.durationMs,
     }
+  }
+
+  // ------------------------------------------------------------------ riding together
+  tell(text: string) { this.notice = text; this.emitSocial() }
+
+  private hostOf(id: string): Host | null {
+    if (id === this.localId) return { ...this.own, closed: !this.takesPassengers, out: this.removed, name: this.appearance.name }
+    const target = this.blockedIds.has(id) ? undefined : this.players.get(id)?.target, v = target?.vehicle
+    if (!target || !v?.active) return null
+    return { ride: asRide(v.vehicleId?.replace('ride-', '')), x: v.x, z: v.z, speed: v.speed, closed: Boolean(v.closed), out: v.out ?? [], name: target.appearance.name, driving: target.mode === 'drive' && !target.riding }
+  }
+
+  /** Everyone sitting in someone's vehicle, in seat order. */
+  ridersOf(id: string): string[] {
+    const host = this.hostOf(id)
+    if (!host) return []
+    const riders: Rider[] = []
+    for (const p of this.players.values()) if (p.target.riding === id && p.id !== id && !this.blockedIds.has(p.id)) riders.push({ id: p.id, since: p.target.ridingSince ?? 1e15 })
+    if (this.riding?.id === id) riders.push({ id: this.localId, since: this.riding.since })
+    return riders.length ? seating(riders, host.ride, host) : riders.map((r) => r.id)
+  }
+
+  /** Where a passenger sits, or null for someone who isn't in a seat. */
+  seatOf(id: string): { host: string; ride: RideId; index: number; count: number } | null {
+    const host = id === this.localId ? this.riding?.id : this.players.get(id)?.target.riding
+    if (!host) return null
+    const all = this.ridersOf(host), index = all.indexOf(id)
+    return index < 0 ? null : { host, ride: this.hostOf(host)!.ride, index, count: all.length }
+  }
+
+  /** Passengers are wherever their driver is. */
+  private placeOf(p: RemotePlayerState) {
+    const host = p.target.riding ? this.hostOf(p.target.riding) : null
+    return host ? { x: host.x, z: host.z } : { x: p.target.x, z: p.target.z }
+  }
+
+  /** What to show about getting in: null when this person isn't driving anything you could join. */
+  lift(id: string): { name: string; thing: string; ride: RideId; free: number; slow: boolean } | null {
+    const host = this.status === 'connected' && id !== this.localId ? this.hostOf(id) : null
+    if (!host?.driving || host.closed || host.out.includes(this.localId)) return null
+    return { name: host.name, thing: rideName('car', host.ride), ride: host.ride, free: seats[host.ride] - this.ridersOf(id).length, slow: Math.abs(host.speed) < BOARDING_SPEED }
+  }
+
+  getIn(id: string): boolean {
+    const lift = this.lift(id)
+    if (!lift) { this.tell('You can’t get in there right now.'); return false }
+    if (lift.free < 1) { this.tell(`${lift.name}’s ${lift.thing} is full.`); return false }
+    this.riding = { id, since: this.now() }
+    this.lastSentState = null
+    this.emit()
+    this.tell(`You’re riding with ${lift.name}`)
+    return true
+  }
+
+  getOut() {
+    if (!this.riding) return
+    this.riding = null
+    this.lastSentState = null
+    this.emit()
+  }
+
+  /** Why the ride is over, or null while it goes on. */
+  rideOver(): string | null {
+    if (!this.riding) return null
+    const host = this.hostOf(this.riding.id)
+    if (!host) return 'Your driver left.'
+    if (host.out.includes(this.localId)) return `${host.name} asked you to get out.`
+    if (host.closed) return `${host.name} isn’t taking passengers now.`
+    return this.ridersOf(this.riding.id).includes(this.localId) ? null : `${host.name}’s ${rideName('car', host.ride)} is full.`
+  }
+
+  /** The driver's say. Nobody can ride against it, because every browser leaves them out. */
+  askToGetOut(id: string) {
+    this.removed = [...this.removed.filter((other) => other !== id), id].slice(-MAX_REMOVED)
+    this.lastSentState = null
+    this.emit()
+  }
+
+  getTakesPassengers() { return this.takesPassengers }
+  setTakesPassengers(on: boolean) {
+    this.takesPassengers = on
+    if (on) this.removed = []
+    try { localStorage.setItem(openKey, on ? 'on' : 'off') } catch { /* Storage is optional. */ }
+    this.lastSentState = null
+    this.emit()
   }
 
   clearNotice() {
@@ -657,6 +766,8 @@ export class MultiplayerManager {
   }
 
   async blockUser(targetId: string) {
+    if (this.riding?.id === targetId) this.getOut()
+    this.askToGetOut(targetId)
     await blockPlayer(getSupabaseClient(), this.localId, targetId)
     this.blockedIds.add(targetId)
     this.players.delete(targetId)
@@ -709,12 +820,20 @@ export class MultiplayerManager {
     if (this.localBroadcast) return 100
     const people = this.present.size + 1, share = 1000 * people * people / BUDGET
     let nearest = Infinity
-    for (const { target } of this.players.values()) nearest = Math.min(nearest, Math.hypot(target.x - this.localPosition.x, target.z - this.localPosition.z))
+    let moving = 1
+    for (const p of this.players.values()) {
+      const { x, z } = this.placeOf(p)
+      nearest = Math.min(nearest, Math.hypot(x - this.localPosition.x, z - this.localPosition.z))
+      if (!p.target.riding && (Math.abs(p.target.speed) > 0.05 || Math.abs(p.target.vehicle?.speed ?? 0) > 0.05)) moving++
+    }
+    // Passengers send almost nothing, so a driver with people on board can use what they save to keep the ride smooth.
+    if (this.ridersOf(this.localId).length) return Math.max(180, Math.min(share, 1000 * people * moving / BUDGET))
     return Math.max(125, Math.min(4000, nearest > 120 ? Math.max(share, 2000) : share))
   }
 
-  publishMovement(sample: Omit<PlayerMovePayload, 'id' | 'seq' | 'ts' | 'appearance'>) {
+  publishMovement(sample: Omit<PlayerMovePayload, 'id' | 'seq' | 'ts' | 'appearance' | 'riding' | 'ridingSince'>) {
     this.localPosition = { x: sample.x, z: sample.z }
+    if (sample.vehicle) this.own = { ride: asRide(sample.vehicle.vehicleId?.replace('ride-', '')), x: sample.vehicle.x, z: sample.vehicle.z, speed: sample.vehicle.speed, driving: sample.mode === 'drive' }
     // Alone in the room, there is nobody to tell.
     if (this.status !== 'connected' || (!this.present.size && !this.localBroadcast)) return
     const now = performance.now(), since = now - this.lastSentAt
@@ -728,7 +847,8 @@ export class MultiplayerManager {
     this.lastSentMode = sample.mode
     this.lastSentState = sample.state
     this.lastMoving = moving
-    const payload = { ...sample, seq: this.nextSeq(), ts: this.now() }
+    const vehicle = sample.vehicle && { ...sample.vehicle, ...(this.takesPassengers ? {} : { closed: true }), ...(this.removed.length ? { out: this.removed } : {}) }
+    const payload = { ...sample, vehicle, ...(this.riding ? { riding: this.riding.id, ridingSince: this.riding.since } : {}), seq: this.nextSeq(), ts: this.now() }
     this.broadcastEvent('move', this.localBroadcast ? { ...payload, id: this.localId, appearance: this.appearance } : payload)
   }
 

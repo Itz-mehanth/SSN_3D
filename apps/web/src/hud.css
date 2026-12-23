@@ -62,6 +62,9 @@ kbd { display: inline-block; min-width: 1.65em; padding: 0.16em 0.42em 0.2em; bo
 .hud-speed i { display: block; height: 5px; margin-top: 9px; border-radius: 3px; background: var(--kerb); transform-origin: right; transition: transform 0.12s linear; }
 .hud-speed em { display: block; margin-top: 5px; font-style: normal; }
 .hud .hud-prompt { position: absolute; left: 50%; bottom: calc(var(--low) + 66px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; border: 0; border-radius: 11px; background: var(--blue); color: #fff; font: 620 16px/1.2 var(--face); }
+.hud-company { position: absolute; left: var(--gap); top: calc(max(14px, env(safe-area-inset-top)) + 204px); width: max-content; max-width: 200px; margin: 0; padding: 7px 12px; border-radius: 10px; background: var(--blue); color: #fff; font: 600 13.5px/1.35 var(--face); }
+.hud[data-input="touch"] .hud-company { top: calc(max(14px, env(safe-area-inset-top)) + 162px); max-width: 128px; }
+@media (max-height: 460px) { .hud[data-input="touch"] .hud-company { top: 146px; } }
 .hud .hud-prompt:hover { background: var(--blue-2); }
 .hud-keys { position: absolute; left: var(--gap); bottom: var(--low); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; max-width: calc(100% - 200px); padding: 8px 12px; border-radius: 11px; background: #0a1a30a6; font-size: 13.5px; }
 .hud-keys kbd + kbd { margin-left: 3px; }
