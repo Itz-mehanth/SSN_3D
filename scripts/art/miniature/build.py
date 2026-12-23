@@ -84,8 +84,8 @@ def tile_uv(tile, u, v): return np.stack([(tile % TILE + u) / TILE, (tile // TIL
 
 def crown(x, z, h, c, kind, tile, seed, rings):
     """A lumpy dome, open underneath. Its texture is addressed by direction, so foliage never stretches."""
-    r = np.random.default_rng(seed); R = c / 2 * 1.06; bottom = h * (.02 if kind == 'bougainvillea' else .16); top = h
-    shape = {36: ((6, 42), (8, 80), (8, 118)), 18: ((6, 58), (6, 112)), 15: ((5, 56), (5, 112)), 6: ((6, 86),)}[rings]
+    r = np.random.default_rng(seed); R = c / 2 * (1.13 if rings == 5 else 1.06); bottom = h * (.02 if kind == 'bougainvillea' else .16); top = h
+    shape = {36: ((6, 42), (8, 80), (8, 118)), 18: ((6, 58), (6, 112)), 15: ((5, 56), (5, 112)), 5: ((5, 86),)}[rings]
     pts, uv, nor = [[x + r.normal(0, .06) * R, top, z + r.normal(0, .06) * R]], [[.5, .5]], [[0, 1, 0]]
     cy = bottom + (top - bottom) * .46; ry = top - cy; idx = []; start = 1; prev = None; turn = r.random() * 6.283
     for n, deg in shape:
@@ -111,34 +111,36 @@ def crown(x, z, h, c, kind, tile, seed, rings):
 def palm(x, z, h, c, seed, simple=False):
     r = np.random.default_rng(seed); pts, uv, nor, idx = [], [], [], []; L = c * .6; lean = r.normal(0, .5, 2)
     def add(p, n, t, f): b = len(pts); pts.extend(p); nor.extend([n] * len(p)); uv.extend(t); idx.extend([[a + b for a in q] for q in f])
-    hx, hz, n = x + lean[0], z + lean[1], 6 if simple else 9
+    hx, hz, n = x + lean[0], z + lean[1], 5 if simple else 9
     if simple:
         for k in range(3): a, b = k * 2.094, (k + 1) * 2.094; add([[x + np.cos(a) * .32, 0, z + np.sin(a) * .32], [x + np.cos(b) * .32, 0, z + np.sin(b) * .32], [hx, h * .92, hz]], [np.cos(a + 1), .1, np.sin(a + 1)], [[.05, .95], [.1, .95], [.08, .88]], [[0, 2, 1]])
     for k in range(0 if simple else 3):
         a, b = k * 2.094, (k + 1) * 2.094; w = .15
         add([[x + np.cos(a) * w * 1.5, 0, z + np.sin(a) * w * 1.5], [x + np.cos(b) * w * 1.5, 0, z + np.sin(b) * w * 1.5], [hx + np.cos(b) * w, h * .9, hz + np.sin(b) * w], [hx + np.cos(a) * w, h * .9, hz + np.sin(a) * w]], [np.cos(a + 1), .1, np.sin(a + 1)], [[.05, .95], [.1, .95], [.1, .88], [.05, .88]], [[0, 2, 1], [0, 3, 2]])
     for k in range(n):
-        a = (k + r.normal(0, .15)) / n * 6.2832; ux, uz = np.cos(a), np.sin(a); up = r.uniform(.4, 1.2); w = L * .3
+        a = (k + r.normal(0, .15)) / n * 6.2832; ux, uz = np.cos(a), np.sin(a); up = r.uniform(.4, 1.2); w = L * (.42 if simple else .3)
         root, bend, tip = [hx, h * .9, hz], [hx + ux * L * .55, h * .9 + up, hz + uz * L * .55], [hx + ux * L, h * .9 + up - L * .42, hz + uz * L]
-        add([root, [bend[0] - uz * w, bend[1] - .5, bend[2] + ux * w], [bend[0] + uz * w, bend[1] - .5, bend[2] - ux * w], tip], [ux * .2, .97, uz * .2], [[.5, .05], [.2, .45], [.8, .45], [.5, .82]], [[0, 1, 2], [1, 3, 2]] + ([[0, 2, 1], [1, 2, 3]] if simple else []))
+        add([root, [bend[0] - uz * w, bend[1] - .5, bend[2] + ux * w], [bend[0] + uz * w, bend[1] - .5, bend[2] - ux * w], tip], [ux * .2, .97, uz * .2], [[.5, .05], [.2, .45], [.8, .45], [.5, .82]], [[0, 1, 2], [1, 3, 2]])
     return np.array(pts), np.array(nor), tile_uv(15, *np.array(uv).T), np.array(idx)
 
-def plant(minimum, hug, big, palm_every, sides=(36, 18)):
+def plant(minimum, hug, big, palm_every, sides=(36, 18), least=0, most=99):
     out, base = [[], [], [], []], 0
-    todo = pick(minimum, hug); count = [0, 0]
+    todo = [i for i in pick(minimum, hug) if least <= tree[i][3] < most]; count = [0, 0]
     for i in todo:
         x, z, h, c, _ = tree[i]; s = species[i]; opts = sprites[s]; g = crown(x, z, h, c, s, opts[i % len(opts)] if s != 'neem' or i % 23 else 9, i, sides[0] if c > big else sides[1])
         count[int(c > big)] += 1
         for a, b in zip(out, (g[0], g[1], g[2], g[3] + base)): a.append(b)
         base += len(g[0])
     for n, i in enumerate(k for k in order if species[k] in palms):
-        if n % palm_every: continue
+        if not palm_every or n % palm_every: continue
         x, z, h, c, _ = tree[i]; g = palm(x, z, h, c, i, sides[1] < 18)
         for a, b in zip(out, (g[0], g[1], g[2], g[3] + base)): a.append(b)
         base += len(g[0])
     res = [np.concatenate(a) for a in out]; print('trees', count, 'triangles', len(res[3])); return res
 forest = plant(3.6, .5, 6.2, 1)
-forest_light = plant(4.2, .64, 7.4, 2, (15, 6))    # drawn on phones, where a tree is a few pixels wide
+# What phones draw: a tree there is a few pixels wide, so one crown stands for its neighbours and only the
+# larger trees are rounded. The lesser half is a mesh of its own, so a struggling phone can leave it out.
+forest_light, forest_small = plant(5.4, 1.1, 8, 0, (15, 5), least=8), plant(5.4, 1.1, 8, 3, (15, 5), most=8)
 
 # ------------------------------------------------------------------ light
 def box(x0, x1, y0, y1, z0, z1):
@@ -327,7 +329,7 @@ wp, wuv_ = Tw.reshape(-1, 3), wall_uv; g3 = np.repeat(glassy[wall], 3)
 wpa, wua = np.concatenate([wp[~g3], np.array(quads['p'], float)]), np.concatenate([wuv_[~g3], np.array(quads['uv'], float)])
 p, uv, n, idx = weld(wpa, wua, facing(wpa)); parts['walls'] = (p, uv, n, idx)
 p, uv, n, idx = weld(wp[g3], wuv_[g3], facing(wp[g3])); parts['glass'] = (p, uv, n, idx)
-parts['trees'] = (forest[0], forest[2], forest[1], forest[3]); parts['trees_light'] = (forest_light[0], forest_light[2], forest_light[1], forest_light[3])
+parts['trees'] = (forest[0], forest[2], forest[1], forest[3]); parts['trees_light'], parts['small_light'] = ((f[0], f[2], f[1], f[3]) for f in (forest_light, forest_small))
 
 # ------------------------------------------------------------------ the phone version of everything upright
 # A facade here is a plain rectangle with its windows painted on. One picture holds the facades, and the painted sheet in its corner colours what stays solid.

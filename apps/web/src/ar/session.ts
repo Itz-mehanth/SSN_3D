@@ -36,15 +36,18 @@ export async function placeInRoom({ renderer, scene, camera, model, screen, onFr
   const spot = new Vector3(), offset = new Vector3(), hit = new Matrix4(), eye = new Vector3(), look = new Vector3(), q = new Quaternion(), s = new Vector3()
   let placed = false, found = false, anchor: XRAnchor | undefined, latest: XRHitTestResult | undefined, size = 1, yaw = 0, last = 0, waiting = 0
 
-  // The camera and its tracking share the phone with us. If frames come late, draw fewer pixels rather than fewer frames.
-  const pace = { from: 0, frames: 0, sharp: 1, told: false }
+  // The camera and its tracking share the phone with us. If frames come late, draw fewer pixels first, then fewer
+  // small trees. What a phone managed last time is where it starts next time.
+  const pace = { from: 0, frames: 0, sharp: recall(), late: 0, told: false }
   const keepPace = (time: number, frame: XRFrame) => {
     if (!pace.from) { pace.from = time; pace.frames = 0; return }
     pace.frames++
-    if (time - pace.from >= 1500) {
+    if (time - pace.from >= 900) {
       const fps = pace.frames / (time - pace.from) * 1000
-      if (fps < 26 && pace.sharp > 0.5) pace.sharp = Math.max(0.5, pace.sharp * (fps < 18 ? 0.7 : 0.85))
-      else if (!pace.told && time > settled) { pace.told = true; onSpeed(fps) }
+      if (fps < 26 && placed) {
+        if (pace.sharp > 0.5) pace.sharp = Math.max(0.5, pace.sharp * (fps < 18 ? 0.7 : 0.85))
+        if (++pace.late > 2) model.light = true
+      } else if (!pace.told && time > settled) { pace.told = true; onSpeed(fps) }
       pace.from = time; pace.frames = 0
     }
     if (pace.sharp < 1) for (const view of frame.getViewerPose(space)?.views ?? []) view.requestViewportScale?.(pace.sharp)
@@ -184,6 +187,8 @@ export async function placeInRoom({ renderer, scene, camera, model, screen, onFr
   session.addEventListener('end', () => {
     clearTimeout(quiet)
     source?.cancel()
+    // A smooth visit earns a slightly sharper start next time.
+    try { localStorage.setItem('ssn-ar-sharpness', String(Math.min(1, pace.sharp + (pace.late ? 0 : 0.12)))) } catch { /* private browsing */ }
     screen.removeEventListener('pointerdown', down); screen.removeEventListener('pointermove', move)
     screen.removeEventListener('pointerup', lift); screen.removeEventListener('pointercancel', lift)
     screen.removeEventListener('beforexrselect', keep)
@@ -195,6 +200,7 @@ export async function placeInRoom({ renderer, scene, camera, model, screen, onFr
   }, { once: true })
 }
 const inverse = new Matrix4()
+const recall = () => { try { return Math.min(1, Math.max(0.5, Number(localStorage.getItem('ssn-ar-sharpness')) || 1)) } catch { return 1 } }
 
 /** The model's own footprint, drawn on the surface so people can see whether it fits. */
 function outline(width: number, depth: number) {

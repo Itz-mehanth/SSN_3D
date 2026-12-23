@@ -10,8 +10,9 @@ interface Life { centre: [number, number, number]; scale: number; size: [number,
 interface Loop { points: number[]; at: number[]; length: number }
 
 const base = `${import.meta.env.BASE_URL}ar/`
+const handheld = matchMedia('(pointer: coarse)').matches
 /** Matches the painted light to daylight on a phone camera's picture. */
-const tints: Record<string, Color> = { ground: new Color(1.16, 1.17, 1.1), upright: new Color(1.1, 1.09, 1.07), trees: new Color(1.5, 1.56, 1.2) }
+const tints: Record<string, Color> = { ground: new Color(1.16, 1.17, 1.1), upright: new Color(1.1, 1.09, 1.07), trees: new Color(1.5, 1.56, 1.2), small: new Color(1.5, 1.56, 1.2) }
 const paints = ['#e9e9e6', '#efeeea', '#b7babd', '#7b1f23', '#23303f', '#d9d3c4', '#24506f', '#e9b411']
 
 /** The scale model: 1 unit is 1 metre on the table, and the group stands on y = 0. */
@@ -28,6 +29,7 @@ export class CampusModel extends Group {
   private readonly beams: InstancedMesh
   private readonly traffic: { loop: Loop; along: number; speed: number }[] = []
   private readonly shadow: Mesh
+  private undergrowth?: Mesh
   night = 0
   private dusk = 0
   private risen = 1
@@ -43,7 +45,9 @@ export class CampusModel extends Group {
     parts.traverse((o) => {
       if (!(o instanceof Mesh)) return
       const { name, map } = o.material as MeshBasicMaterial, e = o.matrixWorld.elements, level = (ground + 0.35 * s - e[13]) / e[5]
-      map!.anisotropy = name === 'trees' ? 1 : 4
+      const leafy = name === 'trees' || name === 'small'
+      if (name === 'small') this.undergrowth = o
+      map!.anisotropy = leafy ? 1 : handheld ? 2 : 4
       // Sun, sky and shadow are painted into the pictures already, so nothing here is lit again. That is most of what keeps a phone quick.
       o.material = this.painted(new MeshBasicMaterial({ name, map, color: tints[name] }), name === 'upright' ? night : undefined, `
           if (uRise < 1. && transformed.y > ${level.toFixed(6)}) {
@@ -53,11 +57,11 @@ export class CampusModel extends Group {
           }`)
     })
     // Near things first, so what they hide is never drawn.
-    parts.traverse((o) => { if (o instanceof Mesh) o.renderOrder = o.name === 'ground' ? 0.5 : o.name === 'trees' ? 0.25 : 0 })
+    parts.traverse((o) => { if (o instanceof Mesh) o.renderOrder = o.name === 'ground' ? 0.5 : o.name === 'upright' ? 0 : 0.25 })
     this.add(parts, this.campus)
 
     // ---- the table under it
-    this.shadow = new Mesh(new PlaneGeometry(life.size[0] * 1.5, life.size[2] * 1.9).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: softBox(life.size[0] / (life.size[0] * 1.5), life.size[2] / (life.size[2] * 1.9)), transparent: true, depthWrite: false, toneMapped: false }))
+    this.shadow = new Mesh(rim(life.size[0] * 1.5, life.size[2] * 1.9), new MeshBasicMaterial({ map: softBox(life.size[0] / (life.size[0] * 1.5), life.size[2] / (life.size[2] * 1.9)), transparent: true, depthWrite: false, toneMapped: false }))
     this.shadow.position.set(-0.012, 0.0006, -0.008)
     this.shadow.renderOrder = -1
     this.add(this.shadow)
@@ -136,6 +140,9 @@ export class CampusModel extends Group {
 
   /** Skips the opening movement, for pictures and tests. */
   settle(night = this.night) { this.risen = 1; this.night = this.dusk = night; this.tick(0) }
+  /** Leaves out the smaller trees and the moving cars, for phones that can't keep up. Buildings never change. */
+  set light(on: boolean) { this.spare = on; if (this.undergrowth) this.undergrowth.visible = !on }
+  private spare = false
   /** Flattens the campus and lets it grow again. */
   unfold() { this.risen = 0 }
 
@@ -146,8 +153,8 @@ export class CampusModel extends Group {
     this.dark.value = this.dusk
     for (const m of this.glow) { m.opacity = this.dusk; m.visible = this.dusk > 0.01 }
     const grown = this.risen > 0.96
-    this.cars.visible = grown
-    this.beams.visible = grown && this.dusk > 0.01
+    this.cars.visible = grown && !this.spare
+    this.beams.visible = this.cars.visible && this.dusk > 0.01
     this.labels.children.forEach((l) => { l.visible = grown })
     for (let i = 0; i < this.traffic.length; i++) {
       const t = this.traffic[i], { points, at, length } = t.loop, n = points.length / 2
@@ -187,6 +194,15 @@ function radial() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64)
   return painted(c)
 }
+/** The part of a contact shadow that shows: a frame round the base, without the hidden middle or the invisible fringe. */
+function rim(width: number, depth: number) {
+  const at: number[] = [], uv: number[] = [], xs = [0.055, 0.21, 0.79, 0.945], ys = [0.075, 0.28, 0.72, 0.925]
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+    if (i === 1 && j === 1) continue
+    for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]) { at.push((xs[a] - 0.5) * width, 0, (0.5 - ys[b]) * depth); uv.push(xs[a], ys[b]) }
+  }
+  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3)).setAttribute('uv', new Float32BufferAttribute(uv, 2))
+}
 /** Contact shadow of a rectangle that fills the given part of the picture. */
 function softBox(w: number, h: number) {
   const [c, x] = canvas(256, 192)
@@ -194,6 +210,9 @@ function softBox(w: number, h: number) {
     x.shadowColor = `rgba(8,16,30,${alpha})`; x.shadowBlur = blur; x.shadowOffsetX = 1000; x.fillStyle = '#000'
     x.fillRect(128 - w * 128 - grow - 1000, 96 - h * 96 - grow, w * 256 + grow * 2, h * 192 + grow * 2)
   }
+  const picture = x.getImageData(0, 0, 256, 192)
+  for (let i = 3; i < picture.data.length; i += 4) picture.data[i] = Math.max(0, picture.data[i] - 5) // reaches nothing before the edge does
+  x.putImageData(picture, 0, 0)
   return painted(c)
 }
 function nameplate(text: string) {

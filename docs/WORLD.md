@@ -48,7 +48,7 @@ Voices are generated offline with `scripts/art/make-voices.py` from `scripts/art
 
 The model is made from the generated world, not drawn separately. `scripts/art/miniature/render.sh` photographs the built site from above, takes its building geometry and trees, traces daylight into the textures, and writes `apps/web/public/ar/`. Run it again after changing buildings, roads or trees, then commit the result: the site build does not do this by itself.
 
-The phone is also running its camera and tracking, so the model is kept near 110,000 triangles and a dozen draw calls. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. If frames still come late, `session.ts` draws fewer pixels, down to half resolution.
+The phone is also running its camera and tracking, so the model is kept near 75,000 triangles and a dozen draw calls, most of them trees. If frames still come late it first draws fewer pixels, then leaves out the smaller trees and the cars; buildings never change. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. If frames still come late, `session.ts` draws fewer pixels, down to half resolution.
 
 Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 
