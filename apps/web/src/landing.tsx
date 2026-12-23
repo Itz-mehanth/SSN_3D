@@ -85,6 +85,7 @@ export function Landing({ places, focus, lighting, overview, onLighting, onSelec
           <div className="landing-actions">
             <button type="button" className="landing-primary" aria-label="Explore campus on foot" onClick={() => onExplore(true)}>Walk here</button>
             <button type="button" className="landing-secondary" onClick={() => onExplore(false)}>Drive</button>
+            <a className="landing-secondary" href={`${import.meta.env.BASE_URL}ar/`} aria-label="See a model of the campus on your table in AR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19.5 8v8L12 20.5 4.5 16V8zM4.8 8.2 12 12.4l7.2-4.2M12 12.4v8" /></svg>AR</a>
           </div>
         </div>
         <nav aria-label="Places">

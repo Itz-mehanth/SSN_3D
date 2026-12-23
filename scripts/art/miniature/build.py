@@ -1,0 +1,339 @@
+"""Builds the tabletop scale model of the campus from what capture.mjs saw.
+
+Writes campus.glb (Android, web) and campus.usdz (iPhone, iPad). Lengths are metres at full size until the very end.
+The light is traced here and painted into the textures, so the model looks like a lit maquette in any room."""
+import json, os, struct, sys, zlib
+import numpy as np, cv2
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from embreex import rtcore_scene as rtcs
+from embreex.mesh_construction import TriangleMesh
+
+WORK = os.environ.get('MINI_WORK', '/tmp/ssn-miniature') + '/'
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')) + '/'
+PHASE = REPO + 'apps/web/public/world/phase-1/'
+Image.MAX_IMAGE_PIXELS = None
+rng = np.random.default_rng(22)
+cap = json.load(open(WORK + 'capture.json')); world = json.load(open(PHASE + 'world.json')); campus = json.load(open(PHASE + 'campus.json'))
+
+# ------------------------------------------------------------------ extent
+X0, X1 = -885.0, 915.0
+TW, TH, STRIP = 4096, 2048, 37            # ground sheet: map on top, three soil-section strips below
+MH = TH - 3 * STRIP                        # rows of map
+M = (X1 - X0) / TW                         # metres per pixel
+Z0 = 21 - MH * M / 2; Z1 = Z0 + MH * M
+DEPTH, BASE, RIM, LEDGE = 26.0, 15.0, 13.0, 58.0   # soil block, walnut base, its margin and the front ledge for the name
+SCALE = 1 / 2500
+sun = np.array(cap['sun']); sun /= np.linalg.norm(sun)
+lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
+hexl = lambda h: lin(np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255)
+
+def noise(h, w, cell, seed, octaves=4):
+    r = np.random.default_rng(seed); out = np.zeros((h, w), np.float32); amp = 1; tot = 0
+    for _ in range(octaves):
+        g = r.random((int(h / cell) + 3, int(w / cell) + 3)).astype(np.float32)
+        yy, xx = np.meshgrid(np.arange(h) / cell, np.arange(w) / cell, indexing='ij')
+        out += amp * map_coordinates(g, [yy, xx], order=1, mode='nearest') if h * w < 3e6 else amp * cv2.resize(g, (int(g.shape[1] * cell), int(g.shape[0] * cell)), interpolation=cv2.INTER_CUBIC)[:h, :w]
+        tot += amp; amp *= .55; cell = max(1.5, cell / 2.1)
+    return out / tot
+
+# ------------------------------------------------------------------ buildings
+P = np.fromfile(WORK + 'P.bin', np.float32).reshape(-1, 3); C = np.fromfile(WORK + 'C.bin', np.float32).reshape(-1, 3)
+I = np.fromfile(WORK + 'I.bin', np.uint32).reshape(-1, 3); K = np.fromfile(WORK + 'K.bin', np.uint8)
+T = P[I]; mid = T.mean(1)
+inside = (T[:, :, 0].min(1) > X0 + 2) & (T[:, :, 0].max(1) < X1 - 2) & (T[:, :, 2].min(1) > Z0 + 2) & (T[:, :, 2].max(1) < Z1 - 2)
+cross = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); area = np.linalg.norm(cross, axis=1) / 2
+_, inv = np.unique(np.round(P * 50).astype(np.int64), axis=0, return_inverse=True); J = inv.reshape(-1)[I]; N = J.max() + 1
+_, label = connected_components(coo_matrix((np.ones(len(J) * 2), (np.r_[J[:, 0], J[:, 1]], np.r_[J[:, 1], J[:, 2]])), shape=(N, N)), directed=False)
+part = label[J[:, 0]]; nc = label.max() + 1
+lo = np.full((nc, 3), 1e9); hi = -lo
+for k in range(3): np.minimum.at(lo[:, k], part, T[:, :, k].min(1)); np.maximum.at(hi[:, k], part, T[:, :, k].max(1))
+size = np.linalg.norm(hi - lo, axis=1); tall = hi[:, 1]
+yard = (lo[:, 0] > -75) & (hi[:, 0] < 8) & (lo[:, 2] > -32) & (hi[:, 2] < 54) & (tall < 2.1)      # parked cars: replaced by simpler ones
+keep = inside & (area > .02) & (size[part] > 1.9) & (T[:, :, 1].max(1) > .45) & ~yard[part] & (tall[part] > .6)
+cars = [(c, lo[c], hi[c]) for c in np.where(yard & (size > 3.6) & (size < 6) & (tall > .7) & (hi[:, 1] - lo[:, 1] > .5))[0]]
+print('building triangles', len(I), '->', keep.sum(), 'cars', len(cars))
+T, K, cross, area = T[keep], K[keep], cross[keep], area[keep]; FC = C[I[keep]].mean(1)
+nrm = cross / np.maximum(1e-9, np.linalg.norm(cross, axis=1, keepdims=True))
+
+# ------------------------------------------------------------------ trees
+F = np.fromfile(PHASE + 'forest.bin', np.int16).reshape(-1, 6)
+species = [world['species'][v & 255] if (v & 255) < len(world['species']) else '' for v in F[:, 5]]
+tree = np.column_stack([F[:, 0] / 10, F[:, 1] / 10, F[:, 2] / 100, F[:, 3] / 100, F[:, 4] / 1000]).astype(np.float64)
+_hard = rtcs.EmbreeScene(); TriangleMesh(_hard, T.astype(np.float32))
+roofed = _hard.run(np.column_stack([tree[:, 0], np.full(len(tree), 200.), tree[:, 1]]).astype(np.float32), np.tile([0., -1, 0], (len(tree), 1)).astype(np.float32), query='DISTANCE') < 198.8
+ok = ~roofed & (tree[:, 0] > X0 + 5) & (tree[:, 0] < X1 - 5) & (tree[:, 1] > Z0 + 5) & (tree[:, 1] < Z1 - 5)
+wide = {'rain', 'neem', 'peltophorum', 'gulmohar', 'pungan', 'alstonia', 'bougainvillea'}; palms = {'coconut', 'date', 'fan', 'areca'}
+order = [i for i in np.argsort(-tree[:, 3]) if ok[i]]
+from scipy.spatial import cKDTree
+def pick(minimum, hug):
+    chosen, grid = [], {}
+    for i in order:
+        s, (x, z, h, c, _) = species[i], tree[i]
+        if s in palms or not (s in wide) or c < (1.5 if s == 'bougainvillea' else minimum): continue
+        cell = (int(x // 8), int(z // 8))
+        if any((x - a) ** 2 + (z - b) ** 2 < (hug * r) ** 2 for u in range(-1, 2) for v in range(-1, 2) for a, b, r in grid.get((cell[0] + u, cell[1] + v), ())): continue
+        grid.setdefault(cell, []).append((x, z, c / 2)); chosen.append(i)
+    return chosen
+sprites = {'rain': [0, 1, 2], 'neem': [1, 3, 4, 0], 'pungan': [5, 6, 3], 'alstonia': [2, 7], 'peltophorum': [8, 5, 3], 'gulmohar': [10], 'bougainvillea': [11]}
+TILE = 4
+def tile_uv(tile, u, v): return np.stack([(tile % TILE + u) / TILE, (tile // TILE + v) / TILE], -1)
+
+def crown(x, z, h, c, kind, tile, seed, rings):
+    """A lumpy dome, open underneath. Its texture is addressed by direction, so foliage never stretches."""
+    r = np.random.default_rng(seed); R = c / 2 * 1.06; bottom = h * (.02 if kind == 'bougainvillea' else .16); top = h
+    shape = {36: ((6, 42), (8, 80), (8, 118)), 18: ((6, 58), (6, 112))}[rings]
+    pts, uv, nor = [[x + r.normal(0, .06) * R, top, z + r.normal(0, .06) * R]], [[.5, .5]], [[0, 1, 0]]
+    cy = bottom + (top - bottom) * .46; ry = top - cy; idx = []; start = 1; prev = None; turn = r.random() * 6.283
+    for n, deg in shape:
+        t = np.radians(deg)
+        for k in range(n):
+            a = turn + (k + r.normal(0, .12)) / n * 6.2832; lump = 1 + r.normal(0, .085)
+            d = np.array([np.sin(t) * np.cos(a), np.cos(t), np.sin(t) * np.sin(a)])
+            y = cy + d[1] * ry * lump if deg < 90 else bottom
+            wide_ = (np.sin(min(t, 1.62)) ** .8 if deg < 90 else .74) * R * lump
+            pts.append([x + np.cos(a) * wide_, y, z + np.sin(a) * wide_]); nor.append(d * [1, 1.15, 1])
+            q = deg / 122 * .47; uv.append([.5 + np.cos(a) * q, .5 + np.sin(a) * q])
+        ring = list(range(start, start + n)); start += n
+        if prev is None: idx += [[0, ring[(k + 1) % n], ring[k]] for k in range(n)]
+        else:
+            m = len(prev); i = j = 0
+            while i < m or j < n:   # stitch two rings of different counts
+                if j >= n or (i < m and (i + 1) / m <= (j + 1) / n): idx.append([prev[i % m], prev[(i + 1) % m], ring[j % n]]); i += 1
+                else: idx.append([prev[i % m], ring[(j + 1) % n], ring[j % n]]); j += 1
+        turn += np.pi / n; prev = ring
+    nor = np.array(nor); nor /= np.linalg.norm(nor, axis=1, keepdims=True)
+    return np.array(pts), nor, tile_uv(tile, *np.array(uv).T), np.array(idx)
+
+def palm(x, z, h, c, seed):
+    r = np.random.default_rng(seed); pts, uv, nor, idx = [], [], [], []; L = c * .6; lean = r.normal(0, .5, 2)
+    def add(p, n, t, f): b = len(pts); pts.extend(p); nor.extend([n] * len(p)); uv.extend(t); idx.extend([[a + b for a in q] for q in f])
+    hx, hz, n = x + lean[0], z + lean[1], 9
+    for k in range(3):
+        a, b = k * 2.094, (k + 1) * 2.094; w = .15
+        add([[x + np.cos(a) * w * 1.5, 0, z + np.sin(a) * w * 1.5], [x + np.cos(b) * w * 1.5, 0, z + np.sin(b) * w * 1.5], [hx + np.cos(b) * w, h * .9, hz + np.sin(b) * w], [hx + np.cos(a) * w, h * .9, hz + np.sin(a) * w]], [np.cos(a + 1), .1, np.sin(a + 1)], [[.05, .95], [.1, .95], [.1, .88], [.05, .88]], [[0, 2, 1], [0, 3, 2]])
+    for k in range(n):
+        a = (k + r.normal(0, .15)) / n * 6.2832; ux, uz = np.cos(a), np.sin(a); up = r.uniform(.4, 1.2); w = L * .3
+        root, bend, tip = [hx, h * .9, hz], [hx + ux * L * .55, h * .9 + up, hz + uz * L * .55], [hx + ux * L, h * .9 + up - L * .42, hz + uz * L]
+        add([root, [bend[0] - uz * w, bend[1] - .5, bend[2] + ux * w], [bend[0] + uz * w, bend[1] - .5, bend[2] - ux * w], tip], [ux * .2, .97, uz * .2], [[.5, .05], [.2, .45], [.8, .45], [.5, .82]], [[0, 1, 2], [1, 3, 2]])
+    return np.array(pts), np.array(nor), tile_uv(15, *np.array(uv).T), np.array(idx)
+
+def plant(minimum, hug, big, palm_every):
+    out, base = [[], [], [], []], 0
+    todo = pick(minimum, hug); count = [0, 0]
+    for i in todo:
+        x, z, h, c, _ = tree[i]; s = species[i]; opts = sprites[s]; g = crown(x, z, h, c, s, opts[i % len(opts)] if s != 'neem' or i % 23 else 9, i, 36 if c > big else 18)
+        count[int(c > big)] += 1
+        for a, b in zip(out, (g[0], g[1], g[2], g[3] + base)): a.append(b)
+        base += len(g[0])
+    for n, i in enumerate(k for k in order if species[k] in palms):
+        if n % palm_every: continue
+        x, z, h, c, _ = tree[i]; g = palm(x, z, h, c, i)
+        for a, b in zip(out, (g[0], g[1], g[2], g[3] + base)): a.append(b)
+        base += len(g[0])
+    res = [np.concatenate(a) for a in out]; print('trees', count, 'triangles', len(res[3])); return res
+forest = plant(3.6, .5, 6.2, 1)
+forest_small = plant(4.8, .78, 7.6, 2)
+
+# ------------------------------------------------------------------ light
+def box(x0, x1, y0, y1, z0, z1):
+    v = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]); q = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+    return np.concatenate([v[[[a, b, c], [a, c, d]]] for a, b, c, d in q])
+carT, carC = [], []
+paint = [hexl(h) for h in ('#e9e9e6', '#b7babd', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#24506f')]
+for k, (c, a, b) in enumerate(cars):
+    m, s = (a + b) / 2, (b - a) / 2; long = s[2] > s[0]; hx, hz = (.85, 1.95) if long else (1.95, .85); col = paint[k * 5 % 7]
+    body, cab = box(m[0] - hx, m[0] + hx, .3, 1.0, m[2] - hz, m[2] + hz), box(m[0] - hx * (.88 if long else .5), m[0] + hx * (.88 if long else .5), 1.0, 1.55, m[2] - hz * (.5 if long else .88), m[2] + hz * (.5 if long else .88))
+    carT += [body, cab]; carC += [np.tile(col, (12, 1)), np.tile(col, (12, 1))]
+if carT:
+    carT = np.concatenate(carT); cr = np.cross(carT[:, 1] - carT[:, 0], carT[:, 2] - carT[:, 0]); down = cr[:, 1] < -1e-6; carT, cr = carT[~down], cr[~down]
+    T = np.concatenate([T, carT]); K = np.r_[K, np.full(len(carT), 4, np.uint8)]; FC = np.concatenate([FC, np.concatenate(carC)[~down]]); nrm = np.concatenate([nrm, cr / np.linalg.norm(cr, axis=1, keepdims=True)])
+g = 4000; floor = np.array([[[-g, 0, -g], [-g, 0, g], [g, 0, g]], [[-g, 0, -g], [g, 0, g], [g, 0, -g]]], float)
+def tracer(tris): s = rtcs.EmbreeScene(); TriangleMesh(s, tris.astype(np.float32)); return s
+hard, all_ = tracer(np.concatenate([floor, T])), tracer(np.concatenate([floor, T, forest[0][forest[3]]]))
+def hits(scene, o, d): return scene.run(o.astype(np.float32), d.astype(np.float32), query='OCCLUDED') >= 0
+def hemisphere(n, count, r):
+    u, v = r.random((2, len(n) * count)); q = np.sqrt(u); a = v * 6.2832; l = np.stack([q * np.cos(a), q * np.sin(a), np.sqrt(1 - u)], -1)
+    n = np.repeat(n, count, 0); t = np.where(np.abs(n[:, 1:2]) > .9, [[1., 0, 0]], [[0, 1., 0]]); s = np.cross(t, n); s /= np.linalg.norm(s, axis=1, keepdims=True); b = np.cross(n, s)
+    return s * l[:, :1] + b * l[:, 1:2] + n * l[:, 2:]
+def light(points, normals, sky=40, sunrays=6, chunk=200000):
+    """Returns (open sky fraction including a little bounce, sun fraction times cosine)."""
+    A, S = np.empty(len(points)), np.empty(len(points)); r = np.random.default_rng(5)
+    for a in range(0, len(points), chunk):
+        p, n = points[a:a + chunk], normals[a:a + chunk]; d = hemisphere(n, sky, r); o = np.repeat(p + n * .06, sky, 0)
+        h = hits(all_, o, d) | (d[:, 1] < 0); A[a:a + chunk] = np.where(h, np.where(d[:, 1] < 0, .34, .16), np.clip(.72 + .5 * d[:, 1], 0, 1.1)).reshape(-1, sky).mean(1)
+        cos = np.clip(n @ sun, 0, None); ds = sun + r.normal(0, .018, (len(p) * sunrays, 3)); vis = ~hits(all_, np.repeat(p + n * .06, sunrays, 0), ds); S[a:a + chunk] = vis.reshape(-1, sunrays).mean(1) * cos
+    return A, S
+SKY, SUN = .52, .92
+OPEN = SKY * 1.05 + SUN * sun[1]
+lamp = lambda A, S: (SKY * A + SUN * S) / OPEN
+tint = lambda A, S: ((SKY * A)[..., None] * np.array([.90, .98, 1.14]) + (SUN * S)[..., None] * np.array([1.045, 1.0, .925])) / OPEN
+
+# topmost solid surface under every texel, so roofs and ground each get their own light
+hw, hh = TW // 2, MH // 2
+gx, gz = np.meshgrid(X0 + (np.arange(hw) + .5) * 2 * M, Z0 + (np.arange(hh) + .5) * 2 * M); top = np.stack([gx.ravel(), np.full(gx.size, 200.), gz.ravel()], -1); down = np.tile([0., -1, 0], (len(top), 1))
+hit = np.concatenate([hard.run(top[a:a + 400000].astype(np.float32), down[a:a + 400000].astype(np.float32), query='DISTANCE') for a in range(0, len(top), 400000)]); height = 200 - np.clip(hit, 0, 200)
+pts = top.copy(); pts[:, 1] = height + .05
+A, S = light(pts, np.tile([0., 1, 0], (len(pts), 1)), 28, 6)
+A, S = A.reshape(hh, hw).astype(np.float32), S.reshape(hh, hw).astype(np.float32); hmap = height.reshape(hh, hw).astype(np.float32)
+A = cv2.bilateralFilter(A, 7, .16, 2.2); S = cv2.bilateralFilter(S, 5, .22, 1.2)
+shade = tint(cv2.resize(A, (TW, MH), interpolation=cv2.INTER_LINEAR), cv2.resize(S, (TW, MH), interpolation=cv2.INTER_LINEAR))
+
+# ------------------------------------------------------------------ ground sheet
+src = np.asarray(Image.open(WORK + 'above.png').convert('RGB')).astype(np.float32) / 255; sm = cap['size'][2] / cap['size'][0]
+mx, mz = np.meshgrid((X0 + (np.arange(TW) + .5) * M - cap['x0']) / sm - .5, (Z0 + (np.arange(MH) + .5) * M - cap['z0']) / sm - .5)
+albedo = lin(cv2.remap(src, mx.astype(np.float32), mz.astype(np.float32), cv2.INTER_LANCZOS4)).clip(0, 1)
+lum = albedo @ [.2126, .7152, .0722]
+poly = np.zeros((MH, TW), np.uint8); cv2.fillPoly(poly, [np.round((np.array(world['lake']) - [X0, Z0]) / M).astype(np.int32)], 1)
+water = gaussian_filter((poly.astype(bool) & (albedo[..., 2] > albedo[..., 0] * 1.5)).astype(np.float32), 1.6)
+deep = cv2.GaussianBlur((water > .5).astype(np.float32), (0, 0), 38)
+lake = hexl('#54807f') * (1 - deep[..., None]) + hexl('#2c5766') * deep[..., None]; lake = lake * (.9 + .25 * noise(MH, TW, 60, 3)[..., None])
+albedo = albedo * 1.32 / (1 + lum[..., None] * .32)                 # a model is seen indoors, a stop below daylight
+albedo = albedo * (1 - water[..., None]) + lake * water[..., None]
+ground = np.clip(srgb(np.clip(albedo * shade, 0, 1)), 0, 1)
+solar = (hmap > 2.5) & (cv2.resize(albedo.astype(np.float32), (hw, hh), interpolation=cv2.INTER_AREA)[..., 2] > 1.35 * cv2.resize(albedo.astype(np.float32), (hw, hh), interpolation=cv2.INTER_AREA)[..., 0])
+rough = np.full((TH // 2, TW // 2), .96, np.float32); rough[:hh, :hw] = np.where(cv2.resize(water, (hw, hh)) > .5, .07, np.where(solar, .28, .96))
+
+def section(wx, wz):
+    """The cut face of the ground: topsoil, laterite, then weathered charnockite; water where the lake is cut through."""
+    n = len(wx); rows = STRIP * 4; d = (np.arange(rows) + .5)[:, None] / rows * DEPTH
+    s = np.arange(n) * M; wob = lambda f, k: np.interp(s * f, np.arange(int(s[-1] * f) + 3), np.random.default_rng(k).random(int(s[-1] * f) + 3)) - .5
+    grain = noise(rows, n, 14, 8) - .5; t1 = 2.4 + 2 * wob(.02, 1) + 1 * wob(.09, 2); t2 = 13 + 7 * wob(.008, 3) + 2.5 * wob(.05, 4)
+    out = np.where((d < t1)[..., None], hexl('#4a3826'), np.where((d < t2)[..., None], hexl('#a4603a'), hexl('#7b756c')))
+    mixb = np.clip((d - t2) / 3 + .5, 0, 1)[..., None]; mixa = np.clip((d - t1) / 1.2 + .5, 0, 1)[..., None]
+    out = (hexl('#4a3826') * (1 - mixa) + hexl('#a4603a') * mixa) * (1 - mixb) + hexl('#7b756c') * mixb
+    out = out * (1 + grain[..., None] * .9) * (1.04 - .35 * d[..., None] / DEPTH)
+    iz, ix = np.clip(((wz - Z0) / M).astype(int), 0, MH - 1), np.clip(((wx - X0) / M).astype(int), 0, TW - 1); wet = gaussian_filter(water[iz, ix], 3); edge = np.clip(gaussian_filter((wet > .5).astype(float), 60) * 2 - .55, 0, 1) * (wet > .5)
+    bed = edge * 13; under = d < bed; blue = hexl('#4d9aa3') * (1 - np.clip(d / 13, 0, 1))[..., None] + hexl('#12394c') * np.clip(d / 13, 0, 1)[..., None]
+    out = np.where(under[..., None], blue, out)
+    return cv2.resize(np.clip(srgb(np.clip(out, 0, 1)), 0, 1).astype(np.float32), (n, STRIP), interpolation=cv2.INTER_AREA)
+xs = X0 + (np.arange(TW) + .5) * M; zs = Z0 + (np.arange(MH) + .5) * M
+sheet = np.zeros((TH, TW, 3), np.float32); sheet[:MH] = ground
+sheet[MH:MH + STRIP] = section(xs, np.full(TW, Z1 - 2)); sheet[MH + STRIP:MH + 2 * STRIP] = section(xs, np.full(TW, Z0 + 2)) * .8
+side = sheet[MH + 2 * STRIP:]; side[:, :MH] = section(np.full(MH, X0 + 2), zs) * .84; side[:, 2048:2048 + MH] = section(np.full(MH, X1 - 2), zs) * .95
+Image.fromarray((sheet * 255 + .5).astype(np.uint8)).save(WORK + 'ground.png', compress_level=1)
+Image.fromarray(np.dstack([np.zeros_like(rough), rough, np.zeros_like(rough)]).__mul__(255).astype(np.uint8)).save(WORK + 'rough.png')
+
+# ------------------------------------------------------------------ painted sheet for everything upright: colours across, light down
+COLS, PW = 64, 1024
+flat = nrm[:, 1] > .72
+wall = ~flat; glassy = K == 200; key = srgb(FC)
+from scipy.cluster.vq import kmeans2
+def cluster(mask, k, seed):
+    w = np.linalg.norm(np.cross(T[mask, 1] - T[mask, 0], T[mask, 2] - T[mask, 0]), axis=1); p = w ** .5 / (w ** .5).sum(); pick_ = key[mask][rng.choice(mask.sum(), 30000, p=p)]
+    cen, _ = kmeans2(pick_, k, minit='++', seed=seed); d = ((key[mask][:, None] - cen[None]) ** 2).sum(-1).argmin(1); return cen, d
+column = np.zeros(len(T), int)
+cw, dw = cluster(wall & ~glassy, 48, 1); cg, dg = cluster(wall & glassy, 7, 2)
+column[wall & ~glassy] = dw; dark = dg.copy()
+quad = np.zeros(len(T), int); quad[1:] = np.cumsum(~((K[1:] == K[:-1]) & (np.abs(nrm[1:] - nrm[:-1]).sum(1) < 1e-3) & (np.abs(FC[1:] - FC[:-1]).sum(1) < 1e-6) & ((T[1:, 0] - T[:-1, 0]) ** 2).sum(1) .__lt__(1e-4)))
+lit = np.random.default_rng(9).random(quad.max() + 1) < .42                     # these windows glow at night
+column[wall & glassy] = 48 + dg + np.where(lit[quad[wall & glassy]], 8, 0)
+cols = np.zeros((COLS, 3)); cols[:48] = cw; cols[48:55] = cg; cols[56:63] = cg; cols[55] = cols[63] = [.1, .1, .1]
+ramp = np.linspace(0, 1.25, 512)[:, None, None]; base = lin(np.repeat(cols, PW // COLS, 0))[None]
+painted = base * ramp * (np.array([.86, .97, 1.16]) * (1 - np.clip(ramp, 0, 1)) + np.array([1.03, 1, .95]) * np.clip(ramp, 0, 1)) * 1.12
+solid = np.zeros((1024, PW, 3), np.float32); solid[:512] = srgb(np.clip(painted, 0, 1))
+# walnut, and the name set into it in pale maple
+wh, ww = 256, 1024
+rings = noise(wh, ww, 90, 11, 2); yy, xx = np.meshgrid(np.arange(wh), np.arange(ww), indexing='ij'); streak = cv2.resize(np.random.default_rng(4).random((wh * 2, 24)).astype(np.float32), (ww, wh), interpolation=cv2.INTER_CUBIC)
+v = np.sin((yy / 15 + rings * 7 + xx / 900) * 2.4) * .5 + .5; wood = hexl('#5a3a24') * (1 - v[..., None]) + hexl('#3a2415') * v[..., None]; wood = wood * (.78 + .5 * streak[..., None])
+from PIL import ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
+_f = TTFont(REPO + 'node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2'); _f.flavor = None; _f.save(WORK + 'sans.ttf')
+def sans(size, weight): f = ImageFont.truetype(WORK + 'sans.ttf', size); f.set_variation_by_axes([weight]); return f
+def lettering(w, h, draw): m = Image.new('L', (w * 2, h * 2)); draw(ImageDraw.Draw(m)); return np.asarray(m.resize((w, h), Image.LANCZOS)).astype(np.float32) / 255
+def name(d):
+    d.text((40, 176), 'SSN World', 255, sans(150, 700), anchor='ls'); d.text((860, 174), 'Kalavakkam, Chennai', 255, sans(76, 500), anchor='ls')
+def scalebar(d):  # 200 m at half a metre a pixel, and north
+    d.line([(1120, 120), (1120, 150), (1920, 150), (1920, 120)], 255, 8); d.line([(1520, 132), (1520, 150)], 255, 8); d.text((1520, 100), '200 m', 255, sans(68, 500), anchor='ms')
+    d.polygon([(960, 60), (992, 168), (960, 144), (928, 168)], 255); d.text((880, 168), 'N', 255, sans(64, 600), anchor='ms')
+solid[512:768] = srgb(np.clip(wood, 0, 1)); plate = np.clip(wood[60:60 + 116], 0, 1)
+for row, art in ((772, name), (892, scalebar)):
+    a = lettering(ww, 116, art)[..., None]; solid[row:row + 116] = srgb(plate * (1 - a) + hexl('#e8d9bd') * a)
+Image.fromarray((np.clip(solid, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK + 'solid.png')
+night = np.zeros((1024, PW, 3), np.float32); warm = np.array([[1., .74, .42], [1., .82, .56], [.86, .92, 1.], [1., .7, .36], [1., .84, .6], [1., .78, .48], [.94, .95, 1.], [0, 0, 0]])
+night[:512, 56 * 16:] = np.repeat(warm, 16, 0)[None]; Image.fromarray((night * 255).astype(np.uint8)).save(WORK + 'night.png')
+
+# ------------------------------------------------------------------ foliage sprites, painted by direction
+tones = ['#4b5c2a', '#55632d', '#3d4f27', '#5c6b34', '#465a30', '#67752f', '#5d7236', '#39492b', '#69702f', '#716f31', '#5a5f2b', '#8a2c5c', '#4d5d2b', '#4d5d2b', '#4d5d2b', '#5c6e30']
+S_ = 256; uu, vv = np.meshgrid((np.arange(S_) + .5) / S_ - .5, (np.arange(S_) + .5) / S_ - .5); rad = np.hypot(uu, vv); th = np.minimum(rad / .47, 1.06) * np.radians(122); az = np.arctan2(vv, uu)
+D = np.stack([np.sin(th) * np.cos(az), np.cos(th), np.sin(th) * np.sin(az)], -1)
+leaves = np.zeros((TILE * S_, TILE * S_, 3), np.float32)
+def worley(p, n, seed):
+    r = np.random.default_rng(seed); q = r.normal(size=(n, 3)); q /= np.linalg.norm(q, axis=1, keepdims=True); d, i = cKDTree(q).query(p.reshape(-1, 3), k=2); return d.reshape(p.shape[:2] + (2,)), i[:, 0].reshape(p.shape[:2]), q
+for t, hexa in enumerate(tones):
+    if t == 15: continue
+    d1, i1, q1 = worley(D, 46, t * 7 + 1); d2, i2, q2 = worley(D + noise(S_, S_, 20, t)[..., None] * .05, 520, t * 7 + 2); r = np.random.default_rng(t)
+    clump = np.clip(1 - (d1[..., 0] / .36) ** 2, 0, 1); leaf = np.clip(1 - (d2[..., 0] / .1) ** 2, 0, 1)
+    bump = q1[i1] * .55 + q2[i2] * .5 + D * .6; bump /= np.linalg.norm(bump, axis=-1, keepdims=True)
+    sunlit = np.clip(bump @ sun, 0, 1) * (.45 + .55 * clump); sky_ = np.clip(.5 + .5 * D[..., 1], 0, 1) ** 1.5 * (.35 + .65 * clump) * (.45 + .55 * leaf)
+    lum_ = .06 + .58 * sky_ + 1.35 * sunlit * (.35 + .65 * leaf); base_ = hexl(hexa) * (.8 + .4 * r.random((520, 1)))[i2]
+    if t == 10: base_ = np.where((r.random(520) < .42)[i2][..., None], hexl('#b8401c'), base_)
+    if t == 11: base_ = np.where((r.random(520) < .3)[i2][..., None], hexl('#4d5d2b'), base_ * 1.35)
+    img = base_ * lum_[..., None] * 1.12; y, x = divmod(t, TILE); leaves[y * S_:(y + 1) * S_, x * S_:(x + 1) * S_] = srgb(np.clip(img, 0, 1))
+fv, fu = np.meshgrid(np.arange(S_) / S_, np.arange(S_) / S_, indexing='ij'); rib = np.abs(fu - .5); comb = .5 + .5 * np.sin((fv * 34 + rib * 26) * 6.283 / 2)
+frond = hexl('#66752f') * (.35 + .75 * comb * np.clip(1.2 - fv * .5, 0, 1))[..., None]; frond = np.where((rib < .02)[..., None], hexl('#a39a5c'), frond); frond[int(.86 * S_):] = hexl('#7d6a54'); leaves[3 * S_:, 3 * S_:] = srgb(np.clip(frond, 0, 1))
+Image.fromarray((np.clip(leaves, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK + 'leaves.png')
+
+# ------------------------------------------------------------------ upright surfaces: light at each corner
+Tw = T[wall]; nw = nrm[wall]; qw = np.unique(quad[wall], return_inverse=True)[1]
+cen = np.stack([np.bincount(qw, Tw.mean(1)[:, k]) for k in range(3)], -1) / np.bincount(qw)[:, None]; cen = np.repeat(cen[qw], 3, 0); cn = np.repeat(nw, 3, 0); flatT = Tw.reshape(-1, 3)
+_, first, back = np.unique(np.column_stack([np.repeat(qw, 3), np.round(flatT * 50)]).astype(np.int64), axis=0, return_index=True, return_inverse=True)   # both halves of a quad share their light
+A, S = light((flatT + (cen - flatT) * .1)[first], cn[first], 48, 8); level = np.clip(lamp(A, S), .02, 1.2)[back.reshape(-1)] ** .7; print('wall light', np.percentile(level, [5, 50, 95]).round(2))
+wall_uv = np.stack([np.repeat((column[wall] + .5) / COLS, 3), level / 1.25 * (511 / 1024) + .5 / 1024], -1)
+flat_uv = lambda p: np.stack([(p[..., 0] - X0) / (X1 - X0), (p[..., 2] - Z0) / (Z1 - Z0) * (MH / TH)], -1)
+def weld(p, uv, n=None):
+    k = np.round(np.concatenate([p * 100, uv * 8192] + ([n * 60] if n is not None else []), 1)).astype(np.int64); _, first, inv_ = np.unique(k, axis=0, return_index=True, return_inverse=True); return p[first], uv[first], (n[first] if n is not None else None), inv_.reshape(-1, 3)
+quads = {'p': [], 'uv': []}
+def face(a, b, c, d, uva, uvb, uvc, uvd, out=quads): out['p'] += [a, b, c, a, c, d]; out['uv'] += [uva, uvb, uvc, uva, uvc, uvd]
+E_ = 1 / TW; top_q = {'p': [], 'uv': []}; V = MH / TH
+face([X0, 0, Z0], [X0, 0, Z1], [X1, 0, Z1], [X1, 0, Z0], [0, 0], [0, V], [1, V], [1, 0], top_q)
+r0 = lambda k: (MH + k * STRIP + 1) / TH; r1 = lambda k: (MH + (k + 1) * STRIP - 1) / TH; D_ = -DEPTH; sr = MH / TW
+face([X0, 0, Z1], [X0, D_, Z1], [X1, D_, Z1], [X1, 0, Z1], [0, r0(0)], [0, r1(0)], [1, r1(0)], [1, r0(0)], top_q)
+face([X1, 0, Z0], [X1, D_, Z0], [X0, D_, Z0], [X0, 0, Z0], [1, r0(1)], [1, r1(1)], [0, r1(1)], [0, r0(1)], top_q)
+face([X0, 0, Z0], [X0, D_, Z0], [X0, D_, Z1], [X0, 0, Z1], [0, r0(2)], [0, r1(2)], [sr, r1(2)], [sr, r0(2)], top_q)
+face([X1, 0, Z1], [X1, D_, Z1], [X1, D_, Z0], [X1, 0, Z0], [.5 + sr, r0(2)], [.5 + sr, r1(2)], [.5, r1(2)], [.5, r0(2)], top_q)
+# walnut base with a small bevel; its top starts just under the soil block
+bx0, bx1, bz0, bz1, by, bb, bev = X0 - RIM, X1 + RIM, Z0 - RIM, Z1 + LEDGE, -DEPTH + 2.5, -DEPTH - BASE, 2.2
+wuv = lambda s, t: [s / 1100 % 1, (515 + (t % 1) * 248) / 1024]
+def wood_quad(a, b, c, d, L, t0, t1):
+    n = max(1, int(np.ceil(L / 900))); a, b, c, d = map(np.array, (a, b, c, d))
+    for k in range(n):
+        f0, f1 = k / n, (k + 1) / n; s0, s1 = .02 + .1 * k, .02 + .1 * k + min(.86, L / n / 1100)
+        face(a + (d - a) * f0, b + (c - b) * f0, b + (c - b) * f1, a + (d - a) * f1, [s0, wuv(0, t0)[1]], [s0, wuv(0, t1)[1]], [s1, wuv(0, t1)[1]], [s1, wuv(0, t0)[1]])
+ix0, ix1, iz0, iz1 = bx0 + bev, bx1 - bev, bz0 + bev, bz1 - bev
+wood_quad([ix0, by, Z1 - 1], [ix0, by, iz1], [ix1, by, iz1], [ix1, by, Z1 - 1], ix1 - ix0, .1, .55)
+wood_quad([ix0, by, iz0], [ix0, by, Z0 + 1], [ix1, by, Z0 + 1], [ix1, by, iz0], ix1 - ix0, .6, .75)
+for a, b in ((ix0, X0 + 1), (X1 - 1, ix1)): wood_quad([a, by, Z0], [a, by, Z1], [b, by, Z1], [b, by, Z0], b - a, .1, .9)
+ring_ = [((ix0, iz1), (ix1, iz1), (bx0, bz1), (bx1, bz1)), ((ix1, iz1), (ix1, iz0), (bx1, bz1), (bx1, bz0)), ((ix1, iz0), (ix0, iz0), (bx1, bz0), (bx0, bz0)), ((ix0, iz0), (ix0, iz1), (bx0, bz0), (bx0, bz1))]
+for (a, b, c, d) in ring_:
+    L = np.hypot(b[0] - a[0], b[1] - a[1]); lo_, hi_ = by - bev, by
+    wood_quad([a[0], hi_, a[1]], [c[0], lo_, c[1]], [d[0], lo_, d[1]], [b[0], hi_, b[1]], L, .2, .24)
+    wood_quad([c[0], lo_, c[1]], [c[0], bb, c[1]], [d[0], bb, d[1]], [d[0], lo_, d[1]], L, .3, .7)
+face([bx0, bb, bz1], [bx0, bb, bz0], [bx1, bb, bz0], [bx1, bb, bz1], *[[.5, 640 / 1024]] * 4)
+for x, row in ((X0 + 6, 772), (X1 - 512 - 6, 892)): # lettering, half a metre a pixel
+    z = Z1 + (LEDGE - bev) / 2; u0, u1, t0, t1 = 1 / 1024, 1023 / 1024, (row + 1) / 1024, (row + 115) / 1024; hgt = 116 * .5 * .46
+    face([x, by + .15, z - 58 * .46], [x, by + .15, z + 58 * .46], [x + 512, by + .15, z + 58 * .46], [x + 512, by + .15, z - 58 * .46], [u0, t0], [u0, t1], [u1, t1], [u1, t0])
+
+parts = {}
+Tf = T[flat].reshape(-1, 3); p = np.concatenate([np.array(top_q['p'], float), Tf]); uv = np.concatenate([np.array(top_q['uv'], float), flat_uv(Tf)])
+facing = lambda a: (lambda c: np.repeat(c / np.maximum(1e-9, np.linalg.norm(c, axis=1, keepdims=True)), 3, 0))(np.cross(a[1::3] - a[::3], a[2::3] - a[::3]))
+p, uv, n, idx = weld(p, uv, facing(p)); parts['ground'] = (p, uv, n, idx)
+wp, wuv_ = Tw.reshape(-1, 3), wall_uv; g3 = np.repeat(glassy[wall], 3)
+wpa, wua = np.concatenate([wp[~g3], np.array(quads['p'], float)]), np.concatenate([wuv_[~g3], np.array(quads['uv'], float)])
+big = np.repeat(np.linalg.norm(np.cross(wpa[1::3] - wpa[::3], wpa[2::3] - wpa[::3]), axis=1) / 2 > .8, 3)   # sills and rails are finer than a hair at this size
+for key_, use in (('walls', np.ones(len(big), bool)), ('walls_small', big)): p, uv, n, idx = weld(wpa[use], wua[use], facing(wpa[use])); parts[key_] = (p, uv, n, idx)
+p, uv, n, idx = weld(wp[g3], wuv_[g3], facing(wp[g3])); parts['glass'] = (p, uv, n, idx)
+parts['trees'] = (forest[0], forest[2], forest[1], forest[3]); parts['trees_small'] = (forest_small[0], forest_small[2], forest_small[1], forest_small[3])
+mid_x, mid_z = (bx0 + bx1) / 2, (bz0 + bz1) / 2
+save = {}
+for k, (p, uv, n, idx) in parts.items():
+    a = p[idx]; bad = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) < 1e-7; idx = idx[~bad]
+    save[k + '_p'] = ((p - [mid_x, bb, mid_z]) * SCALE).astype(np.float32); save[k + '_uv'] = uv.astype(np.float32); save[k + '_i'] = idx.astype(np.uint32)
+    if n is not None: save[k + '_n'] = n.astype(np.float32)
+    print(k, 'vertices', len(p), 'triangles', len(idx))
+np.savez(WORK + 'parts.npz', **save)
+json.dump({'centre': [mid_x, bb, mid_z], 'scale': SCALE, 'size': [(bx1 - bx0) * SCALE, (24 - bb) * SCALE, (bz1 - bz0) * SCALE]}, open(WORK + 'frame.json', 'w'))
+print('size', [(bx1 - bx0) * SCALE, (bz1 - bz0) * SCALE])

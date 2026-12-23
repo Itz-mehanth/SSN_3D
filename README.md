@@ -23,6 +23,7 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Landscaping | CDC pilot, Vama Sundari Park, procedural palms, broadleaf trees, shrubs, grass and textured surfaces |
 | Vegetation expansion | Main Road depth bands, CSE/IT planting, cricket/football margins and thirteen supplementary internal road corridors; estimated placement |
 | Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
+| AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://ssn-3d.vercel.app/ar/) |
 | Campus life | Traffic, students who talk, six jobs, campus security, car radio, monsoon rain and a passing day |
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
@@ -41,6 +42,8 @@ The campus is generated in the browser from the mapped footprints: window bays, 
 | --- | --- |
 | ![Clock tower at night](reports/visual-qa/world-night.jpg) | ![Water Fountain garden](reports/visual-qa/world-fountain.jpg) |
 | ![Loading screen](reports/visual-qa/world-splash.jpg) | ![Driving in the rain](reports/visual-qa/world-drive.jpg) |
+
+![Scale model of the campus for AR](apps/web/public/ar/poster.jpg)
 
 Useful URL parameters: `?place=clock-tower`, `?light=sunset` or `?light=night`, `?weather=rain` or `?weather=clear`, `?view=drive`, and `?cam=x,y,z,tx,ty,tz` for an exact camera.
 

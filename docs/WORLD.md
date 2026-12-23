@@ -34,6 +34,21 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 
 Voices are generated offline with `scripts/art/make-voices.py` from `scripts/art/voice-script.txt`, using [Kokoro-82M](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0). Every character is invented; none is based on a real person. Character models are Kenney's (CC0) with outfits from `scripts/art/make-students.py`.
 
+## The model for your table
+
+`/ar/` is a separate, light page: a scale model of the campus that visitors turn on screen or place in their room.
+
+| Device | What opens |
+| --- | --- |
+| Android with Chrome or Samsung Internet, AR headsets | WebXR, inside the page: place, move, resize and turn the model; names, night lights and moving cars (`apps/web/src/ar/session.ts`) |
+| iPhone, iPad, Vision Pro | Apple's viewer with `campus.usdz`, cars included |
+| Other Android browsers | Google's viewer with `campus-android.glb` |
+| Computers | The model to turn on screen, and a QR code for a phone |
+
+The model is made from the generated world, not drawn separately. `scripts/art/miniature/render.sh` photographs the built site from above, takes its building geometry and trees, traces daylight into the textures, and writes `apps/web/public/ar/`. Run it again after changing buildings, roads or trees, then commit the result: the site build does not do this by itself.
+
+Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
+
 ## The loading screen
 
 The markup, styles and first paint live in `apps/web/index.html`, so it appears before any script loads. `splash.ts` feeds it real progress. Its picture is rendered from this same campus: `scripts/art/splash/render.sh` exports the clock tower, trees and student, path-traces them in Blender, and writes `apps/web/public/splash/`. The SSN lettering comes from `scripts/art/make-splash.py`.

@@ -1,0 +1,195 @@
+import {
+  AdditiveBlending, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PlaneGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, Vector3, BufferGeometry, Float32BufferAttribute, type Camera, type Object3D, type Texture,
+} from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+interface Life { centre: [number, number, number]; scale: number; size: [number, number, number]; routes: number[][]; names: [string, number, number, number][]; lamps: number[] }
+interface Loop { points: number[]; at: number[]; length: number }
+
+const base = `${import.meta.env.BASE_URL}ar/`
+const paints = ['#e9e9e6', '#efeeea', '#b7babd', '#7b1f23', '#23303f', '#d9d3c4', '#24506f', '#e9b411']
+
+/** The scale model: 1 unit is 1 metre on the table, and the group stands on y = 0. */
+export class CampusModel extends Group {
+  readonly footprint: { width: number; depth: number }
+  /** Everything placed in full-size campus metres. */
+  private readonly campus = new Group()
+  private readonly labels = new Group()
+  private readonly glow: (MeshStandardMaterial | MeshBasicMaterial)[] = []
+  private readonly rise = { value: 1 }
+  private readonly loops: Loop[]
+  private readonly cars: InstancedMesh
+  private readonly beams: InstancedMesh
+  private readonly traffic: { loop: Loop; along: number; speed: number }[] = []
+  private readonly shadow: Mesh
+  night = 0
+  private dusk = 0
+  private risen = 1
+
+  private constructor(parts: Object3D, life: Life, night: Texture) {
+    super()
+    const [cx, cy, cz] = life.centre, s = life.scale, ground = -cy * s
+    this.footprint = { width: life.size[0], depth: life.size[2] }
+    this.campus.scale.setScalar(s)
+    this.campus.position.set(-cx * s, -cy * s, -cz * s)
+
+    parts.updateMatrixWorld(true)
+    parts.traverse((o) => {
+      if (!(o instanceof Mesh)) return
+      const m = o.material as MeshStandardMaterial, level = (ground + 0.35 * s - o.matrixWorld.elements[13]) / o.matrixWorld.elements[5]
+      const [ax, bx, az, bz] = [o.matrixWorld.elements[0], o.matrixWorld.elements[12], o.matrixWorld.elements[10], o.matrixWorld.elements[14]]
+      if (m.map) m.map.anisotropy = 8
+      if (m.name === 'walls' || m.name === 'glass') { m.emissiveMap = night; m.emissive = new Color('#ffffff'); m.emissiveIntensity = 0; this.glow.push(m) }
+      // The campus grows out of its map, in a ring that spreads from the clock tower.
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uRise = this.rise
+        shader.vertexShader = 'uniform float uRise;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+          if (uRise < 1. && transformed.y > ${level.toFixed(6)}) {
+            float reach = length(vec2(transformed.x * ${ax.toExponential(5)} + ${bx.toFixed(6)}, transformed.z * ${az.toExponential(5)} + ${bz.toFixed(6)})) / .42;
+            float k = clamp((uRise * 1.7 - reach * .7) / 1., 0., 1.), e = 1. - pow(1. - k, 3.); e *= 1. + .35 * sin(k * 3.1416) * (1. - k);
+            transformed.y = ${level.toFixed(6)} + (transformed.y - ${level.toFixed(6)}) * max(e, .002);
+          }`)
+      }
+    })
+    this.add(parts, this.campus)
+
+    // ---- the table under it
+    this.shadow = new Mesh(new PlaneGeometry(life.size[0] * 1.5, life.size[2] * 1.9).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: softBox(life.size[0] / (life.size[0] * 1.5), life.size[2] / (life.size[2] * 1.9)), transparent: true, depthWrite: false, toneMapped: false }))
+    this.shadow.position.set(-0.012, 0.0006, -0.008)
+    this.shadow.renderOrder = -1
+    this.add(this.shadow)
+
+    // ---- traffic
+    this.loops = life.routes.map((flat) => {
+      const at = [0], n = flat.length / 2
+      for (let i = 1; i <= n; i++) { const j = i % n; at.push(at[i - 1] + Math.hypot(flat[j * 2] - flat[i * 2 - 2], flat[j * 2 + 1] - flat[i * 2 - 1])) }
+      return { points: flat, at, length: at[n] }
+    })
+    this.loops.forEach((loop, k) => { const n = Math.max(2, Math.round(loop.length / 420)); for (let i = 0; i < n; i++) this.traffic.push({ loop, along: loop.length * (i + (k * 0.37) % 1) / n, speed: 13 + (k + i * 3) % 5 }) })
+    const body = mergeGeometries([new BoxGeometry(2, 0.95, 4.4).translate(0, 0.8, 0), new BoxGeometry(1.8, 0.75, 2.3).translate(0, 1.6, -0.2)])!
+    this.cars = new InstancedMesh(body, new MeshStandardMaterial({ roughness: 0.35 }), this.traffic.length)
+    this.traffic.forEach((_, i) => this.cars.setColorAt(i, new Color(paints[(i * 5) % paints.length])))
+    const light = radial()
+    this.beams = new InstancedMesh(new PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(0, 0.5, 9), this.lit(light, '#fff0cf'), this.traffic.length)
+    this.cars.frustumCulled = this.beams.frustumCulled = false
+
+    // ---- lamps
+    const count = life.lamps.length / 3, matrix = new Matrix4()
+    const pools = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.lit(light, '#ffbf73'), count)
+    for (let i = 0; i < count; i++) { const r = life.lamps[i * 3 + 2] ? 44 : 22; pools.setMatrixAt(i, matrix.makeScale(r, 1, r).setPosition(life.lamps[i * 3], 0.6, life.lamps[i * 3 + 1])) }
+    pools.frustumCulled = false
+    this.campus.add(this.cars, this.beams, pools)
+
+    // ---- names
+    const stems: number[] = []
+    for (const [text, x, y, z] of life.names) {
+      const label = nameplate(text)
+      label.position.set(x, y + 34, z)
+      stems.push(x, y, z, x, y + 34, z)
+      this.labels.add(label)
+    }
+    const lines = new LineSegments(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(stems, 3)), new LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, toneMapped: false }))
+    this.labels.add(lines)
+    this.campus.add(this.labels)
+    this.tick(0)
+  }
+
+  static async load(progress: (done: number) => void) {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const life = fetch(`${base}life.json`).then((r) => { if (!r.ok) throw new Error(`life.json ${r.status}`); return r.json() as Promise<Life> })
+    const texture = new TextureLoader().loadAsync(`${base}night.webp`)
+    const gltf = await loader.loadAsync(`${base}campus.glb`, (e) => { if (e.total) progress(Math.min(1, e.loaded / e.total)) })
+    const night = await texture
+    night.flipY = false
+    night.colorSpace = SRGBColorSpace
+    return new CampusModel(gltf.scene, await life, night)
+  }
+
+  private lit(map: Texture, color: string) {
+    const material = new MeshBasicMaterial({ map, color, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+    this.glow.push(material)
+    return material
+  }
+
+  get names() { return this.labels.visible }
+  set names(show: boolean) { this.labels.visible = show }
+  /** 0 by day, 1 when it is fully dark. The scene lights follow this. */
+  get darkness() { return this.dusk }
+
+  /** Skips the opening movement, for pictures and tests. */
+  settle(night = this.night) { this.risen = 1; this.night = this.dusk = night; this.tick(0) }
+  /** Flattens the campus and lets it grow again. */
+  unfold() { this.risen = 0 }
+
+  tick(seconds: number, eye?: Camera, pixelsHigh = 800) {
+    this.risen = Math.min(1, this.risen + seconds / 2.4)
+    this.rise.value = this.risen
+    this.dusk += Math.sign(this.night - this.dusk) * Math.min(Math.abs(this.night - this.dusk), seconds / 1.2)
+    for (const m of this.glow) if (m instanceof MeshStandardMaterial) m.emissiveIntensity = this.dusk * 1.4; else { m.opacity = this.dusk; m.visible = this.dusk > 0.01 }
+    const grown = this.risen > 0.96
+    this.cars.visible = grown
+    this.beams.visible = grown && this.dusk > 0.01
+    this.labels.children.forEach((l) => { l.visible = grown })
+    for (let i = 0; i < this.traffic.length; i++) {
+      const t = this.traffic[i], { points, at, length } = t.loop, n = points.length / 2
+      t.along = (t.along + t.speed * seconds) % length
+      let a = 0, b = n
+      while (b - a > 1) { const m = (a + b) >> 1; if (at[m] <= t.along) a = m; else b = m }
+      const j = (a + 1) % n, k = (t.along - at[a]) / (at[a + 1] - at[a] || 1), dx = points[j * 2] - points[a * 2], dz = points[j * 2 + 1] - points[a * 2 + 1]
+      turn.makeRotationY(Math.atan2(dx, dz)).setPosition(points[a * 2] + dx * k, 0.2, points[a * 2 + 1] + dz * k)
+      this.cars.setMatrixAt(i, turn); this.beams.setMatrixAt(i, turn)
+    }
+    this.cars.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true
+    if (eye && this.labels.visible && grown) {
+      // Names keep one size on screen, and step aside for a nearer one.
+      this.labels.getWorldScale(size)
+      eye.getWorldPosition(from)
+      const high = 2 / eye.projectionMatrix.elements[5], kept: [number, number][] = []
+      const plates = this.labels.children.filter((l): l is Sprite => l instanceof Sprite).map((l) => ({ l, d: l.getWorldPosition(point).distanceTo(from) })).sort((p, q) => p.d - q.d)
+      for (const { l, d } of plates) {
+        const h = high * d * 30 / pixelsHigh / size.x
+        l.scale.set(h * (l.userData.wide as number), h, 1)
+        l.getWorldPosition(point).project(eye)
+        const x = point.x / eye.projectionMatrix.elements[0] * eye.projectionMatrix.elements[5] * pixelsHigh / 2, y = point.y * pixelsHigh / 2
+        l.visible = !kept.some(([kx, ky]) => Math.abs(kx - x) < 74 && Math.abs(ky - y) < 32)
+        if (l.visible) kept.push([x, y])
+      }
+    }
+  }
+}
+const turn = new Matrix4(), size = new Vector3(), from = new Vector3(), point = new Vector3()
+
+function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const }
+function painted(c: HTMLCanvasElement) { const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t }
+
+function radial() {
+  const [c, x] = canvas(64, 64), g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
+  g.addColorStop(0, '#fff'); g.addColorStop(0.25, '#8a8a8a'); g.addColorStop(0.6, '#262626'); g.addColorStop(1, '#000')
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64)
+  return painted(c)
+}
+/** Contact shadow of a rectangle that fills the given part of the picture. */
+function softBox(w: number, h: number) {
+  const [c, x] = canvas(256, 192)
+  for (const [blur, grow, alpha] of [[34, 6, 0.2], [14, 0, 0.26], [4, -1, 0.34]]) {
+    x.shadowColor = `rgba(8,16,30,${alpha})`; x.shadowBlur = blur; x.shadowOffsetX = 1000; x.fillStyle = '#000'
+    x.fillRect(128 - w * 128 - grow - 1000, 96 - h * 96 - grow, w * 256 + grow * 2, h * 192 + grow * 2)
+  }
+  return painted(c)
+}
+function nameplate(text: string) {
+  const [probe, m] = canvas(1, 1), font = '650 44px "Instrument Sans Variable", system-ui, sans-serif'
+  m.font = font
+  const w = Math.ceil(m.measureText(text).width) + 48, [c, x] = canvas(w, 80)
+  probe.width = 0
+  x.beginPath(); x.roundRect(2, 2, w - 4, 76, 20); x.fillStyle = '#fff'; x.fill()
+  x.font = font; x.fillStyle = '#12305c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, 42)
+  const s = new Sprite(new SpriteMaterial({ map: painted(c), depthTest: false, transparent: true, toneMapped: false }))
+  s.center.set(0.5, 0)
+  s.renderOrder = 10
+  s.userData.wide = w / 80
+  return s
+}

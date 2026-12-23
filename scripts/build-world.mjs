@@ -184,8 +184,12 @@ for (let i = 0; i < 30000 && plants.length < surroundings + 3200; i++) {
   if (crowded(x, z, crown, 0.3)) continue
   insert({ x, z, height, crown, yaw: 0, species: S[roll < 0.5 ? 'pungan' : 'neem'] })
 }
-const bin = new Int16Array(plants.length * 6)
-plants.forEach((p, i) => bin.set([p.x * 10, p.z * 10, p.height * 100, p.crown * 100, p.yaw * 1000, p.species].map(Math.round), i * 6))
+// The library and cafe are not in the mapped footprints, so nothing kept their floors clear.
+const library = scenic('central-library'), cafe = scenic('metro-cafe')
+const indoors = ({ x, z, height }) => height > 0.9 && ([[library, -23, 23, -15, 23], [cafe, -8, 8, -5, 8]].some(([[cx, cz], x0, x1, z0, z1]) => x > cx + x0 && x < cx + x1 && z > cz + z0 && z < cz + z1))
+const standing = plants.filter((p) => !indoors(p))
+const bin = new Int16Array(standing.length * 6)
+standing.forEach((p, i) => bin.set([p.x * 10, p.z * 10, p.height * 100, p.crown * 100, p.yaw * 1000, p.species].map(Math.round), i * 6))
 await writeFile(join(out, 'forest.bin'), Buffer.from(bin.buffer))
 
 // ---------------------------------------------------------------- ground maps

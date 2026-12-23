@@ -348,7 +348,7 @@ h1 span { display: block; }
 .campus-pin:hover { background: #1f4f8f; color: #fff; }
 .campus-landing { position: absolute; inset: 0; z-index: 24; pointer-events: none; color: #fff; font-family: "Instrument Sans Variable", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
 .campus-landing button { pointer-events: auto; color: inherit; border: 0; background: none; }
-.campus-landing button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.campus-landing :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .campus-landing header { padding: max(16px, env(safe-area-inset-top)) 20px 40px; }
 .landing-brand { text-align: left; padding: 4px 2px; text-shadow: 0 1px 12px #06142a99; }
 .landing-brand strong { display: block; font-size: 19px; letter-spacing: -0.02em; }
@@ -359,7 +359,9 @@ h1 span { display: block; }
 .landing-title h1, .landing-title p { text-shadow: 0 1px 14px #06140a8c; }
 .landing-title p { grid-column: 1; margin: 2px 0 0; font-size: 15px; line-height: 1.45; opacity: 0.96; max-width: 52ch; }
 .landing-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
-.campus-landing .landing-actions button { min-height: 48px; padding: 0 24px; border-radius: 10px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.landing-actions a { display: flex; align-items: center; justify-content: center; gap: 7px; color: inherit; text-decoration: none; pointer-events: auto; }
+.landing-actions svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.campus-landing .landing-actions :is(button, a) { min-height: 48px; padding: 0 24px; border-radius: 10px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .campus-landing .landing-primary { background: #fff; color: #12305c; }
 .campus-landing .landing-primary:hover { background: #dfeaf8; }
 .campus-landing .landing-secondary { background: #ffffff24; backdrop-filter: blur(8px); }
@@ -378,6 +380,7 @@ h1 span { display: block; }
   .landing-title { grid-template-columns: 1fr; }
   .landing-actions { grid-column: 1; grid-row: auto; margin-top: 12px; }
   .landing-actions button { flex: 1; }
+  .campus-landing .landing-actions a { padding: 0 18px; }
   .campus-landing nav { flex-wrap: wrap; row-gap: 2px; margin-top: 14px; }
   .landing-places { order: -1; flex: 1 0 100%; margin: 0 -20px; padding: 0 20px; }
   .landing-step { display: none; }

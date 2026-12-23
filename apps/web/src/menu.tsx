@@ -53,6 +53,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           {driving ? <div className="menu-actions">
             <button type="button" onClick={onPhoto}>Take a photo</button><button type="button" onClick={onReset}>Back to the start</button><button type="button" onClick={onLeave}>Leave to the campus view</button>
           </div> : <Choice label="Camera" value={view as 'aerial'} onChange={onView} options={[['landscape', 'Fly around'], ['aerial', 'Whole campus'], ['plan', 'From above']]} />}
+          <a className="menu-link" href={`${import.meta.env.BASE_URL}ar/`}>Put the campus on your table in AR</a>
           <button type="button" className="menu-link" onClick={onRestart}>Picture broken? Restart graphics on Low</button>
         </>}
         {tab === 'places' && <>
