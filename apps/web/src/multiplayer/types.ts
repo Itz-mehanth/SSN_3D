@@ -1,3 +1,5 @@
+import { readBlow, type Blow } from './clash.ts'
+
 export type MovementState = 'idle' | 'walk' | 'run' | 'jump' | 'drive'
 export type ConnectionStatus = 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'fallback'
 
@@ -86,6 +88,15 @@ export interface PlayerMovePayload {
   /** Whose vehicle this person is a passenger in, and since when. */
   riding?: string | null
   ridingSince?: number
+  /** The two-wheeler they are on. */
+  bike?: { id: 'bicycle' | 'motorcycle'; lean: number; steer: number; crank: number } | null
+  /** Rise by one with each punch thrown and each blow felt, so others can show it. */
+  punch?: number
+  hurt?: number
+  down?: boolean
+  /** Wants no fights or crashes with other people. */
+  peace?: boolean
+  hit?: Blow | null
   appearance: PlayerAppearance
 }
 
@@ -135,6 +146,13 @@ export interface RemotePlayerState {
   turn?: number
   /** The frame `current` was last worked out for. */
   frame?: number
+  /** When they last appeared somewhere else at once. */
+  jumpedAt?: number
+  /** The number of the last blow of theirs we looked at. */
+  lastBlow?: number
+  punchAt?: number
+  hurtAt?: number
+  downAt?: number
   target: PlayerMovePayload
   current: {
     x: number
@@ -289,6 +307,13 @@ export function saveAppearance(appearance: PlayerAppearance): PlayerAppearance {
   return clean
 }
 
+function readBike(raw: unknown): PlayerMovePayload['bike'] {
+  if (!raw || typeof raw !== 'object') return null
+  const { id, lean, steer, crank } = raw as Record<string, unknown>
+  if ((id !== 'bicycle' && id !== 'motorcycle') || !isFiniteInRange(lean, -1, 1) || !isFiniteInRange(steer, -1, 1) || !isFiniteInRange(crank, -7, 7)) return null
+  return { id, lean, steer, crank }
+}
+
 export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
   if (!raw || typeof raw !== 'object') return null
   const obj = raw as Record<string, unknown>
@@ -355,6 +380,12 @@ export function validateMovePayload(raw: unknown): PlayerMovePayload | null {
     vehicle,
     riding: typeof obj.riding === 'string' && obj.riding.length >= 4 && obj.riding.length <= 64 && obj.riding !== obj.id ? obj.riding : null,
     ridingSince: isFiniteInRange(obj.ridingSince, 0, 1e15) ? obj.ridingSince : 1e15,
+    bike: readBike(obj.bike),
+    punch: isFiniteInRange(obj.punch, 0, 1e9) ? obj.punch : 0,
+    hurt: isFiniteInRange(obj.hurt, 0, 1e9) ? obj.hurt : 0,
+    down: obj.down === true,
+    peace: obj.peace === true,
+    hit: readBlow(obj.hit),
     appearance,
   }
 }

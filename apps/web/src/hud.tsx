@@ -93,6 +93,7 @@ export function ExploreHud({ data, drive, places, near, controls, input, sound, 
         {drive.ignition === false && <em>Engine off</em>}
       </div>}
       {(riding || riders.length > 0) && <p className="hud-company" role="status">{riding ? `Riding with ${company?.driver ?? 'a friend'}` : `With you: ${riders.slice(0, 3).join(', ')}${riders.length > 3 ? ` and ${riders.length - 3} more` : ''}`}</p>}
+      {(drive.energy ?? 100) < 100 && <div className="hud-energy" role="meter" aria-label="Stamina" aria-valuenow={drive.energy} aria-valuemin={0} aria-valuemax={100} data-low={drive.energy! < 35}><i style={{ transform: `scaleX(${drive.energy! / 100})` }} /></div>}
       <span className="sr-only" data-testid="drive-distance">{drive.distance.toFixed(1)} m traveled</span>
 
       {prompt && !touch && <button type="button" className="hud-prompt" onClick={() => act('interact')}><Key>{pad ? 'Y' : 'E'}</Key>{prompt}</button>}
@@ -148,7 +149,7 @@ export function BigMap({ data, drive, places, target, onPick, onTravel, onClose 
 }
 
 const sets: { title: string; rows: [string[], string][] }[] = [
-  { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby, or join someone who has stopped for you'], [['T'], 'Talk to someone'], [['F'], 'Punch'], [['B'], 'Wave, dance and other gestures']] },
+  { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby, or join someone who has stopped for you'], [['T'], 'Talk to someone'], [['F'], 'Punch, also other players'], [['B'], 'Wave, dance and other gestures']] },
   { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse. It works on two wheels too'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out, also as a passenger']] },
   { title: 'Anywhere', rows: [[['Drag'], 'Look around'], [['Scroll'], 'Move the camera closer or away'], [['C'], 'Change camera'], [['J'], 'Start or stop a job'], [['M'], 'Map'], [['N'], 'Sound on or off'], [['Enter'], 'Chat with people nearby'], [['R'], 'Go back to the start'], [['H'], 'These controls'], [['Esc'], 'Close, or open the menu']] },
   { title: 'Game controller', rows: [[['Left stick'], 'Move or steer'], [['Right stick'], 'Look around'], [['RT', 'LT'], 'Go and brake'], [['A'], 'Jump, or brake'], [['B'], 'Handbrake'], [['X'], 'Horn'], [['Y'], 'Get in or out'], [['RB'], 'Change camera']] },

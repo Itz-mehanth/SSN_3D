@@ -386,6 +386,7 @@ export function CampusApp() {
   useEffect(() => driving ? watchPlay() : undefined, [driving])
   useEffect(() => { if (error) moment('/problem/did-not-load', '/problem/[kind]') }, [error])
   // People only join the live campus once they step into it, which keeps accounts and connections to those who play.
+  const [peace, setPeaceShown] = useState(() => multiplayer.getPeace())
   const [takesPassengers, setTakesPassengers] = useState(() => multiplayer.getTakesPassengers())
   const company = useMemo(() => {
     const name = (id?: string) => mpSnapshot.players.find((p) => p.id === id)?.name
@@ -621,6 +622,7 @@ export function CampusApp() {
             {settingsOpen && <Menu tab={settingsTab} onTab={setSettingsTab} onClose={()=>setSettingsOpen(false)} data={data} driving={driving} touch={inputKind==='touch'} places={discoverable} discovered={discovered} challenges={challenges}
               quality={quality} tier={effectiveQuality} onQuality={(level)=>{setAutoTier(startingTier());setQuality(level)}} lighting={lighting} onLighting={setLighting} view={view} onView={(mode)=>{setView(mode);setSettingsOpen(false)}}
               sound={audio.enabled} volume={audio.volume} onSound={audio.toggle} onVolume={audio.setVolume} haptics={haptics} onHaptics={()=>setHaptics(v=>!v)}
+              clashes={!peace} onClashes={()=>{multiplayer.setPeace(!peace);setPeaceShown(!peace)}}
               passengers={takesPassengers} onPassengers={()=>{multiplayer.setTakesPassengers(!takesPassengers);setTakesPassengers(!takesPassengers)}}
               performance={showPerformance} onPerformance={()=>{setMetrics(null);setShowPerformance(v=>!v)}} fullscreen={expanded} onFullscreen={()=>void toggleFullscreen()}
               onPhoto={()=>{calm();setSettingsOpen(false);setPhotoMode(true)}} onRestart={()=>{recoverGraphics();setSettingsOpen(false)}} onReset={()=>{goTo();setSettingsOpen(false)}}

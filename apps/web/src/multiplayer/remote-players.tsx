@@ -5,10 +5,15 @@ import { asRide, type RideId } from '../rides'
 import { driveRig, useRide, type RideRig } from '../vehicle-models'
 import { PlayerCharacter, type PlayerPose } from '../player-character'
 import type { MultiplayerManager } from './network'
+import { beginPunch, createCombatState, stepCombat } from '../combat-model'
 import { InVehicle } from '../in-vehicle'
+import { RideableModel } from '../rideable-models'
+import { makeRideable, rideableProfiles, type RideableKind, type RideableState } from '../rideables'
+import { tumble } from './clash'
 import { advance, benchPlace } from './riding'
 import type { AvatarId, KenneySkinId } from './types'
 
+const flat = () => 0.19
 const hidden: PlayerPose = { x: 0, y: -100, z: 0, yaw: 0, speed: 0 }
 /** Sitting in an open vehicle, measured from its middle. */
 export const seated = (id: 'auto' | 'bench', x: number, at: { x: number; z: number }): PlayerPose => ({ x, y: 0, z: 0, yaw: 0, speed: 0, seated: true, at: { x: at.x, z: at.z }, ride: { id, lean: 0, steer: 0, crank: 0, blend: 1 } })
@@ -130,6 +135,11 @@ function RemotePlayerItem({
 }) {
   const poseRef = useRef<PlayerPose>({ x: 0, y: -100, z: 0, yaw: 0, speed: 0 })
   const inside = useRef<Object3D | null>(null)
+  const bikeState = useRef<RideableState[]>([])
+  const [bike, setBike] = useState<RideableKind | null>(null)
+  const fists = useRef(createCombatState())
+  const swung = useRef<number | undefined>(undefined)
+  const heard = useRef<number | undefined>(undefined)
   const carGroupRef = useRef<Group | null>(null)
   const rigRef = useRef<RideRig | null>(null)
   const [ride, setRide] = useState<RideId>('hatch')
@@ -174,7 +184,22 @@ function RemotePlayerItem({
     } else if (driving) {
       if (theirs === 'auto' && carGroupRef.current) { inside.current = carGroupRef.current; poseRef.current = seated('auto', 0, carGroupRef.current.position) } else poseRef.current = { ...hidden }
       lx = current.carX; ly = current.carY + (theirs === 'bus' ? 3.7 : 2.25); lz = current.carZ
-    } else poseRef.current = { x: current.x, y: current.y, z: current.z, yaw: current.yaw, speed: current.speed, airborne: target.airborne, seated: target.seated, emote: remote.activeEmote }
+    } else {
+      const now = performance.now(), b = target.bike, felt = (now - (remote.hurtAt ?? -1e9)) / 1000
+      poseRef.current = { x: current.x, y: current.y, z: current.z, yaw: current.yaw, speed: b ? 0 : current.speed, airborne: target.airborne, seated: target.seated, emote: remote.activeEmote }
+      if (b) {
+        bikeState.current[0] = { ...makeRideable(b.id, current), occupied: true, lean: b.lean, steer: b.steer, wheelAngle: ((bikeState.current[0]?.wheelAngle ?? 0) + current.speed * delta / rideableProfiles[b.id].wheelRadius) % (Math.PI * 2), crankAngle: b.crank, suspensionHeight: current.y }
+        poseRef.current.ride = { id: b.id, lean: b.lean, steer: b.steer, crank: b.crank, blend: 1 }
+      } else if (target.down) {
+        const { tilt, lift } = tumble((now - (remote.downAt ?? now - 1000)) / 1000, true)
+        Object.assign(poseRef.current, { reactionTilt: tilt, y: current.y + lift, speed: 0 })
+      } else if (felt < 0.32) poseRef.current.reactionTilt = -0.3 * Math.sin(felt / 0.32 * Math.PI)
+      if (remote.punchAt !== swung.current) { swung.current = remote.punchAt; beginPunch(fists.current) }
+      stepCombat(fists.current, delta)
+      poseRef.current.punchPhase = fists.current.phase
+      if (felt < 0.32 && Math.hypot(camera.position.x - current.x, camera.position.z - current.z) < 26 && heard.current !== remote.hurtAt) { heard.current = remote.hurtAt; window.dispatchEvent(new CustomEvent('ssn-game-feedback', { detail: 'hit' })) }
+    }
+    if ((target.bike?.id ?? null) !== bike) { bikeState.current = []; setBike(target.bike?.id ?? null) }
     const camDist = Math.hypot(camera.position.x - lx, camera.position.z - lz)
 
     if (labelRef.current) {
@@ -206,6 +231,7 @@ function RemotePlayerItem({
   return (
     <group onClick={onSelectPlayer ? (e) => { e.stopPropagation(); onSelectPlayer(id) } : undefined}>
       <InVehicle vehicle={inside}><PlayerCharacter pose={poseRef} avatar={avatar} skinId={skinId} shirtColor={shirtColor} /></InVehicle>
+      {bike && <Suspense fallback={null}><RideableModel id={bike} vehicles={bikeState} height={flat} /></Suspense>}
       <Suspense fallback={null}>
         <RemoteVehicle carGroupRef={carGroupRef} rigRef={rigRef} ride={ride} color={carColor} />
       </Suspense>

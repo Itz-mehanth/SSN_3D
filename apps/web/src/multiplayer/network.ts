@@ -22,6 +22,7 @@ import {
   type ReportCategory,
 } from './social-service'
 import { asRide, rideName, type RideId } from '../rides'
+import { judge, Stamina, type Blow, type BlowKind } from './clash'
 import { BOARDING_SPEED, MAX_REMOVED, seating, seats, turnRate, type Rider } from './riding'
 import {
   EMOTE_OPTIONS,
@@ -74,12 +75,14 @@ export interface SocialSnapshot {
 
 /** Where a vehicle is and who may get in, whether it is ours or someone else's. */
 interface Host { ride: RideId; x: number; z: number; speed: number; closed: boolean; out: string[]; name: string; driving: boolean }
-const openKey = 'ssn-take-passengers'
+const openKey = 'ssn-take-passengers', peaceKey = 'ssn-peace'
 
 type Listener = (snapshot: MultiplayerSnapshot) => void
 type SocialListener = (social: SocialSnapshot) => void
 
-function readOpen() { try { return localStorage.getItem(openKey) !== 'off' } catch { return true } }
+/** Millimetres are plenty, and shorter messages leave room under the size limit. */
+const trim = <T extends object>(values: T): T => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v])) as T
+const readSwitch = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 
 export class MultiplayerManager {
   readonly players = new Map<string, RemotePlayerState>()
@@ -93,9 +96,20 @@ export class MultiplayerManager {
   readonly vehicleObjects = new Map<string, Object3D>()
   /** Set by the player card; the drive scene acts on it. */
   wish: string | null = null
-  private own = { ride: 'hatch' as RideId, x: 0, z: 0, speed: 0, driving: false }
+  private own = { ride: 'hatch' as RideId, x: 0, z: 0, speed: 0, driving: false, onFoot: false }
   private removed: string[] = []
-  private takesPassengers = readOpen()
+  private takesPassengers = readSwitch(openKey) !== 'off'
+
+  /** Blows that landed on us and are waiting for the drive scene to act on them. */
+  readonly blows: { kind: BlowKind; vx: number; vz: number; by: RideId }[] = []
+  readonly stamina = new Stamina()
+  /** What others should see of us. */
+  fight = { punch: 0, hurt: 0, down: false }
+  private peace = readSwitch(peaceKey) === 'on'
+  private blow: Blow | null = null
+  private blowAt = 0
+  private readonly struck = new Map<string, number>()
+  private urgent = false
 
   private status: ConnectionStatus = 'offline'
   private localId = ''
@@ -536,6 +550,8 @@ export class MultiplayerManager {
         lastSeenAt: now,
         lastEmoteSeq: 0,
         activeEmote: null,
+        // Someone's first message may repeat a blow from before we met.
+        lastBlow: payload.hit?.n ?? 0,
         target: payload,
         current: {
           x: payload.x,
@@ -563,11 +579,21 @@ export class MultiplayerManager {
         existing.target.riding !== payload.riding
       const before = this.ridersOf(this.localId).includes(payload.id)
       if (existing.target.vehicle && payload.vehicle) existing.turn = turnRate({ yaw: existing.target.vehicle.yaw, ts: existing.target.ts }, { yaw: payload.vehicle.yaw, ts: payload.ts })
+      const gap = Math.max(0.2, (payload.ts - existing.target.ts) / 1000), old = existing.target
+      const leap = (a?: { x: number; z: number }, b?: { x: number; z: number }) => a && b ? Math.hypot(a.x - b.x, a.z - b.z) : 0
+      if (leap(old, payload) > 25 + gap * 24 || leap(old.vehicle, payload.vehicle) > 25 + gap * 24) existing.jumpedAt = now
+      if ((payload.punch ?? 0) > (old.punch ?? 0)) existing.punchAt = now
+      if ((payload.hurt ?? 0) > (old.hurt ?? 0)) existing.hurtAt = now
+      if (payload.down && !old.down) {
+        existing.downAt = now
+        if (now - (this.struck.get(payload.id) ?? -1e9) < 2500) this.tell(`You knocked ${payload.appearance.name} down`)
+      }
       existing.lastSeq = payload.seq
       existing.lastSeenAt = now
       existing.target = payload
       if (metaChanged) this.emit()
       const after = this.ridersOf(this.localId).includes(payload.id)
+      this.feel(existing, now)
       if (before !== after) this.tell(`${payload.appearance.name} got ${after ? 'in' : 'out'}`)
     }
   }
@@ -604,6 +630,47 @@ export class MultiplayerManager {
       startedAt: Date.now(),
       durationMs: payload.durationMs,
     }
+  }
+
+  // ------------------------------------------------------------------ fights and crashes
+  getPeace() { return this.peace }
+  setPeace(on: boolean) {
+    this.peace = on
+    try { localStorage.setItem(peaceKey, on ? 'on' : 'off') } catch { /* Storage is optional. */ }
+    this.lastSentState = null
+    this.emit()
+  }
+
+  /** Whether we and this person can hit each other. Someone who wants peace is passed through, not run into. */
+  clashes(id: string) {
+    const target = this.players.get(id)?.target
+    return Boolean(target && !this.peace && !target.peace && !this.blockedIds.has(id))
+  }
+
+  /** Tells someone we hit them. What it does to them is up to their browser. */
+  strike(to: string, kind: BlowKind, vx: number, vz: number): boolean {
+    const now = performance.now()
+    if (this.status !== 'connected' || !this.clashes(to) || now - (this.struck.get(to) ?? -1e9) < 600 || !this.allow('my-blows', 5)) return false
+    this.struck.set(to, now)
+    this.blow = { n: this.nextSeq(), to, kind, vx: Math.round(vx * 100) / 100, vz: Math.round(vz * 100) / 100 }
+    this.blowAt = now
+    this.urgent = true
+    return true
+  }
+
+  /** Our own state changed in a way others should see without waiting. */
+  show(change: Partial<MultiplayerManager['fight']>) { Object.assign(this.fight, change); this.urgent = true }
+
+  private feel(remote: RemotePlayerState, now: number) {
+    const { hit, vehicle } = remote.target
+    if (!hit || hit.n <= (remote.lastBlow ?? 0)) return
+    remote.lastBlow = hit.n
+    // Whoever just appeared out of nowhere can't have run anyone over.
+    if (hit.to !== this.localId || !this.clashes(remote.id) || this.riding && hit.kind !== 'crash' || now - (remote.jumpedAt ?? -1e9) < 2000 || !this.allow(`blow:${remote.id}`, 2)) return
+    const ride = asRide(vehicle?.vehicleId?.replace('ride-', '')), { x, z, mode, bike, down, riding } = remote.target
+    const landed = judge(hit, { x, z, mode, bike: Boolean(bike), down: Boolean(down), riding: Boolean(riding), car: vehicle?.active ? { x: vehicle.x, z: vehicle.z, ride } : undefined },
+      { x: this.localPosition.x, z: this.localPosition.z, onFoot: this.own.onFoot, car: this.own })
+    if (landed && this.blows.length < 4) this.blows.push({ ...landed, by: bike ? 'auto' : ride })
   }
 
   // ------------------------------------------------------------------ riding together
@@ -661,6 +728,7 @@ export class MultiplayerManager {
   getOut() {
     if (!this.riding) return
     this.riding = null
+    this.stamina.shelter(5) // Stepping out next to a moving vehicle.
     this.lastSentState = null
     this.emit()
   }
@@ -831,16 +899,17 @@ export class MultiplayerManager {
     return Math.max(125, Math.min(4000, nearest > 120 ? Math.max(share, 2000) : share))
   }
 
-  publishMovement(sample: Omit<PlayerMovePayload, 'id' | 'seq' | 'ts' | 'appearance' | 'riding' | 'ridingSince'>) {
+  publishMovement(sample: Omit<PlayerMovePayload, 'id' | 'seq' | 'ts' | 'appearance' | 'riding' | 'ridingSince' | 'peace' | 'punch' | 'hurt' | 'down' | 'hit'>) {
     this.localPosition = { x: sample.x, z: sample.z }
-    if (sample.vehicle) this.own = { ride: asRide(sample.vehicle.vehicleId?.replace('ride-', '')), x: sample.vehicle.x, z: sample.vehicle.z, speed: sample.vehicle.speed, driving: sample.mode === 'drive' }
+    if (sample.vehicle) this.own = { ride: asRide(sample.vehicle.vehicleId?.replace('ride-', '')), x: sample.vehicle.x, z: sample.vehicle.z, speed: sample.vehicle.speed, driving: sample.mode === 'drive', onFoot: sample.mode === 'walk' && !this.riding }
     // Alone in the room, there is nobody to tell.
     if (this.status !== 'connected' || (!this.present.size && !this.localBroadcast)) return
     const now = performance.now(), since = now - this.lastSentAt
     const moving = Math.abs(sample.speed) > 0.05 || sample.airborne || Math.abs(sample.vehicle?.speed ?? 0) > 0.05
     const changed = sample.mode !== this.lastSentMode || sample.state !== this.lastSentState || moving !== this.lastMoving
     const pace = this.moveInterval(), greet = this.greetAt > 0 && now > this.greetAt
-    if (since < (changed || greet ? Math.min(pace, 300) : moving ? pace : this.localBroadcast ? 2000 : HEARTBEAT_MS)) return
+    if (this.urgent && since > 60) this.urgent = false
+    else if (since < (changed || greet ? Math.min(pace, 300) : moving ? pace : this.localBroadcast ? 2000 : HEARTBEAT_MS)) return
 
     this.greetAt = greet ? 0 : this.greetAt
     this.lastSentAt = now
@@ -848,7 +917,8 @@ export class MultiplayerManager {
     this.lastSentState = sample.state
     this.lastMoving = moving
     const vehicle = sample.vehicle && { ...sample.vehicle, ...(this.takesPassengers ? {} : { closed: true }), ...(this.removed.length ? { out: this.removed } : {}) }
-    const payload = { ...sample, vehicle, ...(this.riding ? { riding: this.riding.id, ridingSince: this.riding.since } : {}), seq: this.nextSeq(), ts: this.now() }
+    const payload = { ...trim(sample), vehicle: vehicle && trim(vehicle), ...(this.riding ? { riding: this.riding.id, ridingSince: this.riding.since } : {}), ...(this.peace ? { peace: true } : {}), ...(this.fight.punch ? { punch: this.fight.punch } : {}), ...(this.fight.hurt ? { hurt: this.fight.hurt } : {}), ...(this.fight.down ? { down: true } : {}),
+      ...(this.blow && now - this.blowAt < 1500 ? { hit: this.blow } : {}), seq: this.nextSeq(), ts: this.now() }
     this.broadcastEvent('move', this.localBroadcast ? { ...payload, id: this.localId, appearance: this.appearance } : payload)
   }
 

@@ -39,6 +39,10 @@ Chat lines are kept for three days so that reports can be checked, and then dele
 
 Anyone can get into a vehicle someone is driving, by walking up to it or from their card. Nothing is stored about it. A passenger's own browser says whose vehicle they are in, in the same signed messages as movement, and every browser works out the seats from them in the same way (`multiplayer/riding.ts`). The driver has the last word: *Ask to get out* on a passenger's card, blocking someone, or *Let other people ride with you* in the menu. A passenger can always get out.
 
+## Fights and crashes
+
+People can punch each other and crash into each other's vehicles. No browser can do anything to another player: it only says "I hit you, like this", and the other browser decides (`multiplayer/clash.ts`). It checks that the attacker is close enough, on foot or in a moving vehicle that is really there, and has not just jumped across the map. It limits how hard and how often a blow can land. Players are safe for a few seconds after arriving and after getting up. Anyone can switch it off in the menu with *Fights and crashes with other players*, and then others also pass through them instead of blocking the way. Blocking someone does the same for that person.
+
 ## Settings to keep in Supabase
 
 - Realtime, Settings: "Allow public access" off, so only the checked rooms exist.
