@@ -28,12 +28,6 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
 
-These are implemented capabilities, not a claim that the latest build has been visually verified. Recent vegetation commits require fresh build and browser validation. Historic screenshots below are reference captures, not necessarily the latest appearance.
-
-| Fountain | Clock Tower |
-| --- | --- |
-| ![Fountain](reports/visual-qa/campus-fountain-garden.png) | ![Clock Tower](reports/visual-qa/campus-clock-tower.png) |
-
 ### Campus world
 
 The campus is generated in the browser from the mapped footprints: window bays, parapets, roofs, solar rows, kerbs, lamps, lawns and about 15,000 plants. How it works, what is measured and what is estimated: [docs/WORLD.md](docs/WORLD.md).

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { CampusData, Place } from './campus-scene'
 import { ControlsList } from './hud'
-import { issuesUrl } from './notice'
+import { issuesUrl, repoUrl, SourceLink } from './notice'
 import { rank, rupees, useGame } from './life/game'
 import { clock, jobList } from './life/jobs'
 
@@ -78,7 +78,9 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           <h3>Help us get it right</h3>
           <p>If you know the campus, tell us what is wrong or missing. Photos of buildings help most. Please leave out anything private and any faces.</p>
           <p>{link(issuesUrl, 'Report something wrong')}</p>
-          <p>Designers and developers are welcome too: {link('https://github.com/Itz-mehanth/SSN_3D#readme', 'read how it is built')} or {link('https://github.com/Itz-mehanth/SSN_3D', 'see the source on GitHub')}.</p>
+          <h3>The code is open</h3>
+          <p>Designers and developers are welcome. {link(`${repoUrl}#readme`, 'Read how it is built')}, borrow ideas for your own campus, or send an improvement.</p>
+          <SourceLink />
           <h3>What we count</h3>
           <p>We count visits and a few actions, such as places reached and jobs finished, to see what works. There are no cookies in it and nothing that says who you are.</p>
           <h3>Credits</h3>

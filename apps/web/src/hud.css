@@ -29,7 +29,13 @@ kbd { display: inline-block; min-width: 1.65em; padding: 0.16em 0.42em 0.2em; bo
 .notice-tag:hover { background: #343431; }
 .campus-landing .notice-tag { background: var(--kerb-dark); padding: 5px 10px 5px 6px; font-size: 12.5px; }
 .campus-landing header { display: flex; align-items: flex-start; gap: 16px; }
-.campus-landing header .notice-tag { margin-top: 6px; }
+.landing-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.source-link { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 10px; border-radius: 8px; background: #fff; color: #12305c; font: 700 14px/1.2 var(--face); text-decoration: none; white-space: nowrap; pointer-events: auto; }
+.source-link:hover { background: #dfeaf8; }
+.source-link svg { width: 17px; fill: #f0b000; }
+.campus-landing .notice-tag { min-height: 34px; }
+.menu .source-link { background: #12305c; color: #fff; min-height: 42px; padding: 0 18px 0 14px; }
+.menu .source-link:hover { background: #1f4f8f; }
 @media (max-width: 480px) { .notice-body { padding: 18px 18px 20px; } .notice-card { font-size: 15px; } .notice-card dl div { grid-template-columns: 1fr; gap: 1px; } .notice-actions .ui-primary { width: 100%; } .campus-landing header { flex-direction: column; gap: 4px; } }
 
 /* Explore HUD */

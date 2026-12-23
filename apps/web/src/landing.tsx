@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { Place } from './campus-scene'
-import { DevelopmentTag } from './notice'
+import { DevelopmentTag, SourceLink } from './notice'
 
 export type Pin = Place & { short: string }
 /** The places a visitor is most likely to look for first, in walking order from the gate. */
@@ -76,7 +76,7 @@ export function Landing({ places, focus, lighting, overview, onLighting, onSelec
         <button type="button" className="landing-brand" onClick={onAbout}>
           <strong>SSN World</strong><span>Kalavakkam, Chennai</span>
         </button>
-        <DevelopmentTag onOpen={onNotice} />
+        <div className="landing-tags"><SourceLink /><DevelopmentTag onOpen={onNotice} /></div>
       </header>
       <section aria-label="Explore the campus">
         <div className="landing-title">

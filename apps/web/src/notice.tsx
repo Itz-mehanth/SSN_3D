@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
+import { moment } from './analytics'
 
 const key = 'ssn-notice'
 /** Raise this when the wording changes enough that returning visitors should read it again. */
 const edition = 1
-export const issuesUrl = 'https://github.com/Itz-mehanth/SSN_3D/issues/new'
+export const repoUrl = 'https://github.com/Itz-mehanth/SSN_3D'
+export const issuesUrl = `${repoUrl}/issues/new`
 
 export function noticeSeen() {
   try { return Number(localStorage.getItem(key)) >= edition } catch { return false }
@@ -38,6 +40,12 @@ export function DevelopmentNotice({ onClose }: { onClose: () => void }) {
 }
 
 /** Stays on screen in every view, and reopens the full notice. */
+/** The code is public; this takes people to it. */
+export function SourceLink({ children = 'Star on GitHub' }: { children?: string }) {
+  return <a className="source-link" href={repoUrl} target="_blank" rel="noopener" onClick={() => moment('/github')}>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.9 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z" /></svg>{children}
+  </a>
+}
 export function DevelopmentTag({ onOpen }: { onOpen: () => void }) {
   return <button type="button" className="notice-tag" onClick={onOpen} title="What is accurate and what is not"><i className="kerb" aria-hidden="true" />Under development</button>
 }
