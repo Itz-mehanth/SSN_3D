@@ -16,7 +16,8 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, open-air theatre, kerbs, lamps, benches, coaches |
 | `night.ts` | Every lamp painted into one light map that ground, walls, plants, people and vehicles read, plus the visitor's headlights. There are no live lamps, so night costs the same as day |
 | `tree-models.ts`, `forest.ts` | Species geometry at two detail levels, plus impostors baked once on load |
-| `grass.ts` | Grass that wraps around the camera and reads the ground map |
+| `grass.ts` | Grass blades that wrap around the camera, coloured by the ground maps and kept off anything paved |
+| `parked.ts` | Hatchbacks, saloons and SUVs in the marked bays, in near and far detail |
 | `materials.ts`, `sky.ts` | Ground, asphalt, paving, plaster, glass and water shaders; morning, sunset and night rigs |
 | `drone.tsx` | The orbit camera and its composed views |
 

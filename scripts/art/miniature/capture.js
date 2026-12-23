@@ -21,10 +21,17 @@
     for (let i = 0; i < ix.count / 3; i++) K.push(glass ? 200 : Math.round(t.getW(ix.getX(i * 3)) * 255))
     base += p.count
   })
+  // Parked cars are instanced; a plain box each is all the model maker needs to find them.
+  for (const { x, z, yaw } of world.parked.cars) {
+    const long = Math.abs(Math.cos(yaw)) > 0.7, hx = long ? 1.95 : 0.85, hz = long ? 0.85 : 1.95
+    for (const y of [0.3, 1.45]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + a * hx, y, z + b * hz); C.push(0.5, 0.5, 0.5) }
+    for (const [a, b, c, d] of [[4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0], [0, 1, 2, 3]]) { I.push(base + a, base + b, base + c, base + a, base + c, base + d); K.push(0, 0) }
+    base += 8
+  }
   // ---- picture
   for (const child of scene.children) { let mine = false; child.traverse((o) => { if (o === world) mine = true }); if (!mine) child.visible = false }
   const sun = world.sun
-  for (const c of world.children) if (c.isLight || c.isInstancedMesh || c === world.forest || c === world.grass || c === world.sky.mesh || c === world.pools) c.visible = false
+  for (const c of world.children) if (c.isLight || c.isInstancedMesh || c === world.forest || c === world.grass || c === world.sky.mesh || c === world.pools || c === world.parked) c.visible = false
   scene.traverse((o) => { if (o.isLight) o.visible = false; if (o.isMesh && o.material.transparent && o.geometry.type === 'PlaneGeometry') o.visible = false })
   scene.environment = null; scene.background = null; scene.fog = null
   // A flat white surrounding: the hemisphere light with equal sky and ground gives plain albedo.

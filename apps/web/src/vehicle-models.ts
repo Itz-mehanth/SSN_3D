@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshPhysicalMaterial,
-  MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Box3, type Material,
+  MeshStandardMaterial, Object3D, RingGeometry, PlaneGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Box3, type Material,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -74,9 +74,16 @@ class Kit {
     const material = this.keep(new MeshStandardMaterial({ color, roughness: 0.25, emissive: new Color(color), emissiveIntensity: 0.12 }))
     this.lamps[kind].push(material); return this.add(geometry, material, x, y, z, 0, ry)
   }
-  wheel(radius: number, width: number, at: [number, number, number], front: boolean, plain = false): RideRig['wheels'][number] {
+  wheel(radius: number, width: number, at: [number, number, number], front: boolean, plain = false, round = 28): RideRig['wheels'][number] {
     const steer = new Group(), spin = new Group(), w = width / 2, inner = radius * (plain ? 0.56 : 0.66)
     steer.position.set(...at); steer.add(spin); this.root.add(steer)
+    if (round < 20) {
+      // Parked cars: a tyre, a rim on both faces and five spokes.
+      const face = [...[1, -1].map((s) => new RingGeometry(inner * 0.86, inner * 1.04, round).rotateY(s * Math.PI / 2).translate(s * w * 1.01, 0, 0)),
+        ...range(0, 4, 4).map((i) => new BoxGeometry(width * 1.03, inner * 0.98, inner * 0.26).translate(0, inner * 0.49, 0).rotateX(i * Math.PI * 0.4)), new CylinderGeometry(inner * 0.24, inner * 0.24, width * 1.06, 6).rotateZ(Math.PI / 2)]
+      spin.add(new Mesh(new CylinderGeometry(radius, radius, width, round).rotateZ(Math.PI / 2), this.tyre), new Mesh(mergeGeometries(face)!, this.alloy))
+      return { spin, steer, front }
+    }
     const profile = [[inner, -w * 0.8], [radius * 0.93, -w], [radius, -w * 0.62], [radius, w * 0.62], [radius * 0.93, w], [inner, w * 0.8], [inner, -w * 0.8]].map(([x, y]) => new Vector2(x, y))
     const tyre = new Mesh(new LatheGeometry(profile, 28).rotateZ(Math.PI / 2), this.tyre)
     const disc = [new CylinderGeometry(inner, inner, width * 0.34, 28).rotateZ(Math.PI / 2)]
@@ -104,23 +111,52 @@ class Kit {
 /** Raises the lower edge of a body side into a round opening over each wheel. */
 const arch = (z: number, floor: number, centres: number[], hub: number, r: number) => centres.reduce((y, c) => Math.abs(z - c) < r ? Math.max(y, hub + Math.sqrt(r * r - (z - c) ** 2)) : y, floor)
 
-function hatchback(color: string): RideRig {
-  const kit = new Kit(color), wheels = [1.22, -1.24], hub = 0.31
-  const top = curve([[-1.93, 0.74], [-1.86, 0.98], [-1.66, 1.2], [-1.36, 1.43], [-0.8, 1.52], [-0.15, 1.53], [0.3, 1.43], [1, 1.02], [1.35, 0.95], [1.72, 0.83], [1.88, 0.68], [1.93, 0.6]])
-  const width = (z: number) => 0.85 * (1 - 0.2 * Math.abs(z / 1.93) ** 7) * (1 - 0.035 * Math.max(0, z) ** 2)
-  const belt = (z: number) => Math.min(0.97 - z * 0.035, top(z) - 0.035)
+export type CarShape = 'hatch' | 'saloon' | 'suv'
+interface Body { top: P2[]; tail: number; nose: number; half: number; belt: number; wheels: [number, number]; hub: number; /** Windscreen foot and top, rear glass top and foot, end of the side glass. */ glass: [number, number, number, number, number]; pillars: number[]; brake: number }
+const bodies: Record<CarShape, Body> = {
+  hatch: { top: [[-1.93, 0.74], [-1.86, 0.98], [-1.66, 1.2], [-1.36, 1.43], [-0.8, 1.52], [-0.15, 1.53], [0.3, 1.43], [1, 1.02], [1.35, 0.95], [1.72, 0.83], [1.88, 0.68], [1.93, 0.6]], tail: -1.93, nose: 1.93, half: 0.85, belt: 0.97, wheels: [1.22, -1.24], hub: 0.31, glass: [0.95, 0.36, -1.44, -1.74, -1.36], pillars: [-0.22, -1.02], brake: 0.665 },
+  saloon: { top: [[-2.2, 0.72], [-2.14, 0.95], [-1.95, 1.03], [-1.5, 1.05], [-0.9, 1.41], [-0.5, 1.47], [-0.05, 1.47], [0.35, 1.37], [1.02, 0.99], [1.4, 0.92], [1.85, 0.8], [2.02, 0.66], [2.07, 0.58]], tail: -2.2, nose: 2.07, half: 0.86, belt: 0.95, wheels: [1.33, -1.3], hub: 0.31, glass: [0.97, 0.38, -0.93, -1.45, -1.18], pillars: [-0.2, -0.93], brake: 0.78 },
+  suv: { top: [[-2.02, 0.8], [-1.97, 1.1], [-1.84, 1.42], [-1.66, 1.62], [-1, 1.7], [-0.2, 1.7], [0.22, 1.6], [0.8, 1.2], [1.3, 1.13], [1.8, 1.02], [1.98, 0.84], [2.03, 0.7]], tail: -2.02, nose: 2.03, half: 0.9, belt: 1.13, wheels: [1.27, -1.27], hub: 0.35, glass: [0.76, 0.27, -1.68, -1.88, -1.52], pillars: [-0.28, -1.08], brake: 0.95 },
+}
+/** Detail 2 is the car you drive. 1 and 0 are the same car for rows of parked ones, near and far. */
+export function carBody(color: string, shape: CarShape = 'hatch', detail: 0 | 1 | 2 = 2): RideRig {
+  const fine = detail === 2
+  const { tail, nose, half, wheels, hub, glass, pillars, brake, ...body } = bodies[shape], kit = new Kit(color)
+  const top = curve(body.top)
+  const width = (z: number) => half * (1 - 0.2 * Math.abs(z / nose) ** 7) * (1 - 0.035 * Math.max(0, z) ** 2)
+  const belt = (z: number) => Math.min(body.belt - z * 0.035, top(z) - 0.035)
   const section = (z: number): P2[] => {
-    const w = width(z), t = top(z), b = belt(z), low = arch(z, 0.2, wheels, hub, 0.37), up = (f: number) => low + (b - low) * f
+    const w = width(z), t = top(z), b = belt(z), low = arch(z, hub - 0.11, wheels, hub, hub + 0.06), up = (f: number) => low + (b - low) * f
     const cabin = Math.min(1, Math.max(0, (t - b - 0.03) / 0.45)), roof = w * (0.9 - cabin * 0.2)
-    return [[w * 0.965, low], [w * 1.004, up(0.24)], [w * 1.012, up(0.55)], [w * 1, up(0.8)], [w * 0.985, up(0.93)], [w * 0.955, b], [roof + 0.035, t - 0.075 * cabin - 0.012], [roof - 0.02, t - 0.028 * cabin - 0.006], [roof * 0.6, t], [0, t + 0.014 * (1 + cabin)]]
+    const side: P2[] = [[w * 0.965, low], [w * 1.004, up(0.24)], [w * 1.012, up(0.55)], [w * 1, up(0.8)], [w * 0.985, up(0.93)], [w * 0.955, b], [roof + 0.035, t - 0.075 * cabin - 0.012], [roof - 0.02, t - 0.028 * cabin - 0.006], [roof * 0.6, t], [0, t + 0.014 * (1 + cabin)]]
+    if (fine) return side
+    // Fewer points up the side, squeezed above the wheel opening instead of bulging around it.
+    const flat = (f: number) => Math.max(hub - 0.11 + (b - hub + 0.11) * f, low + 0.09 * f + 0.02)
+    return [side[0], [w * 1.004, flat(0.2)], [w * 1.012, flat(0.6)], side[5], side[6], side[7], side[9]]
   }
-  const pillar = (z: number) => Math.abs(z + 0.22) < 0.045 || Math.abs(z + 1.02) < 0.035
-  kit.root.add(loft([...range(-1.93, 1.93, 62), -0.265, -0.175, -1.055, -0.985, 0.66, -1.36, 0.36, 0.95, -1.44, -1.74], section, (z, k) => {
+  const [foot, screen, rearTop, rearFoot, end] = glass, side = fine ? 5 : 3, crown = fine ? 7 : 5
+  const pillar = (z: number) => Math.abs(z - pillars[0]) < 0.045 || Math.abs(z - pillars[1]) < 0.035
+  const cuts = [...pillars.flatMap((z, i) => i ? [z - 0.035, z + 0.035] : [z - 0.045, z + 0.045]), foot - 0.29, end, screen, foot, rearTop, rearFoot]
+  const stations = fine ? range(tail, nose, 62) : detail ? [...range(tail, nose, 20), tail + 0.05, tail + 0.12, nose - 0.05, nose - 0.12, ...wheels.flatMap((c) => [-1, -0.94, -0.75, -0.4, 0, 0.4, 0.75, 0.94, 1].map((k) => c + k * (hub + 0.06)))] : [tail, tail + 0.07, tail + 0.3, nose - 0.35, nose - 0.13, nose, ...wheels.flatMap((c) => [-1, -0.8, 0, 0.8, 1].map((k) => c + k * (hub + 0.06)))]
+  kit.root.add(loft([...stations, ...cuts], section, (z, k) => {
     if (k === 0) return 2
-    if (k === 5 && z < 0.66 && z > -1.36 && !pillar(z)) return 1
-    if (k >= 7 && ((z > 0.36 && z < 0.95) || (z > -1.74 && z < -1.44))) return 1
+    if (k === side && z < foot - 0.29 && z > end && !pillar(z)) return 1
+    if (k >= crown && ((z > screen && z < foot) || (z > rearFoot && z < rearTop))) return 1
     return 0
   }, [kit.paint, kit.glass, kit.black]))
+  if (!fine) {
+    // Bumpers, grille, lamps, plates and mirrors, kept to a few boxes.
+    kit.box(kit.black, 1.36 * half / 0.85, 0.16, nose - tail - 0.4, 0, hub - 0.1, (nose + tail) / 2)
+    for (const z of wheels) kit.box(kit.black, 1.3, 0.4, 0.72, 0, hub + 0.01, z)
+    kit.box(kit.black, 1, 0.17, 0.05, 0, hub + 0.1, nose); kit.box(kit.black, 0.62, 0.06, 0.05, 0, top(nose - 0.05) - 0.1, nose - 0.03); kit.box(kit.black, 1.05, 0.17, 0.05, 0, hub + 0.06, tail)
+    const plate = kit.keep(new MeshStandardMaterial({ color: '#e8e8e2', roughness: 0.6 }))
+    kit.box(plate, 0.46, 0.1, 0.02, 0, hub + 0.11, nose + 0.025); kit.box(plate, 0.46, 0.1, 0.02, 0, brake - 0.07, tail - 0.002)
+    for (const s of [1, -1]) {
+      kit.lamp('head', '#f4f8ff', new SphereGeometry(0.1, detail ? 12 : 6, detail ? 8 : 4).scale(1.6, 0.6, 0.7), s * half * 0.57, top(nose - 0.12) - 0.1, nose - 0.115, s * 0.42); kit.lamp('brake', '#a10f12', new BoxGeometry(0.24, 0.17, 0.05), s * half * 0.65, brake, tail + 0.012)
+      kit.add(new SphereGeometry(0.1, detail ? 10 : 6, detail ? 6 : 4).scale(0.95, 0.68, 0.55), kit.paint, s * (half + 0.07), body.belt + 0.05, foot - 0.33)
+    }
+    return kit.rig(wheels.flatMap((z) => [1, -1].map((s) => kit.wheel(hub, 0.19, [s * (half - 0.15), hub, z], z > 0, !detail, detail ? 18 : 10))), hub, [])
+  }
   // Panel gaps follow the body surface.
   const gaps: BufferGeometry[] = []
   for (const z of [0.62, -0.22, -1.0]) { const s = section(z).slice(1, 6), position: number[] = [], index: number[] = []; s.forEach(([x, y], i) => { position.push(x + 0.004, y, z - 0.006, x + 0.004, y, z + 0.006, -x - 0.004, y, z - 0.006, -x - 0.004, y, z + 0.006); if (i) { const a = i * 4 - 4; index.push(a, a + 4, a + 1, a + 1, a + 4, a + 5, a + 2, a + 3, a + 6, a + 3, a + 7, a + 6) } }); const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(position, 3)); g.setIndex(index); g.computeVertexNormals(); gaps.push(g) }
@@ -204,7 +240,7 @@ async function raceCar(): Promise<RideRig> {
   return { root, wheels, wheelRadius: 0.34, lamps, headlights: [[-0.65, 0.55, 1.6], [0.65, 0.55, 1.6]], dispose: () => root.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose() }) }
 }
 
-export const buildRide = (ride: RideId, color: string) => ride === 'auto' ? autoRickshaw('#f2b41b') : ride === 'bus' ? collegeBus('#eeb51c') : hatchback(color)
+export const buildRide = (ride: RideId, color: string) => ride === 'auto' ? autoRickshaw('#f2b41b') : ride === 'bus' ? collegeBus('#eeb51c') : carBody(color)
 
 /** Autos and college buses keep their own yellow; only the hatchback takes the player's colour. */
 export function useRide(ride: RideId, color: string): RideRig {

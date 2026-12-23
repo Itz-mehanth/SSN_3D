@@ -16,6 +16,8 @@ import { Mesher, Surf, rgb } from './mesher'
 import { raise, randomFrom, type P2, type Polygon, type Sign, type StyledBuilding } from './architecture'
 import * as landmarks from './landmarks'
 import { GrassField } from './grass'
+import type { CarShape } from '../vehicle-models'
+import { ParkedCars } from './parked'
 
 export type Quality = 'low' | 'balanced' | 'ultra'
 interface WorldData {
@@ -59,7 +61,7 @@ export function loadWorld(compact: boolean) {
 }
 
 const isForecourt = (p: Polygon) => p[0].every(([x, z]) => x > -75 && x < 8 && z > -30 && z < 52)
-interface Bay { x: number; z: number; yaw: number; paint: number; saloon: boolean; bay: boolean; car: boolean }
+interface Bay { x: number; z: number; yaw: number; paint: number; shape: CarShape; bay: boolean; car: boolean }
 /** Every marked bay on the forecourt and the car standing in it. Drawing and collision both read this list. */
 function parkingBays(data: Pick<CampusData, 'landscape' | 'routes'>): Bay[] {
   const random = randomFrom('parking'), bays: Bay[] = []
@@ -70,14 +72,14 @@ function parkingBays(data: Pick<CampusData, 'landscape' | 'routes'>): Bay[] {
   })
   for (let i = 0; i < 16; i++) {
     const x = -58 + i * 2.75, z = 30 - (i > 14 ? 3 : 0) + (i / 16) * -4, car = random() >= 0.2, paint = random()
-    if (!nearRoad(x, z, 1)) bays.push({ x, z, yaw: Math.PI / 2 + 0.06, paint, saloon: false, bay: false, car })
+    if (!nearRoad(x, z, 1)) bays.push({ x, z, yaw: Math.PI / 2 + 0.06, paint, shape: i % 5 === 2 ? 'suv' : i % 5 === 4 ? 'saloon' : 'hatch', bay: false, car })
   }
   const yard = data.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons as Polygon[]).filter(isForecourt)
   const inYard = (x: number, z: number) => yard.some((p) => { let hit = false; const r = p[0]; for (let i = 1; i < r.length; i++) if ((r[i - 1][1] > z) !== (r[i][1] > z) && x < r[i - 1][0] + (z - r[i - 1][1]) * (r[i][0] - r[i - 1][0]) / (r[i][1] - r[i - 1][1])) hit = !hit; return hit })
   for (const [row, fill] of [[17.5, 0.62], [4.5, 0.74], [-1.2, 0.7], [-13, 0.55]]) for (let i = 0; i < 27; i++) {
     const x = -66 + i * 2.7, z = row - i * 0.05, [stand, slide, face, skew, paint, kind] = Array.from({ length: 6 }, random)
     if (![[-2, -3.2], [2, -3.2], [-2, 3.2], [2, 3.2]].every(([dx, dz]) => inYard(x + dx, z + dz)) || nearRoad(x, z, 1.5)) continue
-    bays.push({ x, z: z + (slide - 0.5) * 0.5, yaw: (face < 0.5 ? 1 : -1) * Math.PI / 2 + (skew - 0.5) * 0.06, paint, saloon: kind < 0.4, bay: true, car: stand < fill })
+    bays.push({ x, z: z + (slide - 0.5) * 0.5, yaw: (face < 0.5 ? 1 : -1) * Math.PI / 2 + (skew - 0.5) * 0.06, paint, shape: kind < 0.36 ? 'saloon' : kind < 0.6 ? 'suv' : 'hatch', bay: true, car: stand < fill })
   }
   return bays
 }
@@ -173,6 +175,7 @@ function signTexture(sign: Sign) {
 export class CampusWorld extends Group {
   readonly forest: Forest
   readonly grass: GrassField | null
+  parked!: ParkedCars
   readonly sky: ReturnType<typeof createSky>
   readonly sun = new DirectionalLight()
   readonly fill = new HemisphereLight()
@@ -287,7 +290,7 @@ export class CampusWorld extends Group {
     this.add(this.forest)
     this.plantBeds(beds, own, low)
     for (const median of data.landscape.park.medians) this.edge(median, district)
-    this.grass = low ? null : new GrassField(this.foliage, this.shared, quality === 'ultra' ? 60000 : 26000, quality === 'ultra' ? 42 : 26)
+    this.grass = low ? null : new GrassField(this, this.foliage, this.shared, quality === 'ultra' ? 60000 : 18000, quality === 'ultra' ? 17 : 10)
     if (this.grass) this.add(this.grass)
 
     this.sun.castShadow = !low
@@ -416,12 +419,13 @@ export class CampusWorld extends Group {
     const bay = world.busBay
     for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
     // Staff cars on the paved forecourt between the park and Administration.
-    const paints = ['#e9e9e6', '#efeeea', '#b7babd', '#c3c6c8', '#7b1f23', '#23303f', '#3e4348', '#d9d3c4', '#24506f', '#8b8f92'].map(rgb)
-    for (const { x, z, yaw, paint, saloon, bay, car } of parkingBays(data)) {
+    const bays = parkingBays(data)
+    for (const { x, z, bay } of bays) {
       const d = district(x, z)
       if (bay) for (const side of [-1.35, 1.35]) d.solid.quad([x + side - 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z - 2.3], [x + side + 0.05, 0.225, z + 2.3], [x + side - 0.05, 0.225, z + 2.3], rgb('#c9c5b8'), Surf.concrete, [0, 1, 0])
-      if (car) landmarks.car(d.solid, d.glass, x, z, yaw, paints[Math.floor(paint * paints.length)], saloon)
     }
+    this.parked = new ParkedCars(bays.filter((b) => b.car), 0.2, low)
+    this.add(this.parked)
   }
 
   /** Paints every lamp into the light map that all night surfaces read, and hangs a small halo on each head. */
@@ -548,11 +552,13 @@ export class CampusWorld extends Group {
     this.shared.range.value.x = this.sun.castShadow ? Math.max(20, camera.position.distanceTo(focus) + reach * 0.82) : 1
     this.forest.update(camera)
     this.grass?.update(camera)
+    this.parked.update(camera)
   }
 
   dispose() {
     this.forest.dispose()
     this.grass?.dispose()
+    this.parked.dispose()
     this.sky.dispose()
     this.environment?.dispose()
     this.sun.dispose()
