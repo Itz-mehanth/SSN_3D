@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import polygonClipping from 'polygon-clipping'
 import { clipLine, clipPolygons, originWgs84, pointInRing, relationPolygons, signedArea, toLocal, toWgs84 } from '../../scripts/campus-geometry.mjs'
 import { requireSuccess, root, runCli } from '../../scripts/sculta.mjs'
 
@@ -172,4 +173,20 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
     const glb = await readFile(join(root, 'apps/web/public/world/campus-models', spot.model.file))
     assert.equal(createHash('sha256').update(glb).digest('hex'), spot.model.sha256)
   }
+})
+
+test('footpaths stop at paved areas, so the two never flicker at the same height', async () => {
+  const command = 'scripts/build-world.mjs'
+  requireSuccess(runCli(command, [], { timeout: 120_000 }), command)
+  const read = async (file) => JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1', file), 'utf8'))
+  const [campus, world] = [await read('campus.json'), await read('world.json')]
+  const paving = campus.landscape.surfaces.find(({ kind }) => kind === 'paving').polygons
+  const area = (rings) => rings.reduce((sum, ring, i) => sum + (i ? -1 : 1) * Math.abs(signedArea(ring)), 0)
+  // The fountain path crosses the car park, so the source data must still overlap for this check to mean anything.
+  const fountainPath = campus.routes.find(({ id }) => id === 'way/529921193')
+  assert.ok(paving.some((polygon) => fountainPath.lines.some((line) => clipLine(line, polygon).length)))
+  assert.ok(world.paths.length > 0)
+  // Saved corners are rounded to a centimetre, which leaves slivers along the shared edges.
+  const largest = Math.max(0, ...polygonClipping.intersection(world.paths, paving).map(area))
+  assert.ok(largest < 1, `${largest.toFixed(1)} m2 of footpath lies on paving`)
 })
