@@ -32,3 +32,9 @@ test('no server key is anywhere in the site code or its settings files', async (
     assert.doesNotMatch(await read(file).catch(() => ''), /sb_secret_\w{8}|"role":\s*"service_role"|postgres(ql)?:\/\/\w+:[^@\s]+@|-----BEGIN [A-Z ]*PRIVATE KEY/, file)
   }
 })
+
+test('fakes cannot use up a real player\'s share of messages', async () => {
+  const source = await readFile(new URL('../../apps/web/src/multiplayer/network.ts', import.meta.url), 'utf8')
+  const receive = source.slice(source.indexOf('private async receive('), source.indexOf('private refreshCard('))
+  assert.ok(receive.indexOf('this.allow(sealed.i') > receive.indexOf('await genuine('), 'a sender is counted only after the signature is checked')
+})

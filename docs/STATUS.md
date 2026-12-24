@@ -203,3 +203,10 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Notifications: 71 checks against the real SQL on a local Postgres and the real function under Node, including attempts to read the phone list, take over a phone, send without permission and aim the server at another address. The section was used end to end in Chrome with Google's delivery service stood in for.
 - Not checked yet: a real notification on a real phone, and clips on an iPhone.
 - Until `20261224_notifications.sql` is run and the `push` function is deployed, the News section says notifications are being set up.
+
+## Final security test (24 December 2026)
+
+- Fixed: anyone in a room could freeze another player for everyone by flooding fakes in their name. In a local run 18% of the victim's moves arrived during the attack before the change and 100% after it.
+- Passed on a local copy of the database and servers: 129 checks on players and chat, 71 on news and notifications, and a hostile client that tried forged moves, impossible and repeated hits, teleport hits, malformed messages and thirty made-up people.
+- Passed on the live site, reading only: private files, source maps and repository files answer 404; rooms refuse listeners who are not signed in; a signed-in visitor is refused the sending key, the phone list and other players' cards.
+- Known limits: the free database plan allows 200 live connections and 100 messages a second. Someone could use those up. The campus then carries on in Solo mode.

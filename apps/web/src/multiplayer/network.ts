@@ -571,14 +571,15 @@ export class MultiplayerManager {
   private async receive(event: 'move' | 'emote', raw: unknown) {
     const sealed = readEnvelope(raw)
     if (!sealed || sealed.i === this.localId || !this.present.has(sealed.i) || this.blockedIds.has(sealed.i)) return
-    if (!this.allow(sealed.i, 14) || !this.allow('everyone', 150)) return
+    if (!this.allow('everyone', 150)) return
     const card = this.directory.get(sealed.i)
     if (!card) {
       if (event === 'move' && (this.early.has(sealed.i) || this.early.size < 40)) this.early.set(sealed.i, raw)
       this.directory.ask(sealed.i)
       return
     }
-    if (!(await genuine(card.key, sealed)) || this.disposed) return
+    // Counted only once it is known to be theirs. Otherwise a stranger could use up someone's share with fakes and freeze them for everybody.
+    if (!(await genuine(card.key, sealed)) || this.disposed || !this.allow(sealed.i, 14)) return
     let message: Record<string, unknown>
     try { message = JSON.parse(sealed.b) as Record<string, unknown> } catch { return }
     const { e, r, v, ts, seq } = message
