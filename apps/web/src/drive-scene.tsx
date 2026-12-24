@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { useFrame, useThree } from '@react-three/fiber'
 import { aimBeam } from './world/night'
 import { Group, PerspectiveCamera, Vector3, Raycaster, type Object3D } from 'three'
-import { findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
+import { driveStarts, findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, punchTargets, stepCombat } from './combat-model'
 import { DOWN_S, pushShare, tumble } from './multiplayer/clash'
 import { RideableModel } from './rideable-models'
@@ -187,20 +187,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const [x, z] = data.pilot.center
     return findDriveSpawn(data.driveRoads, [x - 65, z - 73], fits, 'way/384463571')
   }, [data, fits])
-  /** Everyone arrives at the same place, so there are places to start all along the road there. */
   const starts = useMemo(() => {
     const exact = destination ? findDriveSpawn(data.driveRoads, destination, fits) : parkingAnchor
-    if (!exact) return []
-    const found: DriveState[] = []
-    for (let along = -56; along <= 56; along += 7) {
-      const near = along ? findDriveSpawn(data.driveRoads, [exact.x + Math.sin(exact.yaw) * along, exact.z + Math.cos(exact.yaw) * along], fits) : exact
-      if (!near || Math.hypot(near.x - exact.x, near.z - exact.z) > Math.abs(along) + 9) continue
-      const yaw = Math.cos(near.yaw - exact.yaw) < 0 ? near.yaw + Math.PI : near.yaw
-      // Park towards the left kerb, where the road is wide enough, so traffic can get past.
-      const pose = [2.1, 1.5, 0.9, 0].map(left => ({ ...near, yaw, x: near.x + Math.cos(yaw) * left, z: near.z - Math.sin(yaw) * left })).find(fits)
-      if (pose && found.every(other => Math.hypot(other.x - pose.x, other.z - pose.z) > 5.5)) found.push(pose)
-    }
-    return found.length ? found : [exact]
+    return exact ? driveStarts(data.driveRoads, exact, fits) : []
   }, [data.driveRoads, destination, fits, parkingAnchor])
   const spawn = useMemo(() => starts[Math.floor(Math.random() * starts.length)] as DriveState | undefined, [starts])
   const startingRideables = useMemo(() => {

@@ -334,7 +334,8 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
   await validateCampusMesh(bytes,assetName)
   const {file,sha256,artifact} = publishCampusMesh(bytes,assetName)
   scenicAssets.push(artifact)
-  scenicSpots.push({id:'main-entrance',name:'Main Entrance',position:center,
+  // The gate stands on the road itself, so people start on the approach outside it.
+  scenicSpots.push({id:'main-entrance',name:'Main Entrance',position:center,driveEntry:transform([0,33]),
     reference:'https://www.openstreetmap.org/node/5147015173',sourceId:'node/5147015173',
     confidence:'provisional-placement',outline:[[envelope]],
     model:{label:'Main Entrance',file,sha256,center,yaw,pivot:[0,0,0],scale:[1,1,1],envelope,collisions,

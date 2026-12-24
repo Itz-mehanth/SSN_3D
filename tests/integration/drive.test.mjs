@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive } from '../../apps/web/src/drive-model.ts'
+import { driveStarts, findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive } from '../../apps/web/src/drive-model.ts'
 
 const square = (x, z, size) => [[x, z], [x + size, z], [x + size, z + size], [x, z + size], [x, z]]
 const boundary = square(-20, -20, 40)
@@ -49,4 +49,17 @@ test('hotspot placement skips blocked pavement and ride height matches the groun
   assert.equal(height(0, 0), 0.44)
   assert.equal(height(4, 0), 0.19)
   assert.equal(height(8, 0), 0)
+})
+
+test('starting places are spread along the road and never beyond something that blocks it', () => {
+  const long = [{ id: 'long', lines: [[[0, -90], [0, 90]]] }], wide = square(-100, -100, 200)
+  const open = makeDriveArea(wide, [])
+  assert.equal(driveStarts(long, findDriveSpawn(long, [0, 0], open), open).length, 17)
+  const walled = makeDriveArea(wide, [[[[-9, 20], [9, 20], [9, 21], [-9, 21], [-9, 20]]]])
+  const starts = driveStarts(long, findDriveSpawn(long, [0, 0], walled), walled)
+  assert.ok(starts.length > 5)
+  for (const start of starts) {
+    assert.ok(start.z < 20 - 8, `a car at ${start.z} has the wall right in front of it`)
+    assert.ok(walled(start))
+  }
 })
