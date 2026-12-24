@@ -62,7 +62,9 @@ let roads = polygonClipping.union(...roadParts)
 roads = polygonClipping.difference(roads, ...footprints)
 if (extras.aprons) roads = polygonClipping.union(roads, ...extras.aprons.map((r) => [close(r)]))
 const pathParts = campus.routes.filter((r) => r.kind === 'path' && r.id !== 'way/384463572').flatMap((r) => buffer(r.lines, r.widthM / 2 + 0.25))
-const paths = polygonClipping.difference(polygonClipping.union(...pathParts), roads, ...footprints)
+// Paths stop where paving begins. Both are drawn at the same height, so an overlap flickers.
+const pavedAreas = campus.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons)
+const paths = polygonClipping.difference(polygonClipping.union(...pathParts), roads, ...footprints, ...pavedAreas)
 
 // ---------------------------------------------------------------- buildings
 const styled = campus.buildings.map((b) => {
