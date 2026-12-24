@@ -7,11 +7,17 @@
 
 [![Giant letters reading SSN stand among the campus trees beside the clock tower](apps/web/public/brand/preview.jpg)](https://campus.ssncc.in/)
 
-**Explore SSN College of Engineering as an interactive, geographically grounded 3D campus.**
+**Walk, drive and meet other people around SSN College of Engineering in 3D, right in your browser. Nothing to install.**
 
 [Live demo](https://campus.ssncc.in/) · [Roadmap](#roadmap) · [Contributor TODO](TODO.md) · [Contribute](#contributing) · [Report an issue](https://github.com/Itz-mehanth/SSN_3D/issues)
 
-SSN World is a student-led digital twin project for the SSN campus in Kalavakkam, Tamil Nadu. Our goal is a recognizable, navigable, realistic campus that runs directly in a browser, including on mobile devices. This is an independent project, not an official survey or college navigation service.
+SSN World is a 3D model of the SSN campus in Kalavakkam, Tamil Nadu, built by students from real map data. It opens on phones and computers from a link.
+
+- **Explore:** walk around, or take a car, auto-rickshaw, college bus, race car, motorcycle or bicycle.
+- **Meet people:** see other visitors live, chat, ride together, and send an invite link that puts friends right next to you.
+- **Share it:** save an upright video clip or a photo, or place a scale model of the campus on your table in AR.
+
+It is still being built, so some details are missing or wrong. This is an independent student project, not an official SSN website, survey or navigation service.
 
 ## Why this project exists
 
@@ -29,6 +35,10 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Vegetation expansion | Main Road depth bands, CSE/IT planting, cricket/football margins and thirteen supplementary internal road corridors; estimated placement |
 | Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
 | AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://campus.ssncc.in/ar/) |
+| Multiplayer | Live rooms of about 12 people, text chat, friends, gestures, shared rides, friendly fights that can be turned off, and blocking and reporting: [docs/SAFETY.md](docs/SAFETY.md) |
+| Invites and sharing | Invite links that work for a day or two, video clips and photos made in the browser |
+| Opening | The campus draws itself as a blueprint, then turns real. Add `?build` to the address to replay it |
+| News | A news list, with notifications for people who turn them on |
 | Campus life | Traffic, students who talk, six jobs, campus security, car radio, monsoon rain and a passing day |
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
@@ -72,7 +82,7 @@ Open the URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script exe
 
 ## Technology and architecture
 
-React, TypeScript, Vite, Three.js, React Three Fiber, Sculta 3D (0.4.7), GLB/glTF, proj4, polygon-clipping, Node.js and Playwright.
+React, TypeScript, Vite, Three.js, React Three Fiber, Supabase (multiplayer and notifications), Sculta 3D (0.4.7), GLB/glTF, proj4, polygon-clipping, Node.js and Playwright.
 
 ```text
 Geographic evidence + licensed reference imagery
@@ -128,9 +138,10 @@ World coordinates use metres, +X east, +Y up and -Z grid north. Preserve the est
 ### P2 — Visual fidelity and exploration
 
 - [ ] Improve PBR materials, foliage LOD, lighting and shadows.
-- [ ] Add first-person walking, drone exploration and guided tours.
+- [x] Walking around the campus on foot.
+- [ ] Add drone exploration and guided tours.
 - [ ] Improve vehicle physics and accessibility of mobile controls.
-- [ ] Explore optional time-of-day, fountain animation and ambient audio.
+- [x] Time of day, weather and ambient audio.
 
 ### P3 — Performance and release
 
