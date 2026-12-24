@@ -188,21 +188,28 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     return findDriveSpawn(data.driveRoads, [x - 65, z - 73], fits, 'way/384463571')
   }, [data, fits])
   /** Everyone arrives at the same place, so there are places to start all along the road there. */
+  const destinationRef = useRef(destination)
+  destinationRef.current = destination
   const starts = useMemo(() => {
-    const exact = destination ? findDriveSpawn(data.driveRoads, destination, fits) : parkingAnchor
-    if (!exact) return []
+    if (destination) {
+      const exact = findDriveSpawn(data.driveRoads, destination, fits)
+      if (!exact) return []
+      const kerb = [2.1, 1.5, 0.9, 0].map(left => ({ ...exact, x: exact.x + Math.cos(exact.yaw) * left, z: exact.z - Math.sin(exact.yaw) * left })).find(fits)
+      return [kerb ?? exact]
+    }
+    if (!parkingAnchor) return []
     const found: DriveState[] = []
     for (let along = -56; along <= 56; along += 7) {
-      const near = along ? findDriveSpawn(data.driveRoads, [exact.x + Math.sin(exact.yaw) * along, exact.z + Math.cos(exact.yaw) * along], fits) : exact
-      if (!near || Math.hypot(near.x - exact.x, near.z - exact.z) > Math.abs(along) + 9) continue
-      const yaw = Math.cos(near.yaw - exact.yaw) < 0 ? near.yaw + Math.PI : near.yaw
+      const near = along ? findDriveSpawn(data.driveRoads, [parkingAnchor.x + Math.sin(parkingAnchor.yaw) * along, parkingAnchor.z + Math.cos(parkingAnchor.yaw) * along], fits) : parkingAnchor
+      if (!near || Math.hypot(near.x - parkingAnchor.x, near.z - parkingAnchor.z) > Math.abs(along) + 9) continue
+      const yaw = Math.cos(near.yaw - parkingAnchor.yaw) < 0 ? near.yaw + Math.PI : near.yaw
       // Park towards the left kerb, where the road is wide enough, so traffic can get past.
       const pose = [2.1, 1.5, 0.9, 0].map(left => ({ ...near, yaw, x: near.x + Math.cos(yaw) * left, z: near.z - Math.sin(yaw) * left })).find(fits)
       if (pose && found.every(other => Math.hypot(other.x - pose.x, other.z - pose.z) > 5.5)) found.push(pose)
     }
-    return found.length ? found : [exact]
+    return found.length ? found : [parkingAnchor]
   }, [data.driveRoads, destination, fits, parkingAnchor])
-  const spawn = useMemo(() => starts[Math.floor(Math.random() * starts.length)] as DriveState | undefined, [starts])
+  const spawn = useMemo(() => (starts.length <= 1 ? starts[0] : starts[Math.floor(Math.random() * starts.length)]) as DriveState | undefined, [starts])
   const startingRideables = useMemo(() => {
     if (!parkingAnchor) return []
     const roads = makeRideHeight([], data.routes.filter(route => route.kind === 'road')
@@ -255,15 +262,23 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       walker.current = {x,z,yaw:walkEntry.yaw,speed:0}
       walkHeading.current = walkEntry.yaw
     } else if (controls.current.startOnFoot) {
+      const targetPoint = destinationRef.current
       const preferredSide = parkingSide(spawn, vehicles.current)
       for (const side of [preferredSide, -preferredSide]) {
         const x = spawn.x + Math.cos(spawn.yaw) * 1.7 * side
         const z = spawn.z - Math.sin(spawn.yaw) * 1.7 * side
         if (!walkFits(x, z)) continue
+        const yaw = targetPoint ? Math.atan2(targetPoint[0] - x, targetPoint[1] - z) : spawn.yaw
         walking.current = true
-        walker.current = { x, z, yaw: spawn.yaw, speed: 0 }
-        walkHeading.current = spawn.yaw
+        walker.current = { x, z, yaw, speed: 0 }
+        walkHeading.current = yaw
         break
+      }
+      if (!walking.current && walkFits(spawn.x, spawn.z)) {
+        const yaw = targetPoint ? Math.atan2(targetPoint[0] - spawn.x, targetPoint[1] - spawn.z) : spawn.yaw
+        walking.current = true
+        walker.current = { x: spawn.x, z: spawn.z, yaw, speed: 0 }
+        walkHeading.current = yaw
       }
     }
     transition.current = null

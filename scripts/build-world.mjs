@@ -102,11 +102,21 @@ function crowded(x, z, crown, factor) {
   return false
 }
 const bySpecies = { 'Rain tree': 'rain', Tamarind: 'rain', 'Yanai Gundumoni': 'neem', Neem: 'neem', Othiyan: 'neem', Thespesia: 'pungan', Pungan: 'pungan', Lagerstroemia: 'bougainvillea', Plumeria: 'pungan', Tabebuia: 'peltophorum', Peltophorum: 'peltophorum', Gulmohar: 'gulmohar', Spathodea: 'pungan', Alstonia: 'alstonia', 'Areca palm': 'areca', 'Fishtail palm': 'coconut', 'Washingtonia palm': 'fan', 'Phoenix dactylifera': 'date', Cycas: 'cycad' }
-const scenic = (id) => campus.scenicSpots.find((s) => s.id === id).position
-const tower = scenic('clock-tower'), fountain = scenic('water-fountain')
+const scenic = (id) => campus.scenicSpots.find((s) => s.id === id)?.position
+const tower = scenic('clock-tower'), fountain = scenic('water-fountain'), temple = scenic('vinayakar-temple')
+// Narrow footpath connecting main road north edge to the temple east entrance (2-person width, estimated).
+const templePath = temple ? [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]] : null
+const nearTemplePath = (x, z, pad) => templePath && templePath.slice(1).some((b, i) => segDistance([x, z], templePath[i], b) < pad)
+const inTemplePrad = (x, z, pad) => temple && x > temple[0] - 7.4 - pad && x < temple[0] + 9.2 + pad && z > temple[1] - 5.3 - pad && z < temple[1] + 5.3 + pad
+const templeBlocked = (x, z, crown) => {
+  if (!temple) return false
+  const pad = crown > 2 ? crown * 0.48 + 1.8 : 1.5
+  return inTemplePrad(x, z, pad) || Boolean(nearTemplePath(x, z, pad))
+}
 for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...landscape.park.vegetation]) {
   const [x, z] = p.position
   if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 31) continue
+  if (!p.id?.startsWith('median-') && templeBlocked(x, z, p.crownM)) continue
   if (allFootprints.some((poly) => inPoly([x, z], poly)) || extras.lawns.slice(1).some((r) => inRing([x, z], close(r))) || [extras.plaza, ...(extras.aprons ?? [])].some((r) => inRing([x, z], close(r)))) continue
   // The fountain lawn keeps its date palms and hedges; canopy trees stay on its edge.
   if (p.kind === 'broadleaf' && Math.hypot(x - fountain[0], z - fountain[1]) < 30) continue
@@ -131,7 +141,8 @@ const open = [
 ]
 const theatre = extras.openAirTheatre
 // Mown sightlines the photographs show clear of canopy: fountain lawn, park axis and gate forecourt.
-const clear = (x, z) => Math.hypot(x - tower[0], z - tower[1]) < 36 || Math.hypot(x - fountain[0], z - fountain[1]) < 24
+const clear = (x, z, crown = 0) => Math.hypot(x - tower[0], z - tower[1]) < 36 || Math.hypot(x - fountain[0], z - fountain[1]) < 24
+  || templeBlocked(x, z, Math.max(crown, 4))
   || (x > tower[0] && x < 236 && Math.abs(z - (tower[1] + (x - tower[0]) * 0.115)) < 13 + (x - tower[0]) * 0.05)
   || Math.hypot(x - theatre.center[0], z - theatre.center[1]) < theatre.radius + 5
   || Math.hypot(x - 801, z - 53) < 44
@@ -144,7 +155,7 @@ for (let pass = 0; pass < 2; pass++) {
   for (let gz = minZ; gz < maxZ; gz += step) for (let gx = minX; gx < maxX; gx += step) {
     const x = gx + (rand() - 0.5) * step, z = gz + (rand() - 0.5) * step, roll = rand(), size = rand(), spin = rand() * 6.283
     const density = patch(x, z)
-    if (!inRing([x, z], boundary) || clear(x, z)) continue
+    if (!inRing([x, z], boundary)) continue
     // North-east quarter near the bus bay is thinner scrub woodland.
     if (x > 520 && z < -150 && roll < 0.55) continue
     if (pass && roll < 0.35) continue
@@ -152,6 +163,7 @@ for (let pass = 0; pass < 2; pass++) {
       : density > 1.15 ? (roll < 0.62 ? 'rain' : 'neem') : roll < 0.3 ? 'neem' : roll < 0.5 ? 'pungan' : roll < 0.66 ? 'rain' : roll < 0.75 ? 'peltophorum' : roll < 0.78 ? 'gulmohar' : roll < 0.9 ? 'alstonia' : 'coconut'
     const [h0, h1, c] = { rain: [9, 15, 1.12], neem: [8, 14, 0.78], pungan: [5, 9, 0.9], peltophorum: [8, 13, 0.86], gulmohar: [7, 10, 1.15], alstonia: [9, 15, 0.42], coconut: [8, 14, 0.55], scrub: [1.6, 3.4, 1.15] }[kind]
     const height = (h0 + (h1 - h0) * size) * (pass ? 0.72 : 1), crown = height * c
+    if (clear(x, z, crown)) continue
     if (crowded(x, z, crown, pass ? 0.3 : 0.34)) continue
     if (open.some((poly) => inPoly([x, z], poly)) || allFootprints.some((poly) => inPoly([x, z], poly))) continue
     if (segmentsNear(x, z, 1.8 + crown * 0.16) || nearEdge(x, z, allFootprints, 1.6 + crown * 0.3) || nearEdge(x, z, open, 1.2)) continue
@@ -186,7 +198,10 @@ for (let i = 0; i < 30000 && plants.length < surroundings + 3200; i++) {
 }
 // The library and cafe are not in the mapped footprints, so nothing kept their floors clear.
 const library = scenic('central-library'), cafe = scenic('metro-cafe')
-const indoors = ({ x, z, height }) => height > 0.9 && ([[library, -23, 23, -15, 23], [cafe, -8, 8, -5, 8]].some(([[cx, cz], x0, x1, z0, z1]) => x > cx + x0 && x < cx + x1 && z > cz + z0 && z < cz + z1))
+const indoors = ({ x, z, height }) => height > 0.9 && (
+  [[library, -23, 23, -15, 23], [cafe, -8, 8, -5, 8]].some(([[cx, cz], x0, x1, z0, z1]) => x > cx + x0 && x < cx + x1 && z > cz + z0 && z < cz + z1)
+  || Boolean(temple && (inTemplePrad(x, z, 2.0) || nearTemplePath(x, z, 3.2)))
+)
 const standing = plants.filter((p) => !indoors(p))
 const bin = new Int16Array(standing.length * 6)
 standing.forEach((p, i) => bin.set([p.x * 10, p.z * 10, p.height * 100, p.crown * 100, p.yaw * 1000, p.species].map(Math.round), i * 6))
@@ -212,6 +227,8 @@ const cover = svg(`<defs><filter id="s"><feGaussianBlur stdDeviation="1.3"/></fi
   <path d="${pathOf(allFootprints)}" fill="#404000" stroke="#404060" stroke-width="3" filter="url(#s)"/>
   <path d="${pathOf([[close(extras.plaza)]])}" fill="#0000ff"/>
   <path d="${pathOf([...roads, ...paths, ...landscape.surfaces.filter((s) => s.kind !== 'lawn' && s.kind !== 'kerb').flatMap((s) => s.polygons), ...landscape.park.paths, ...(campus.dividedRoad?.sidewalk ?? [])])}" fill="#000050"/>
+  ${temple ? `<rect x="${(temple[0] - 7.4 - EXTENT.minX).toFixed(1)}" y="${(temple[1] - 5.3 - EXTENT.minZ).toFixed(1)}" width="16.6" height="10.6" fill="#000050"/>` : ''}
+  ${templePath ? `<polyline points="${templePath.map(px).join(' ')}" fill="none" stroke="#000050" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
   <circle cx="${tower[0] - EXTENT.minX}" cy="${tower[1] - EXTENT.minZ}" r="33" fill="#c00000"/>`)
 await sharp(cover).removeAlpha().webp({ quality: 88 }).toFile(join(out, 'ground-cover.webp'))
 // Light reaching the ground: canopy shade is dropped away from the morning sun, buildings add contact shadow.

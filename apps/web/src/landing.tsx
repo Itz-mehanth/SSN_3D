@@ -10,6 +10,7 @@ export type Pin = Place & { short: string }
 /** The places a visitor is most likely to look for first, in walking order from the gate. */
 export const featured = [
   { id: 'main-entrance', short: 'Main gate' },
+  { id: 'vinayakar-temple', short: 'Temple' },
   { id: 'node/5147015167', short: 'Auditorium' },
   { id: 'clock-tower', short: 'Clock tower' },
   { id: 'way/1435780741', short: 'CSE' },
@@ -19,7 +20,7 @@ export const featured = [
   { id: 'central-library', short: 'Library' },
   { id: 'metro-cafe', short: 'Metro Cafe' },
 ]
-const heights: Record<string, number> = { 'clock-tower': 27, 'main-entrance': 15, 'water-fountain': 7, 'metro-cafe': 6 }
+const heights: Record<string, number> = { 'clock-tower': 27, 'main-entrance': 15, 'vinayakar-temple': 6.8, 'water-fountain': 7, 'metro-cafe': 6 }
 
 /** Projects place names into DOM labels; the elements are written directly, never through React state. */
 export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObject<HTMLDivElement | null>; onSelect: (place: Pin) => void }) {

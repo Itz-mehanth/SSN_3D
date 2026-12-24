@@ -3,6 +3,7 @@ import type { Point } from './campus-scene'
 export interface DriveRoad {
   id: string
   lines: Point[][]
+  widthM?: number
 }
 
 export interface DriveState {
@@ -115,6 +116,11 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
   let best = Infinity
   let spawn: DriveState | undefined
   for (const road of roads) {
+    const maxOffset = road.widthM ? Math.max(0, road.widthM / 2 - 1.2) : 0
+    const laterals = [0]
+    for (const step of [2.3, 4.0, 5.6]) {
+      if (step <= maxOffset) laterals.push(step, -step)
+    }
     for (const line of road.lines) {
       for (let i = 1; i < line.length; i++) {
         const [ax, az] = line[i - 1]
@@ -124,13 +130,20 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
         if (length < 0.001) continue
         const projection = ((anchor[0] - ax) * dx + (anchor[1] - az) * dz) / length
         const inset = Math.min(2, length / 2)
+        const nx = -dz / length
+        const nz = dx / length
+        const yaw = Math.atan2(dx, dz)
         for (const shift of [0, -3, 3, -8, 8]) {
           const fraction = Math.max(inset, Math.min(length - inset, projection + shift)) / length
-          const pose = { x: ax + dx * fraction, z: az + dz * fraction, yaw: Math.atan2(dx, dz) }
-          const score = Math.hypot(pose.x - anchor[0], pose.z - anchor[1]) + (preferredRoad && road.id !== preferredRoad ? 70 : 0)
-          if (score >= best || !fits(pose)) continue
-          best = score
-          spawn = { ...pose, speed: 0, distance: 0, blocked: false }
+          const cx = ax + dx * fraction
+          const cz = az + dz * fraction
+          for (const lateral of laterals) {
+            const pose = { x: cx + nx * lateral, z: cz + nz * lateral, yaw }
+            const score = Math.hypot(pose.x - anchor[0], pose.z - anchor[1]) + (lateral ? 2.5 : 0) + (preferredRoad && road.id !== preferredRoad ? 70 : 0)
+            if (score >= best || !fits(pose)) continue
+            best = score
+            spawn = { ...pose, speed: 0, distance: 0, blocked: false }
+          }
         }
       }
     }
