@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import polygonClipping from 'polygon-clipping'
 import { clipLine, clipPolygons, originWgs84, pointInRing, relationPolygons, signedArea, toLocal, toWgs84 } from '../../scripts/campus-geometry.mjs'
 import { requireSuccess, root, runCli } from '../../scripts/sculta.mjs'
+import { driveStarts, findDriveSpawn, makeDriveArea } from '../../apps/web/src/drive-model.ts'
 
 function geodesicApproximation([aLon, aLat], [bLon, bLat]) {
   const radians = Math.PI / 180
@@ -208,4 +209,22 @@ test('Metro Cafe, Rishabh and Ashwins stand on free ground and face the right wa
   const walk = campus.routes.find(({ id }) => id === 'way/384463572').lines[0]
   assert.ok(Math.abs(spot('metro-cafe').position[1] - walk[0][1]) < 0.2)
   for (const id of ['metro-cafe', 'rishabh-food-court', 'ashwins-store']) assert.equal(spot(id).model.yaw, Math.PI / 2)
+})
+
+test('choosing the main gate starts people outside it, facing in, with room to drive', async () => {
+  const data = JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1/campus.json'), 'utf8'))
+  const gate = data.scenicSpots.find(({ id }) => id === 'main-entrance')
+  const fits = makeDriveArea(data.boundary.ring, [
+    ...data.buildings.flatMap(({ polygons }) => polygons),
+    ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map((ring) => [ring])),
+  ])
+  const starts = driveStarts(data.driveRoads, findDriveSpawn(data.driveRoads, gate.driveEntry ?? gate.position, fits), fits)
+  assert.ok(starts.length >= 3)
+  const outward = [Math.sin(gate.model.yaw), Math.cos(gate.model.yaw)]
+  for (const { x, z, yaw } of starts) {
+    const away = (x - gate.position[0]) * outward[0] + (z - gate.position[1]) * outward[1]
+    assert.ok(away > 15 && away < 60, `starts ${away.toFixed(0)} m outside the gate`)
+    assert.ok(Math.sin(yaw) * outward[0] + Math.cos(yaw) * outward[1] < -0.7, 'faces the gate')
+    for (let ahead = -8; ahead <= 8; ahead += 2) assert.ok(fits({ x: x + Math.sin(yaw) * ahead, z: z + Math.cos(yaw) * ahead, yaw }), 'has room to drive off, and for the camera')
+  }
 })

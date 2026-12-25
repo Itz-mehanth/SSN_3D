@@ -119,6 +119,8 @@ export interface Place {
   position: Point
   reference: string
   walkEntry?: { position: Point; yaw: number }
+  /** Where to arrive by road, when that is not the nearest road to the place itself. */
+  driveEntry?: Point
 }
 export interface CampusData {
   source: { attribution: string; licenseUrl: string; capturedAt: string; boundary: string }

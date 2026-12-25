@@ -141,6 +141,30 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
 const moveToward = (value: number, target: number, amount: number) =>
   value + Math.max(-amount, Math.min(amount, target - value))
 
+/** Everyone arrives at the same place, so there are places to start all along the road there,
+ * up to anything on it that would leave a car stuck, such as the main gate. */
+export function driveStarts(roads: DriveRoad[], exact: DriveState, fits: (pose: DrivePose) => boolean) {
+  const found: (DriveState & { along: number; roomy: boolean })[] = []
+  // Room to drive off ahead, and for the camera behind.
+  const clear = (pose: DrivePose) => [-8, -6, -4, -2, 2, 4, 6, 8].every(ahead => fits({ ...pose, x: pose.x + Math.sin(pose.yaw) * ahead, z: pose.z + Math.cos(pose.yaw) * ahead }))
+  let from = -Infinity, to = Infinity
+  for (let along = -56; along <= 56; along += 7) {
+    const near = along ? findDriveSpawn(roads, [exact.x + Math.sin(exact.yaw) * along, exact.z + Math.cos(exact.yaw) * along], fits) : exact
+    if (!near || Math.hypot(near.x - exact.x, near.z - exact.z) > Math.abs(along) + 9) continue
+    const yaw = Math.cos(near.yaw - exact.yaw) < 0 ? near.yaw + Math.PI : near.yaw
+    // Park towards the left kerb, where the road is wide enough, so traffic can get past.
+    const pose = [2.1, 1.5, 0.9, 0].map(left => ({ ...near, yaw, x: near.x + Math.cos(yaw) * left, z: near.z - Math.sin(yaw) * left })).find(fits)
+    if (!pose) continue
+    const roomy = clear(pose)
+    if (!roomy) { if (along < 0) from = along; else to = Math.min(to, along) }
+    if (found.every(other => Math.hypot(other.x - pose.x, other.z - pose.z) > 5.5)) found.push({ ...pose, along, roomy })
+  }
+  const usable = found.filter(({ along, roomy }) => roomy && along > from && along < to)
+  // Too few would put people on top of each other, so then a tight spot is better.
+  const starts = (usable.length >= 3 ? usable : found).map(({ along, roomy, ...pose }) => pose)
+  return starts.length ? starts : [exact]
+}
+
 export function stepDrive(state: DriveState, delta: number, throttle: number, steering: number, brake: boolean,
   fits: (pose: DrivePose) => boolean, handbrake = false, tune: { top: number; power: number; steer: number } = { top: 9.5, power: 1, steer: 1 }) {
   const dt = Math.min(0.05, Math.max(0, delta))

@@ -434,7 +434,7 @@ export function CampusApp() {
   function explore(onFoot: boolean, place?: Place) {
     audio.start()
     driveControls.current.startOnFoot = onFoot
-    setDestination(onFoot && place?.walkEntry ? place : place?.id === 'main-entrance' || !place ? undefined : place)
+    setDestination(place)
     setDrive(idleDrive)
     setView('drive')
     setSettingsOpen(false)
@@ -587,7 +587,7 @@ export function CampusApp() {
                 frameloop="always" dpr={effectiveQuality==='low'?[0.7,1]:effectiveQuality==='ultra'?[1,2]:[1,1.5]}
                 camera={{ near: 1, far: 7000, fov: 42, position: [760, 330, 120] }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
-                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.position} walkEntry={destination?.walkEntry}
+                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.driveEntry ?? destination?.position} walkEntry={destination?.walkEntry}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
                   onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
