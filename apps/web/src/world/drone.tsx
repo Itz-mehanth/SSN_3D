@@ -19,6 +19,9 @@ const shots: Record<string, Shot> = {
   'central-library': shot(18, 4, 104, 74, 0.15, 0.36),
 }
 
+/** Nothing on campus reaches this high; the clock tower is the tallest at about 24 m. */
+const CEILING = 32
+
 /** Close to the clock tower, where the building starts. */
 const opening = shot(33, 9, -61, 128, 2.62, 0.2)
 
@@ -128,6 +131,13 @@ export function DroneCamera({ view, focus, reset, building, onZoom }: { building
     }
     orbit.update(dt)
     if (camera.position.y < 2.2) camera.position.y = 2.2
+    // From high up, start drawing just above the tallest thing. A near plane left at 1 m wastes the depth
+    // buffer on empty air, and paving a few centimetres above the lawn then flickers.
+    if (camera instanceof PerspectiveCamera) {
+      const corner = Math.tan(camera.fov * Math.PI / 360) * Math.hypot(1, camera.aspect)
+      const near = Math.max(1, (camera.position.y - CEILING) / Math.hypot(1, corner))
+      if (near !== camera.near) { camera.near = near; camera.updateProjectionMatrix() }
+    }
   }, -2)
   return null
 }

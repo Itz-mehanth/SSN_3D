@@ -8,7 +8,7 @@ export interface GameView {
   /** Where the current objective is, for the guide arrow and the maps. */
   goal: { x: number; z: number; label: string } | null
   offer: { id: string; title: string } | null
-  talk: { id: number; name: string } | null
+  talk: { id: number; name: string; /** Greeted by name, not just talked to. */ staff?: boolean } | null
   subtitle: { who: string; text: string } | null
   card: { kind: 'start' | 'win' | 'lose' | 'fine'; title: string; detail: string; amount?: number } | null
   best: Record<string, number>

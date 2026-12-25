@@ -14,6 +14,7 @@ import { Roads } from './roads'
 import { Traffic } from './traffic-model'
 import { TrafficView } from './traffic-view'
 import { say, speaking } from './voice'
+import type { Keeper } from '../world/shops'
 
 /** What the interface can ask of the living campus. */
 export const commands: { current: null | { talk: () => void; job: () => void; quit: () => void; radio: () => void; start: (id: string) => void } } = { current: null }
@@ -22,16 +23,16 @@ export const world: { offers: { id: string; title: string; x: number; z: number 
 type Props = {
   data: CampusData; spawn: { x: number; z: number; yaw: number }; night: boolean; quality: 'low' | 'balanced' | 'ultra'
   walkFits: (x: number, z: number) => boolean; carFits: (x: number, z: number, yaw: number) => boolean
-  walkHeight: (x: number, z: number) => number; rideHeight: (x: number, z: number) => number
+  walkHeight: (x: number, z: number) => number; rideHeight: (x: number, z: number) => number; staff: Keeper[]
 }
 
-export function CampusLife({ data, spawn, night, quality, walkFits, carFits, walkHeight, rideHeight }: Props) {
+export function CampusLife({ data, spawn, night, quality, walkFits, carFits, walkHeight, rideHeight, staff }: Props) {
   const camera = useThree((s) => s.camera)
   const compact = quality === 'low'
   const life = useMemo(() => {
     live.heat = 0; live.pins = []; live.punches = []; live.place = null; live.horns = 0; live.player.ready = false
     const roads = new Roads(data), paths = new Roads(data, ['road', 'path'])
-    const crowd = new Crowd(paths, compact ? 9 : quality === 'ultra' ? 18 : 14, data, walkFits, walkHeight, [spawn, { x: spawn.x + 26, z: spawn.z + 14 }, { x: data.pilot.center[0], z: data.pilot.center[1] }])
+    const crowd = new Crowd(paths, compact ? 9 : quality === 'ultra' ? 18 : 14, data, walkFits, walkHeight, [spawn, { x: spawn.x + 26, z: spawn.z + 14 }, { x: data.pilot.center[0], z: data.pilot.center[1] }], staff)
     const traffic = new Traffic(roads, compact ? 4 : quality === 'ultra' ? 8 : 7, (car) => { const s = speaker.current, d = near(car, live.player.x, live.player.z); if (s && d < 60) s.passingHorn(car.ride, 1 / (1 + (d / 14) ** 2)) })
     traffic.clear = (x, z, yaw) => carFits(x, z, yaw)
     const jobs = new Jobs(data, roads, crowd, walkFits, spawn)

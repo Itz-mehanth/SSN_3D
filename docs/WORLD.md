@@ -13,7 +13,7 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | --- | --- |
 | `world.tsx` | Loads the data, builds the scene, moves the shadow map, applies the time of day |
 | `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, solar rows, porch and sign |
-| `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, open-air theatre, kerbs, lamps, benches, coaches |
+| `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, Rishabh Food Court, Ashwins Store, open-air theatre, kerbs, lamps, benches, coaches |
 | `night.ts` | Every lamp painted into one light map that ground, walls, plants, people and vehicles read, plus the visitor's headlights. There are no live lamps, so night costs the same as day |
 | `tree-models.ts`, `forest.ts` | Species geometry at two detail levels, plus impostors baked once on load |
 | `grass.ts` | Grass blades that wrap around the camera, coloured by the ground maps and kept off anything paved |
@@ -103,6 +103,7 @@ Edit its entry in `data/campus/world-extras.json`, then run `npm run data:normal
 - **Mapped:** building footprints, road and path centrelines, the campus boundary, pitches, the reservoir and Old Mahabalipuram Road come from the pinned OpenStreetMap snapshot (ODbL) at one unit per metre.
 - **Estimated:** nine structures listed under `buildings` in `world-extras.json` are missing from OpenStreetMap and were placed by eye: School of Management, School of Law, the second Shiv Nadar University block, two staff blocks and four villas. Their ids start with `estimate/`. Mapping them in OpenStreetMap is the best fix.
 - **Estimated:** storey counts not tagged in OpenStreetMap, storey heights, window layouts, road widths, tree positions, soil clearings, the Thiruporur bypass, salt pans, and everything beyond the campus wall, including the fields, distant towns, reed margins of the reservoir and the cars in the car park.
+- **Estimated:** Rishabh Food Court and Ashwins Store are not in OpenStreetMap. Each stands at or within 5 m of its public map pin, sized from its roof seen from above. Colours and layout follow visitors' public photos (Rishabh 2023 to 2025, Ashwins 2017), so Ashwins may look different today. Rishabh's tables, basin and plain name board, and Ashwins' plain name, follow a student's description. The same student gave the directions they and Metro Cafe face, and placed Metro Cafe in line with the CSE walk. All heights are guesses. Menu boards carry no real dishes or prices.
 - **Flat ground:** no elevation survey is available yet.
 - **From photographs:** the clock tower, gate, fountain garden, CDC front, hostels and academic facades follow the public galleries at [ssn.edu.in](https://www.ssn.edu.in/gallery/infrastructure/) for proportion, colour and character. No photograph is included in the repository or in any texture.
 

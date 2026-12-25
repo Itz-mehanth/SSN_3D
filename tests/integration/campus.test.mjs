@@ -190,3 +190,22 @@ test('footpaths stop at paved areas, so the two never flicker at the same height
   const largest = Math.max(0, ...polygonClipping.intersection(world.paths, paving).map(area))
   assert.ok(largest < 1, `${largest.toFixed(1)} m2 of footpath lies on paving`)
 })
+
+test('Metro Cafe, Rishabh and Ashwins stand on free ground and face the right way', async () => {
+  const read = async (file) => JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1', file), 'utf8'))
+  const [campus, world] = [await read('campus.json'), await read('world.json')]
+  for (const id of ['metro-cafe', 'rishabh-food-court', 'ashwins-store']) {
+    const spot = campus.scenicSpots.find((s) => s.id === id)
+    assert.equal(spot.confidence, 'provisional-placement')
+    assert.ok(pointInRing(spot.position, campus.boundary.ring))
+    const others = campus.scenicSpots.filter((s) => s.id !== id).flatMap((s) => s.outline)
+    for (const taken of [world.roads, world.paths, world.buildings.flatMap((b) => b.polygons), others]) {
+      assert.equal(polygonClipping.intersection(spot.outline, taken).length, 0, `${id} overlaps something`)
+    }
+  }
+  // Metro Cafe faces straight down the CSE walk, and the other two face their roads.
+  const spot = (id) => campus.scenicSpots.find((s) => s.id === id)
+  const walk = campus.routes.find(({ id }) => id === 'way/384463572').lines[0]
+  assert.ok(Math.abs(spot('metro-cafe').position[1] - walk[0][1]) < 0.2)
+  for (const id of ['metro-cafe', 'rishabh-food-court', 'ashwins-store']) assert.equal(spot(id).model.yaw, Math.PI / 2)
+})

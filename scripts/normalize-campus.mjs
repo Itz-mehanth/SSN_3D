@@ -3,7 +3,7 @@ import { bufferLines, buildPilotLandscape, clearLandmarkPlanting, contains, dist
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
-import { compileScultaBuilding, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, libraryLanding } from './campus-buildings.mjs'
+import { compileScultaBuilding, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -365,21 +365,35 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
     },
   })
 }
-// Metro Cafe / Brew Lounge (modeled from ground-level photo and satellite pin Q52W+92F).
-{
-  const center = [-106, 126]
-  const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
-  const envelope = rect(-5.8, -5.5, 5.8, 3.8)
-  const collisions = [rect(-5.6, -3.6, 5.6, 3.4)]
-  const { file, sha256, artifact } = await compileScultaBuilding('metro-cafe', generateMetroCafeSculta())
+// The cafe and two shops that OpenStreetMap does not map. Positions start from public map pins, sizes from the roofs seen
+// from above, and character from public photos. No photo or tile is stored here, and nothing was measured on site.
+// Which way each one faces, and the cafe lining up with the CSE walk, come from a student who knows the campus.
+// Boxes are written for a front facing south; a quarter turn anticlockwise makes that front face east.
+for (const { id, name, center, envelope, collisions, sculta, reference, sourceId } of [
+  {
+    id: 'metro-cafe', name: 'Metro Cafe', center: [-106, 134.1], sculta: generateMetroCafeSculta(),
+    envelope: [-5.8, -5.5, 5.8, 3.8], collisions: [[-5.6, -3.5, 5.6, 1.2]],
+    reference: 'Q52W+92F ground-level photo & satellite pin', sourceId: 'way/384463572',
+  },
+  {
+    id: 'rishabh-food-court', name: 'Rishabh Food Court', center: [-108.4, 107], sculta: generateRishabhFoodCourtSculta(),
+    envelope: [-6.9, -4.7, 6.9, 4.7], collisions: [[-6.6, -4.5, 6.6, 0.5]],
+    reference: 'https://www.google.com/maps/search/?api=1&query=12.7512534%2C80.1950824', sourceId: null,
+  },
+  {
+    id: 'ashwins-store', name: 'Ashwins Store', center: [60.7, -137.6], sculta: generateAshwinsStoreSculta(),
+    envelope: [-6.1, -3.1, 6.1, 3.1], collisions: [[-1.9, -3, 6, 3]],
+    reference: 'https://www.google.com/maps/search/?api=1&query=12.753456%2C80.1967001', sourceId: null,
+  },
+]) {
+  const rect = ([x1, z1, x2, z2]) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + z, center[1] - x]))
+  const { file, sha256, artifact } = await compileScultaBuilding(id, sculta)
   scenicAssets.push(artifact)
   scenicSpots.push({
-    id: 'metro-cafe', name: 'Metro Cafe', position: center,
-    reference: 'Q52W+92F ground-level photo & satellite pin', sourceId: 'way/384463572',
-    confidence: 'provisional-placement', outline: [[envelope]],
+    id, name, position: center, reference, sourceId, confidence: 'provisional-placement', outline: [[rect(envelope)]],
     model: {
-      label: 'Metro Cafe', file, sha256, center, yaw: 0, pivot: [0, 0, 0],
-      scale: [1, 1, 1], envelope, collisions, omit: [], engine: 'Sculta 0.4.7',
+      label: name, file, sha256, center, yaw: Math.PI / 2, pivot: [0, 0, 0],
+      scale: [1, 1, 1], envelope: rect(envelope), collisions: collisions.map(rect), omit: [], engine: 'Sculta 0.4.7',
     },
   })
 }

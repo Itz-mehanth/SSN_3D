@@ -166,7 +166,9 @@ New named facilities must not receive invented exterior geometry. Require identi
 | New sports complex | [Official NSS report, p.16](https://www.ssn.edu.in/wp-content/uploads/2025/02/3.6.2_Evidence_4.pdf#page=16), geotagged interior at 12.75343, 80.194655 (2023-06-21) | Hold exterior |
 | Old sports complex | [Official sports facilities](https://www.ssn.edu.in/infrastructure-sports-annexes/) | Hold pending identified exterior |
 | Gym | [Official facilities gallery](https://www.ssn.edu.in/gallery/facilities/) | Hold pending exterior and location |
-| Rishabh Food Court / Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
+| Rishabh Food Court | Public map pin 12.7512534, 80.1950824; roof visible from above; signed exterior in visitors' photos (2023 to 2025) | Built, estimated size; direction given by a student |
+| Ashwins Store | Public map pin 12.753456, 80.1967001; roof visible from above; exterior in visitors' photos (2017 only) | Built, needs a current photo |
+| Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
 | Open-air theatre | Exterior and footprint not yet verified | Hold |
 
 [2023 campus brochure, p.44](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=44) provides campus context, not sufficient identification of individual missing structures.
@@ -210,3 +212,27 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Passed on a local copy of the database and servers: 129 checks on players and chat, 71 on news and notifications, and a hostile client that tried forged moves, impossible and repeated hits, teleport hits, malformed messages and thirty made-up people.
 - Passed on the live site, reading only: private files, source maps and repository files answer 404; rooms refuse listeners who are not signed in; a signed-in visitor is refused the sending key, the phone list and other players' cards.
 - Known limits: the free database plan allows 200 live connections and 100 messages a second. Someone could use those up. The campus then carries on in Solo mode.
+
+## Flicker and open roofs (24 December 2026)
+
+- Fixed: the clock tower's red ring and the fountain's paving flickered from the air. The aerial camera's near plane sat at 1 m, too coarse for paving 4 to 5 cm above the lawn; it now rises with the camera.
+- Fixed: all 13 tiled roofs (hostel blocks, guest house, PG mess, villas, School of Management) looked open from the air. Their slopes were built facing indoors, so they were never drawn. The School's courtyard edge was missing too.
+- Lettering on academic blocks sits 40 cm higher, because the first-floor ledge hid its lower half from the ground.
+
+## Rishabh Food Court (24 December 2026)
+
+- Added Rishabh Food Court, with a name pin on the opening view. Sources and guesses are listed in [World](WORLD.md).
+- Tables, chairs, benches, posts and the basin at Metro Cafe and Rishabh are solid, and their 24 seats can be sat on (`E`). They are listed once, in `apps/web/src/world/shops.ts`.
+- Not checked: nothing was measured on site, and how sitting looks to a second online player. A current photo of each side is needed. The AR model has not been rebuilt, so it does not show the food court yet.
+
+## Ashwins Store (24 December 2026)
+
+- Added Ashwins Store, with a name pin on the opening view. Its furniture is solid and its 8 seats can be sat on. Sources and guesses are listed in [World](WORLD.md).
+- Two shopkeepers can be greeted (`T`). Their names come from a student, their looks and words are invented, and their replies are subtitles without a recorded voice.
+- The white floor inside lies 3 cm above the paving that runs under it. At the same height the two flickered.
+- Not checked: nothing was measured on site, and the only photos found are from 2017. The AR model has not been rebuilt, so it does not show the store yet.
+
+## Shop positions (24 December 2026)
+
+- Metro Cafe moved 8 m south and turned to face the CSE walk; Rishabh moved with it and faces the road; Ashwins opens towards the hostel road. The directions come from a student and were not measured on site.
+- On the campus map, a name with no room above its dot goes beside or below it, so neighbouring names all show.

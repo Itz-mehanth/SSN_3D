@@ -1,5 +1,6 @@
 import { Mesher, Surf, rgb, type V3 } from './mesher'
 import { raise, type P2, type Sign } from './architecture'
+import { shops } from './shops'
 
 const stone = rgb('#b9b3a6'), pale = rgb('#d8d4c9'), concrete = rgb('#c4c1b8'), white = rgb('#f2f0ea'), red = rgb('#b0503f')
 const hedge = rgb('#3c5a22'), soil = rgb('#5a4028'), green = rgb('#1f6a4a'), yellow = rgb('#e8b723'), black = rgb('#1b1c1d'), steel = rgb('#c3c8cb'), slate = rgb('#6f8295')
@@ -164,15 +165,211 @@ export function centralLibrary([x, z]: P2, sink: Sink) {
   signs.push({ text: 'CENTRAL LIBRARY', position: [x - 11, 3.95, z + 10.45], yaw: 0, width: 9, height: 0.75, color: '#1e2a44' })
 }
 
+/** Draws a landmark facing its usual way, then turns the finished piece about its centre. Positive yaw is anticlockwise from above. */
+export function turned(centre: P2, yaw: number, sink: Sink, draw: (at: P2, sink: Sink) => void) {
+  if (!yaw) return draw(centre, sink)
+  const part: Sink = { solid: new Mesher(), glass: new Mesher(), signs: [], beds: [] }, c = Math.cos(yaw), s = Math.sin(yaw)
+  draw(centre, part)
+  const spin = (x: number, z: number): P2 => [centre[0] + (x - centre[0]) * c + (z - centre[1]) * s, centre[1] - (x - centre[0]) * s + (z - centre[1]) * c]
+  for (const key of ['solid', 'glass'] as const) {
+    const from = part[key], to = sink[key], base = to.position.length / 3
+    for (let i = 0; i < from.position.length; i += 3) {
+      const [x, z] = spin(from.position[i], from.position[i + 2]), nx = from.normal[i], nz = from.normal[i + 2]
+      to.position.push(x, from.position[i + 1], z)
+      to.normal.push(nx * c + nz * s, from.normal[i + 1], -nx * s + nz * c)
+    }
+    for (const v of from.color) to.color.push(v)
+    for (const v of from.uv) to.uv.push(v)
+    for (const v of from.surf) to.surf.push(v)
+    for (const v of from.index) to.index.push(base + v)
+  }
+  for (const sign of part.signs) { const [x, z] = spin(sign.position[0], sign.position[2]); sink.signs.push({ ...sign, position: [x, sign.position[1], z], yaw: sign.yaw + yaw }) }
+  for (const bed of part.beds) { const [x, z] = spin(bed.x, bed.z); sink.beds.push({ ...bed, x, z }) }
+}
+
 export function metroCafe([x, z]: P2, sink: Sink) {
   const { solid, signs, glass } = sink
   solid.box(x, 0.17, z - 1.4, 11, 3, 4, rgb('#2c2f33'), Surf.metal)
   solid.box(x, 3.2, z + 0.8, 11.8, 0.16, 9, rgb('#3a3f45'), Surf.metal, 0, { bottom: true })
-  for (const e of [-5.5, 0, 5.5]) solid.box(x + e, 0.17, z + 5, 0.14, 3.05, 0.14, black, Surf.metal)
+  for (const [e, dz] of shops['metro-cafe'].posts) solid.box(x + e, 0.17, z + dz, 0.14, 3.05, 0.14, black, Surf.metal)
   solid.box(x, 0.17, z + 0.9, 9, 1.05, 0.5, rgb('#d9d2c3'), Surf.brick)
   glass.quad([x - 4.4, 1.3, z + 0.62], [x + 4.4, 1.3, z + 0.62], [x + 4.4, 2.4, z + 0.62], [x - 4.4, 2.4, z + 0.62], rgb('#5a4630'), 200 as 0, [0, 0, 1], [1, 1, 1, 1], [0, 0, 1, 1])
   signs.push({ text: 'METRO CAFE', position: [x, 2.8, z + 5.32], yaw: 0, width: 5, height: 0.7, color: '#ffffff' })
-  for (let i = 0; i < 6; i++) { const cx = x - 4.4 + (i % 3) * 4.2, cz = z + 3 + Math.floor(i / 3) * 3.4; solid.cylinder(cx, 0.17, cz, 0.05, 0.05, 0.7, 6, black, Surf.metal, false); solid.cylinder(cx, 0.86, cz, 0.42, 0.42, 0.04, 12, rgb('#d8d2c4'), Surf.metal); for (const e of [-0.75, 0.75]) { solid.box(cx + e, 0.55, cz, 0.42, 0.05, 0.42, i % 2 ? rgb('#d24a2c') : yellow, Surf.metal, 0, { bottom: true }); solid.box(cx + e * 1.25, 0.58, cz, 0.05, 0.45, 0.42, i % 2 ? rgb('#d24a2c') : yellow, Surf.metal); for (const f of [-0.16, 0.16]) solid.box(cx + e + f, 0.17, cz, 0.04, 0.4, 0.34, black, Surf.metal) } }
+  for (const [i, { at }] of shops['metro-cafe'].tables.entries()) { const cx = x + at[0], cz = z + at[1]; solid.cylinder(cx, 0.17, cz, 0.05, 0.05, 0.7, 6, black, Surf.metal, false); solid.cylinder(cx, 0.86, cz, 0.42, 0.42, 0.04, 12, rgb('#d8d2c4'), Surf.metal); for (const e of [-0.75, 0.75]) { solid.box(cx + e, 0.55, cz, 0.42, 0.05, 0.42, i % 2 ? rgb('#d24a2c') : yellow, Surf.metal, 0, { bottom: true }); solid.box(cx + e * 1.25, 0.58, cz, 0.05, 0.45, 0.42, i % 2 ? rgb('#d24a2c') : yellow, Surf.metal); for (const f of [-0.16, 0.16]) solid.box(cx + e + f, 0.17, cz, 0.04, 0.4, 0.34, black, Surf.metal) } }
+}
+
+/** Corrugated sheet: a flat panel with raised ribs running down the slope, from z0 to z1. */
+function sheetRoof(solid: Mesher, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, top: V3, under: V3) {
+  const at = (x: number, z: number, lift = 0): V3 => [x, y0 + (y1 - y0) * (z - z0) / (z1 - z0) + lift, z]
+  solid.quad(at(x0, z0, 0.05), at(x1, z0, 0.05), at(x1, z1, 0.05), at(x0, z1, 0.05), top, Surf.metal, [0, 1, 0])
+  solid.quad(at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1), under, Surf.metal, [0, -1, 0], [0.62, 0.62, 0.8, 0.8])
+  for (const [a, b] of [[at(x0, z1), at(x1, z1)], [at(x0, z0), at(x1, z0)], [at(x0, z0), at(x0, z1)], [at(x1, z0), at(x1, z1)]]) solid.quad(a, b, [b[0], b[1] + 0.05, b[2]], [a[0], a[1] + 0.05, a[2]], top, Surf.metal)
+  const ribs = Math.round((x1 - x0) / 0.42)
+  for (let i = 0; i <= ribs; i++) {
+    const x = x0 + 0.05 + (x1 - x0 - 0.1) * i / ribs
+    solid.quad(at(x - 0.05, z0, 0.055), at(x, z0, 0.1), at(x, z1, 0.1), at(x - 0.05, z1, 0.055), top, Surf.metal, [-0.6, 0.8, 0])
+    solid.quad(at(x, z0, 0.1), at(x + 0.05, z0, 0.055), at(x + 0.05, z1, 0.055), at(x, z1, 0.1), top, Surf.metal, [0.6, 0.8, 0], [0.86, 0.86, 0.86, 0.86])
+  }
+}
+
+const shopBlue = rgb('#2467a8'), menuBlue = rgb('#232c66')
+
+/** Rishabh: a blue steel shed with one long counter under a run of menu boards, and standing tables in the shade outside. */
+export function rishabhFoodCourt([x, z]: P2, sink: Sink) {
+  const { solid, signs } = sink, g = 0.17, cream = rgb('#d9d1bd'), sheet = rgb('#a9b1b6')
+  solid.box(x, 0.12, z - 0.1, 13.4, 0.12, 9, rgb('#8f897d'), Surf.concrete)
+  // Kitchen shell in corrugated blue sheet.
+  solid.box(x, g, z - 4.44, 13.2, 2.95, 0.1, shopBlue, Surf.metal)
+  for (const e of [-6.54, 6.54]) {
+    solid.box(x + e, g, z - 2.2, 0.1, 2.95, 4.5, shopBlue, Surf.metal)
+    for (let k = 0; k < 14; k++) solid.box(x + e * 1.012, g, z - 4.3 + k * 0.32, 0.05, 2.95, 0.09, shopBlue, Surf.metal)
+  }
+  for (let k = 0; k < 40; k++) solid.box(x - 6.4 + k * 0.328, g, z - 4.52, 0.09, 2.95, 0.05, shopBlue, Surf.metal)
+  // Shelves of tins and steel along the back wall.
+  for (const [i, y] of [1.15, 1.6, 2.05].entries()) {
+    solid.box(x, y, z - 4.15, 12.4, 0.04, 0.42, shopBlue, Surf.metal, 0, { bottom: true })
+    for (let k = 0; k < 34; k++) if ((k * 7 + i * 5) % 6) solid.box(x - 5.9 + k * 0.357, y + 0.04, z - 4.15, 0.2, 0.16 + ((k * 5 + i) % 4) * 0.045, 0.2, [steel, yellow, red, cream, white][(k + i * 2) % 5], Surf.metal)
+  }
+  solid.box(x, g, z - 2.4, 9.6, 0.88, 0.8, steel, Surf.metal)
+  for (const e of [-3.2, -1.1, 1.4]) solid.cylinder(x + e, g + 0.88, z - 2.4, 0.26, 0.28, 0.34, 12, steel, Surf.metal)
+  // Counter: pale tile front, black granite top.
+  solid.box(x, g, z + 0.1, 12.6, 0.98, 0.56, cream, Surf.plaster)
+  for (let k = 1; k < 28; k++) solid.box(x - 6.3 + k * 0.45, g, z + 0.382, 0.012, 0.98, 0.006, rgb('#a89f8a'), Surf.metal)
+  solid.box(x, g + 0.98, z + 0.14, 12.8, 0.06, 0.78, black, Surf.metal, 0, { bottom: true })
+  for (let k = 0; k < 9; k++) solid.cylinder(x - 5.4 + k * 1.31, g + 1.04, z - 0.05, 0.09, 0.09, 0.2 + (k % 3) * 0.05, 8, [red, steel, green][k % 3], Surf.metal)
+  // Menu boards. The lines stand for text; the real dishes and prices are not copied.
+  for (let k = 0; k < 6; k++) {
+    const cx = x - 5.25 + k * 2.1
+    solid.box(cx, 2.02, z - 0.12, 2.04, 0.92, 0.07, menuBlue, Surf.metal, 0, { bottom: true })
+    for (const c of [-0.5, 0.5]) {
+      solid.box(cx + c, 2.8, z - 0.08, 0.6, 0.055, 0.012, yellow, Surf.metal)
+      for (let r = 0; r < 7; r++) solid.box(cx + c - 0.06 + ((r * 5 + k) % 3) * 0.02, 2.71 - r * 0.085, z - 0.08, 0.5 + ((r * 3 + k) % 4) * 0.06, 0.026, 0.012, white, Surf.metal)
+    }
+  }
+  // Roof on blue steel, falling gently towards the front.
+  sheetRoof(solid, x - 6.9, x + 6.9, z - 4.7, z + 4.7, 3.42, 2.92, sheet, rgb('#cfc8b6'))
+  const under = (dz: number) => 3.42 - 0.5 * (dz + 4.7) / 9.4
+  for (const e of [-6.6, -2.2, 2.2, 6.6]) {
+    solid.box(x + e, g, z + 4.35, 0.11, under(4.35) - g - 0.05, 0.11, shopBlue, Surf.metal)
+    strut(solid, [x + e, under(-4.5) - 0.07, z - 4.5], [x + e, under(4.6) - 0.07, z + 4.6], 0.05, shopBlue)
+  }
+  for (const dz of [1.2, 2.8, 4.4]) solid.box(x, under(dz) - 0.09, z + dz, 13.6, 0.07, 0.06, shopBlue, Surf.metal, 0, { bottom: true })
+  for (const [e, dz] of [[-4, 1.9], [0, 1.9], [4, 1.9], [-3, -2.2], [3, -2.2]]) solid.box(x + e, under(dz) - 0.2, z + dz, 1.2, 0.05, 0.05, rgb('#f4f7ff'), Surf.glow, 0, { bottom: true })
+  // Name board above the front edge.
+  for (const e of [-2.3, 2.3]) solid.box(x + e, 2.9, z + 4.42, 0.07, 1.75, 0.07, shopBlue, Surf.metal)
+  solid.box(x, 3.16, z + 4.5, 5.6, 1.42, 0.07, menuBlue, Surf.metal, 0, { bottom: true })
+  solid.box(x, 3.16, z + 4.54, 5.6, 0.16, 0.02, yellow, Surf.metal)
+  solid.box(x, 4.36, z + 4.54, 2.6, 0.09, 0.02, rgb('#c8352c'), Surf.metal)
+  signs.push({ text: 'RISHABH FOOD COURT', position: [x, 3.84, z + 4.57], yaw: 0, width: 5.3, height: 0.62, color: '#f4d64e' })
+  // Wash basin on the outside of the right-hand wall.
+  const wall = x + 6.62
+  solid.box(wall + 0.02, 0.92, z - 1.3, 0.03, 0.5, 0.64, white, Surf.metal)
+  solid.box(wall + 0.2, 0.86, z - 1.3, 0.38, 0.16, 0.56, white, Surf.metal, 0, { bottom: true })
+  solid.box(wall + 0.21, 1.021, z - 1.3, 0.28, 0.004, 0.44, steel, Surf.metal)
+  solid.cylinder(wall + 0.14, g, z - 1.3, 0.03, 0.03, 0.7, 6, steel, Surf.metal, false)
+  solid.box(wall + 0.1, 1.22, z - 1.3, 0.16, 0.035, 0.035, steel, Surf.metal, 0, { bottom: true })
+  for (const { kind, at: [dx, dz] } of shops['rishabh-food-court'].tables) {
+    if (kind === 'picnic') { picnicTable(solid, x + dx, z + dz); continue }
+    solid.cylinder(x + dx, g, z + dz, 0.24, 0.24, 0.03, 12, black, Surf.metal)
+    solid.cylinder(x + dx, g, z + dz, 0.035, 0.035, 0.95, 6, steel, Surf.metal, false)
+    solid.cylinder(x + dx, 1.1, z + dz, 0.42, 0.42, 0.035, 18, steel, Surf.metal)
+  }
+}
+
+/** Black mesh picnic table: a rounded top and two benches on bent tube frames, long side along x. */
+function picnicTable(solid: Mesher, x: number, z: number) {
+  const coat = rgb('#17181a'), mesh = rgb('#3b3e42'), g = 0.17
+  const board = (cz: number, y: number, w: number, d: number, r: number) => {
+    const rim: P2[] = [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sz], k) => [0, 1, 2, 3].map((i): P2 => {
+      const a = (k + i / 3) * Math.PI / 2
+      return [x + sx * (w / 2 - r) + Math.cos(a) * r, cz + sz * (d / 2 - r) + Math.sin(a) * r]
+    }))
+    rim.forEach((p, i) => {
+      const q = rim[(i + 1) % rim.length], l = Math.hypot(q[0] - p[0], q[1] - p[1])
+      solid.quad([p[0], y - 0.055, p[1]], [q[0], y - 0.055, q[1]], [q[0], y, q[1]], [p[0], y, p[1]], coat, Surf.metal, [(q[1] - p[1]) / l, 0, (p[0] - q[0]) / l])
+      solid.tri([x, y, cz], [p[0], y, p[1]], [q[0], y, q[1]], coat, Surf.metal, true)
+      solid.quad([x, y - 0.03, cz], [p[0], y - 0.03, p[1]], [q[0], y - 0.03, q[1]], [x, y - 0.03, cz], coat, Surf.metal, [0, -1, 0])
+    })
+    // The punched mesh, inside a plain rim.
+    const hw = w / 2 - 0.05, hd = d / 2 - 0.05, line = (x0: number, x1: number, z0: number, z1: number) => solid.quad([x0, y + 0.004, z0], [x1, y + 0.004, z0], [x1, y + 0.004, z1], [x0, y + 0.004, z1], mesh, Surf.metal, [0, 1, 0])
+    for (let k = 0, n = Math.round(hw * 2 / 0.06); k <= n; k++) { const at = x - hw + hw * 2 * k / n; line(at - 0.007, at + 0.007, cz - hd, cz + hd) }
+    for (let k = 0, n = Math.round(hd * 2 / 0.06); k <= n; k++) { const at = cz - hd + hd * 2 * k / n; line(x - hw, x + hw, at - 0.007, at + 0.007) }
+  }
+  board(z, 0.93, 1.3, 0.78, 0.1)
+  for (const s of [-1, 1]) board(z + s * 0.74, 0.62, 1.3, 0.27, 0.08)
+  solid.cylinder(x, 0.93, z, 0.035, 0.035, 0.008, 10, black, Surf.metal)
+  for (const e of [-0.42, 0.42]) {
+    for (const s of [-1, 1]) {
+      // One tube: down from the bench, along the ground, and up to the table.
+      const outer = z + s * 0.74, inner = z + s * 0.22
+      solid.cylinder(x + e, g + 0.12, outer, 0.026, 0.026, 0.28, 8, coat, Surf.metal, false)
+      solid.cylinder(x + e, g + 0.12, inner, 0.026, 0.026, 0.59, 8, coat, Surf.metal, false)
+      strut(solid, [x + e, g + 0.13, outer], [x + e, g + 0.03, outer - s * 0.1], 0.02, coat)
+      strut(solid, [x + e, g + 0.03, outer - s * 0.09], [x + e, g + 0.03, inner + s * 0.09], 0.022, coat)
+      strut(solid, [x + e, g + 0.03, inner + s * 0.1], [x + e, g + 0.13, inner], 0.02, coat)
+    }
+    solid.box(x + e, 0.5, z, 0.012, 0.1, 0.44, coat, Surf.metal)
+    strut(solid, [x + e, 0.55, z], [x + e * 0.35, 0.87, z], 0.013, coat)
+  }
+  solid.box(x, 0.54, z, 0.84, 0.025, 0.025, coat, Surf.metal)
+  solid.cylinder(x, 0.51, z, 0.035, 0.035, 0.08, 10, coat, Surf.metal)
+}
+
+/** A round table with a chair on either side. */
+function seatedTable(solid: Mesher, x: number, z: number, top: V3, chair: V3) {
+  solid.cylinder(x, 0.17, z, 0.04, 0.04, 0.71, 6, black, Surf.metal, false)
+  solid.cylinder(x, 0.87, z, 0.42, 0.42, 0.04, 14, top, Surf.metal)
+  for (const e of [-0.78, 0.78]) {
+    solid.box(x, 0.58, z + e, 0.42, 0.05, 0.42, chair, Surf.metal, 0, { bottom: true })
+    solid.box(x, 0.6, z + e * 1.25, 0.42, 0.45, 0.05, chair, Surf.metal)
+    for (const f of [-0.17, 0.17]) solid.box(x + f, 0.17, z + e, 0.04, 0.43, 0.36, chair, Surf.metal)
+  }
+}
+
+/** Ashwins: a white shop whose counter opens under a blue steel canopy. Drawn opening west; its yaw turns it to the hostel road. */
+export function ashwinsStore([x, z]: P2, sink: Sink) {
+  const { solid, signs } = sink, g = 0.17, west = x - 1.9, west90 = -Math.PI / 2, boardRed = rgb('#b3262b')
+  solid.box(x - 5.2, 0.12, z + 0.6, 12.6, 0.1, 9.4, rgb('#8b8478'), Surf.paving)
+  // Walls stand around a real opening, so the shelves can be seen from the forecourt.
+  solid.box(x + 2.05, g, z - 2.93, 7.9, 3.75, 0.14, white, Surf.plaster)
+  solid.box(x + 2.05, g, z + 2.93, 7.9, 3.75, 0.14, white, Surf.plaster)
+  solid.box(x + 5.93, g, z, 0.14, 3.75, 5.72, white, Surf.plaster)
+  solid.box(west + 0.07, g + 2.45, z, 0.14, 1.3, 5.72, white, Surf.plaster, 0, { bottom: true })
+  for (const e of [-2.6, 2.6]) solid.box(west + 0.07, g, z + e, 0.14, 2.45, 0.52, white, Surf.plaster)
+  solid.box(x + 2.05, 3.32, z, 7.7, 0.12, 5.8, concrete, Surf.concrete, 0, { bottom: true })
+  // Laid 3 cm above the forecourt paving that runs under it. At the same height the two flicker.
+  solid.box(x + 2.05, g, z, 7.7, 0.08, 5.7, pale, Surf.step)
+  for (const s of [-1, 1]) solid.box(x + 2.05, 3.92, z + s * 2.93, 8, 0.07, 0.22, pale, Surf.concrete)
+  for (const e of [west + 0.07, x + 5.93]) solid.box(e, 3.92, z, 0.22, 0.07, 5.72, pale, Surf.concrete)
+  solid.box(x + 2.05, g, z + 3.02, 7.9, 0.34, 0.05, pale, Surf.concrete)
+  // Shelves, the drinks fridge and the glass counter.
+  for (let r = 0; r < 5; r++) {
+    solid.box(x + 1.7, 0.55 + r * 0.46, z, 0.4, 0.04, 5.2, rgb('#8d6a48'), Surf.wood, 0, { bottom: true })
+    for (let k = 0; k < 18; k++) solid.box(x + 1.66, 0.59 + r * 0.46, z - 2.45 + k * 0.288, 0.24, 0.2 + ((k * 3 + r) % 4) * 0.045, 0.21, [red, yellow, green, white, shopBlue, rgb('#d9772b')][(k * 5 + r * 2) % 6], Surf.metal)
+  }
+  solid.box(x + 1.95, g, z, 0.06, 2.9, 5.5, pale, Surf.plaster)
+  solid.box(west + 0.75, g, z - 1.95, 0.62, 1.9, 0.72, boardRed, Surf.metal)
+  solid.box(west + 0.43, 0.42, z - 1.95, 0.03, 1.4, 0.58, rgb('#dfe9ee'), Surf.glow)
+  solid.box(west + 0.7, g, z + 0.75, 0.55, 0.95, 3, rgb('#a8623a'), Surf.wood)
+  solid.box(west + 0.41, g + 0.2, z + 0.75, 0.03, 0.6, 2.8, rgb('#d9e4e6'), Surf.metal)
+  for (let k = 0; k < 9; k++) solid.box(west + 0.385, g + 0.24, z - 0.5 + k * 0.31, 0.02, 0.5, 0.24, [red, yellow, green, rgb('#d9772b')][k % 4], Surf.metal)
+  // Canopy: grey sheet on blue steel trusses over the forecourt.
+  const c0 = x - 6.1, c1 = west, eave = 2.95
+  solid.box((c0 + c1) / 2, eave + 0.12, z, c1 - c0, 0.05, 6.2, rgb('#9aa3a8'), Surf.metal, 0, { bottom: true })
+  for (let k = 0; k <= 15; k++) solid.box((c0 + c1) / 2, eave + 0.17, z - 3.05 + k * 0.4067, c1 - c0, 0.045, 0.08, rgb('#aab3b8'), Surf.metal)
+  // Frames at the two sides only: one in the middle would stand in front of the name.
+  for (const e of [-2.95, 2.95]) {
+    solid.box(c0 + 0.15, g, z + e, 0.11, eave - g + 0.06, 0.11, shopBlue, Surf.metal)
+    solid.box((c0 + c1) / 2, eave + 0.04, z + e, c1 - c0, 0.07, 0.07, shopBlue, Surf.metal, 0, { bottom: true })
+    solid.box((c0 + c1) / 2, eave - 0.36, z + e, c1 - c0, 0.05, 0.05, shopBlue, Surf.metal, 0, { bottom: true })
+    for (let k = 0; k < 6; k++) { const a = c0 + (c1 - c0) * k / 6, b = c0 + (c1 - c0) * (k + 1) / 6; strut(solid, [a, k % 2 ? eave + 0.05 : eave - 0.34, z + e], [b, k % 2 ? eave - 0.34 : eave + 0.05, z + e], 0.02, shopBlue) }
+  }
+  for (const [dx, dz] of [[-4, -1.5], [-4, 1.5], [-0.9, 0]]) solid.box(x + dx, 2.78, z + dz, 0.05, 0.05, 1.2, rgb('#f4f7ff'), Surf.glow, 0, { bottom: true })
+  // One red board over the shopfront.
+  solid.box(west - 0.04, 2.64, z, 0.06, 0.5, 4.4, boardRed, Surf.metal)
+  signs.push({ text: 'ASHWINS', position: [west - 0.08, 2.89, z], yaw: west90, width: 2.2, height: 0.4, color: '#ffffff' })
+  // Red plastic chairs around small tables.
+  for (const { at: [dx, dz] } of shops['ashwins-store'].tables) seatedTable(solid, x + dx, z + dz, white, boardRed)
 }
 
 export function openAirTheatre(center: P2, radius: number, sink: Sink) {
@@ -204,6 +401,12 @@ export function kerbs(roads: P2[][][], painted: (x: number, z: number) => boolea
       run += l
     }
   }
+}
+
+/** Tube lights under the shop roofs, for the night light map: offsets from each shop's position. */
+export const shopLights: Record<string, P2[]> = {
+  'rishabh-food-court': [[-4, 1.6], [0, 1.6], [4, 1.6], [-3, -2.2], [3, -2.2]],
+  'ashwins-store': [[-4, -1.2], [-4, 1.2], [-0.9, 0]],
 }
 
 export interface LampPoint { x: number; z: number; yaw: number; tall: boolean }

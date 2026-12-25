@@ -186,9 +186,12 @@ for (let i = 0; i < 30000 && plants.length < surroundings + 3200; i++) {
   if (crowded(x, z, crown, 0.3)) continue
   insert({ x, z, height, crown, yaw: 0, species: S[roll < 0.5 ? 'pungan' : 'neem'] })
 }
-// The library and cafe are not in the mapped footprints, so nothing kept their floors clear.
-const library = scenic('central-library'), cafe = scenic('metro-cafe')
-const indoors = ({ x, z, height }) => height > 0.9 && ([[library, -23, 23, -15, 23], [cafe, -8, 8, -5, 8]].some(([[cx, cz], x0, x1, z0, z1]) => x > cx + x0 && x < cx + x1 && z > cz + z0 && z < cz + z1))
+// The library, cafe and shops are not in the mapped footprints, so nothing kept their floors clear.
+const floors = [['central-library', -23, 23, -15, 23], ['metro-cafe', -8, 8, -5, 13.5], ['rishabh-food-court', -7.6, 7.6, -5.4, 15.5], ['ashwins-store', -15, 7.5, -4.2, 6]].map(([id, ...box]) => {
+  const { position, model } = campus.scenicSpots.find((s) => s.id === id)
+  return [position, Math.cos(model.yaw), Math.sin(model.yaw), ...box]
+})
+const indoors = ({ x, z, height }) => height > 0.9 && floors.some(([[cx, cz], c, s, x0, x1, z0, z1]) => { const lx = (x - cx) * c - (z - cz) * s, lz = (x - cx) * s + (z - cz) * c; return lx > x0 && lx < x1 && lz > z0 && lz < z1 })
 const standing = plants.filter((p) => !indoors(p))
 const bin = new Int16Array(standing.length * 6)
 standing.forEach((p, i) => bin.set([p.x * 10, p.z * 10, p.height * 100, p.crown * 100, p.yaw * 1000, p.species].map(Math.round), i * 6))
@@ -210,7 +213,7 @@ const cover = svg(`<defs><filter id="s"><feGaussianBlur stdDeviation="1.3"/></fi
   <path d="${pathOf([[boundary]])}" fill="#1c0800" filter="url(#w)"/>
   <path d="${pathOf(verge)}" fill="#b01000" filter="url(#s)"/>
   <path d="${pathOf(lawnPolys)}" fill="#ff0000" filter="url(#s)"/>
-  <path d="${pathOf(extras.soil.map((r) => [close(r)]))}" fill="#00ff00" filter="url(#w)"/>
+  <path d="${pathOf([...extras.soil, ...extras.trodden].map((r) => [close(r)]))}" fill="#00ff00" filter="url(#w)"/>
   <path d="${pathOf(allFootprints)}" fill="#404000" stroke="#404060" stroke-width="3" filter="url(#s)"/>
   <path d="${pathOf([[close(extras.plaza)]])}" fill="#0000ff"/>
   <path d="${pathOf([...roads, ...paths, ...landscape.surfaces.filter((s) => s.kind !== 'lawn' && s.kind !== 'kerb').flatMap((s) => s.polygons), ...landscape.park.paths, ...(campus.dividedRoad?.sidewalk ?? [])])}" fill="#000050"/>

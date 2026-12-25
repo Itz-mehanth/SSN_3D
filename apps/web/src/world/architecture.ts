@@ -55,6 +55,13 @@ function offset(ring: P2[], amount: number): P2[] {
   }
   return [...out, out[0]]
 }
+function crossesItself(ring: P2[]) {
+  const side = (a: P2, b: P2, p: P2) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+  return ring.slice(1).some((b, i) => ring.slice(i + 3).some((d, k) => {
+    const a = ring[i], c = ring[i + 2 + k]
+    return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+  }))
+}
 const norm = (x: number, z: number): P2 => { const l = Math.hypot(x, z) || 1; return [x / l, z / l] }
 
 interface Wall { a: P2; u: P2; n: P2; length: number; outer: boolean }
@@ -239,7 +246,8 @@ export function raise(building: StyledBuilding, solid: Mesher, glass: Mesher, si
       }
       if (isFront && building.name && polygon === building.polygons[0]) {
         const width = Math.min(w.length * 0.72, building.name.length * 0.62)
-        const y = style === 'auditorium' || style === 'hall' ? ground + height * 0.72 : style === 'cdc' ? top + 0.42 : floors > 1 ? ground + storey - 0.62 + (style === 'academic' ? 0.55 : 0) : top + 0.45
+        // Academic lettering stands clear above the first-floor ledge, which otherwise hides it from the ground.
+        const y = style === 'auditorium' || style === 'hall' ? ground + height * 0.72 : style === 'cdc' ? top + 0.42 : floors > 1 ? ground + storey - 0.62 + (style === 'academic' ? 0.95 : 0) : top + 0.45
         const p = b.at(w, w.length * (style === 'academic' ? 0.3 : 0.5), y, style === 'academic' ? 0.06 : 0.1)
         signs.push({ text: building.name, position: p, yaw: Math.atan2(w.n[0], w.n[1]), width: Math.max(6, width), height: 0.62, color: style === 'hostel' ? '#1b76b8' : '#1e2a44' })
       }
@@ -260,22 +268,25 @@ export function raise(building: StyledBuilding, solid: Mesher, glass: Mesher, si
     // ---------------------------------------------------------------- roof
     const outer = tidy(orient(polygon[0], true))
     if (style === 'tile') {
-      const eave = offset(outer, 0.85)
-      // Take the deepest slope whose ridge line keeps every edge running the same way as its wall.
-      const sound = (ring: P2[]) => signedArea(ring) > 0 && ring.slice(1).every((p, i) => (p[0] - ring[i][0]) * (outer[i + 1][0] - outer[i][0]) + (p[1] - ring[i][1]) * (outer[i + 1][1] - outer[i][1]) > 0)
-      const shrink = [3.4, 2.6, 1.9, 1.2, 0.6].find((s) => sound(offset(outer, -s))) ?? 0.6
-      const inner = offset(outer, -shrink), rise = shrink * 0.62
-      const valid = sound(inner)
-      const crest = valid ? inner : outer
-      for (let i = 1; i < outer.length; i++) {
-        const [a, c, d, e] = [eave[i - 1], eave[i], crest[i], crest[i - 1]], l = Math.hypot(c[0] - a[0], c[1] - a[1])
-        const low = top - 0.2, high = top + (valid ? rise : 0.35)
-        solid.quad([a[0], low, a[1]], [c[0], low, c[1]], [d[0], high, d[1]], [e[0], high, e[1]], clay, Surf.tile, undefined, [0.9, 0.9, 1, 1], [0, 0, l, Math.hypot(shrink + 0.85, rise)])
-        const n = norm(c[1] - a[1], a[0] - c[0])
-        solid.quad([a[0], low - 0.2, a[1]], [c[0], low - 0.2, c[1]], [c[0], low, c[1]], [a[0], low, a[1]], brown, Surf.wood, [n[0], 0, n[1]])
-        solid.quad([a[0], low - 0.2, a[1]], [c[0], low - 0.2, c[1]], [outer[i][0], low - 0.2, outer[i][1]], [outer[i - 1][0], low - 0.2, outer[i - 1][1]], warm, Surf.plaster, [0, -1, 0], [0.55, 0.55, 0.45, 0.45])
-      }
-      cap(solid, [crest, ...polygon.slice(1)], top + (valid ? rise : 0.35), polygon.length > 1 || valid ? rgb('#94442e') : clay, Surf.tile, 0.95)
+      // Courtyard rings run the other way round, so the same steps slope the roof down into them.
+      const rings = [outer, ...polygon.slice(1).map((h) => tidy(orient(h, false)))]
+      // Take the deepest slope whose ridge line keeps every edge running the same way as its wall and never crosses itself.
+      const sound = (ring: P2[], wall: P2[]) => signedArea(ring) * signedArea(wall) > 0 && !crossesItself(ring) && ring.slice(1).every((p, i) => (p[0] - ring[i][0]) * (wall[i + 1][0] - wall[i][0]) + (p[1] - ring[i][1]) * (wall[i + 1][1] - wall[i][1]) > 0)
+      const shrink = [3.4, 2.6, 1.9, 1.2, 0.6].find((s) => rings.every((ring) => sound(offset(ring, -s), ring)))
+      const crests = rings.map((ring) => shrink ? offset(ring, -shrink) : ring)
+      const low = top - 0.2, high = top + (shrink ? shrink * 0.62 : 0.35), run = Math.hypot((shrink ?? 0) + 0.85, high - low)
+      rings.forEach((ring, k) => {
+        const eave = offset(ring, 0.85), crest = crests[k]
+        for (let i = 1; i < ring.length; i++) {
+          const [a, c, d, e] = [eave[i - 1], eave[i], crest[i], crest[i - 1]], l = Math.hypot(c[0] - a[0], c[1] - a[1])
+          const n = norm(c[1] - a[1], a[0] - c[0]), lean = (high - low) / run, up = ((shrink ?? 0) + 0.85) / run
+          // The slope is told which way is out. Left to its corner order it faces indoors and is never drawn.
+          solid.quad([a[0], low, a[1]], [c[0], low, c[1]], [d[0], high, d[1]], [e[0], high, e[1]], clay, Surf.tile, [n[0] * lean, up, n[1] * lean], [0.9, 0.9, 1, 1], [0, 0, l, run])
+          solid.quad([a[0], low - 0.2, a[1]], [c[0], low - 0.2, c[1]], [c[0], low, c[1]], [a[0], low, a[1]], brown, Surf.wood, [n[0], 0, n[1]])
+          solid.quad([a[0], low - 0.2, a[1]], [c[0], low - 0.2, c[1]], [ring[i][0], low - 0.2, ring[i][1]], [ring[i - 1][0], low - 0.2, ring[i - 1][1]], warm, Surf.plaster, [0, -1, 0], [0.55, 0.55, 0.45, 0.45])
+        }
+      })
+      cap(solid, crests, high, shrink ? rgb('#94442e') : clay, Surf.tile, 0.95)
       continue
     }
     const flat: Polygon = [outer, ...polygon.slice(1).map((h) => tidy(orient(h, false)))]

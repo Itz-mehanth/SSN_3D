@@ -7,6 +7,7 @@ Read [`TODO.md`](TODO.md) first for the current prioritized contributor/Codex ba
 - Ground campus work in verified coordinates, footprints, authorized references, and documented dimensions. Label estimates, unknowns, and synthetic fixtures visibly.
 - Treat visual quality as a deliverable. Review actual browser captures and use real references for campus architecture and landscape.
 - Keep local builds deterministic and offline-capable after dependency installation. Pin the toolchain and retain source, inputs, seeds where applicable, and actual artifact hashes.
+- When adding anything people can walk up to (furniture, stalls, posts, shopkeepers), follow [`.agents/skills/add-campus-item/SKILL.md`](.agents/skills/add-campus-item/SKILL.md): decide what is solid, what visitors can do with it, and check both.
 - Preserve stable IDs for buildings, landmarks, routes, materials, colliders, and zones. Build separate assets instead of a monolithic campus mesh.
 - Use models, imagery, and textures with appropriate rights. Keep private references out of published outputs and avoid proprietary map extraction and fabricated reference imagery.
 - Validate a single asset and then the reference-grounded pilot before expanding. Include scale, runtime and visual checks in the phase gates.

@@ -196,6 +196,34 @@ export function generateMetroCafeSculta() {
   return lines.join('\n') + '\n'
 }
 
+export function generateRishabhFoodCourtSculta() {
+  const blue = 'mat("blue_steel",color=(0.12,0.36,0.66),metallic=0.4,roughness=0.5)', sheet = 'mat("cream_sheet",color=(0.80,0.78,0.72),metallic=0.3,roughness=0.6)'
+  return [
+    '# SSN Rishabh Food Court. Estimated from a public map pin, the roof seen from above and visitor photos.',
+    'units("m")',
+    `rfc_back = box(13.2,0.12,2.9,z0=0) | move(0,4.44,0) | ${blue}`,
+    ...[-6.54, 6.54].map((x, i) => `rfc_side_${i} = box(0.12,4.2,2.9,z0=0) | move(${x},2.4,0) | ${blue}`),
+    'rfc_counter = box(12.6,0.6,1.0,z0=0) | move(0,-0.1,0) | mat("cream_tile",color=(0.85,0.80,0.70),roughness=0.7)',
+    'rfc_counter_top = box(12.8,0.8,0.06,z0=1.0) | move(0,-0.1,0) | mat("granite",color=(0.10,0.10,0.11),roughness=0.3)',
+    'rfc_menu = box(12.6,0.1,0.95,z0=2.0) | move(0,0.2,0) | mat("menu_blue",color=(0.10,0.13,0.38),roughness=0.6)',
+    `rfc_roof = box(13.8,9.4,0.1,z0=3.05) | ${sheet}`,
+    ...[-6.6, -2.2, 2.2, 6.6].map((x, i) => `rfc_post_${i} = box(0.12,0.12,3.05,z0=0) | move(${x},-4.4,0) | ${blue}`),
+    'rfc_sign = box(5.2,0.1,1.7,z0=3.2) | move(0,-4.5,0) | mat("menu_blue",color=(0.10,0.13,0.38),roughness=0.6)',
+  ].join('\n') + '\n'
+}
+
+export function generateAshwinsStoreSculta() {
+  const blue = 'mat("blue_steel",color=(0.12,0.36,0.66),metallic=0.4,roughness=0.5)'
+  return [
+    '# SSN Ashwins Store. Estimated from a public map pin, the roof seen from above and 2017 visitor photos.',
+    'units("m")',
+    'ash_block = box(7.9,6.0,3.7,z0=0) | move(2.05,0,0) | mat("white_plaster",color=(0.90,0.89,0.86),roughness=0.85)',
+    'ash_opening = box(0.1,4.8,2.3,z0=0.1) | move(-1.95,0,0) | mat("shop_dark",color=(0.14,0.13,0.12),roughness=0.8)',
+    'ash_canopy = box(4.3,6.2,0.08,z0=3.0) | move(-3.95,0,0) | mat("grey_sheet",color=(0.62,0.65,0.67),metallic=0.4,roughness=0.55)',
+    ...[-2.9, 2.9].map((y, i) => `ash_post_${i} = box(0.12,0.12,3.0,z0=0) | move(-5.9,${y},0) | ${blue}`),
+  ].join('\n') + '\n'
+}
+
 function toScultaRing(ring, cx, cz) {
   const pts = ring.slice(0, -1).map(([x, z]) => [x - cx, -(z - cz)])
   const closed = [...pts, pts[0]]

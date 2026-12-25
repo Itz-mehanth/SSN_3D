@@ -68,7 +68,7 @@ export function ExploreHud({ data, drive, places, near, controls, input, sound, 
   const car = !walking && (!drive.vehicle || drive.vehicle === 'car')
   const thing = rideName(walking ? drive.interactionVehicle : drive.vehicle, drive.body)
   const riding = Boolean(drive.riding), lift = walking && drive.lift ? company?.lift : undefined, riders = company?.riders ?? []
-  const prompt = !drive.canEnter || drive.doorMoving ? null : lift ? `Get in ${lift.name}’s ${lift.thing}` : walking && !drive.interactionVehicle ? null : walking ? (drive.interactionVehicle === 'car' ? `Get in the ${thing}` : `Ride the ${thing}`) : (car ? 'Get out' : 'Get off')
+  const prompt = !drive.canEnter || drive.doorMoving ? null : drive.seat ? (drive.seat === 'free' ? 'Sit down' : 'Stand up') : lift ? `Get in ${lift.name}’s ${lift.thing}` : walking && !drive.interactionVehicle ? null : walking ? (drive.interactionVehicle === 'car' ? `Get in the ${thing}` : `Ride the ${thing}`) : (car ? 'Get out' : 'Get off')
   return (
     <div className="hud" data-input={input} data-mode={walking ? 'walk' : 'drive'} inert={blocked}>
       <div className="hud-top">
@@ -153,10 +153,10 @@ export function BigMap({ data, drive, places, target, onPick, onTravel, onClose 
 }
 
 const sets: { title: string; rows: [string[], string][] }[] = [
-  { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Get in or ride something nearby, or join someone who has stopped for you'], [['T'], 'Talk to someone'], [['F'], 'Punch, also other players'], [['B'], 'Wave, dance and other gestures']] },
+  { title: 'On foot', rows: [[['W', 'A', 'S', 'D'], 'Move, or use the arrow keys'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['E'], 'Sit on a chair or bench, get in or ride something nearby, or join someone who has stopped for you'], [['T'], 'Talk to someone'], [['F'], 'Punch, also other players'], [['B'], 'Wave, dance and other gestures']] },
   { title: 'Driving and riding', rows: [[['W'], 'Go'], [['S'], 'Brake, then reverse. It works on two wheels too'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake, or brake on two wheels'], [['G'], 'Horn or bell'], [['Q'], 'Next radio station'], [['I'], 'Motorcycle engine on or off'], [['E'], 'Get out, also as a passenger']] },
   { title: 'Anywhere', rows: [[['Drag'], 'Look around'], [['Scroll'], 'Move the camera closer or away'], [['C'], 'Change camera'], [['V'], 'Save a clip of what just happened'], [['J'], 'Start or stop a job'], [['M'], 'Map'], [['N'], 'Sound on or off'], [['Enter'], 'Chat with people nearby'], [['R'], 'Go back to the start'], [['H'], 'These controls'], [['Esc'], 'Close, or open the menu']] },
-  { title: 'Game controller', rows: [[['Left stick'], 'Move or steer'], [['Right stick'], 'Look around'], [['RT', 'LT'], 'Go and brake'], [['A'], 'Jump, or brake'], [['B'], 'Handbrake'], [['X'], 'Horn'], [['Y'], 'Get in or out'], [['RB'], 'Change camera']] },
+  { title: 'Game controller', rows: [[['Left stick'], 'Move or steer'], [['Right stick'], 'Look around'], [['RT', 'LT'], 'Go and brake'], [['A'], 'Jump, or brake'], [['B'], 'Handbrake'], [['X'], 'Horn'], [['Y'], 'Get in or out, sit or stand'], [['RB'], 'Change camera']] },
 ]
 export function ControlsList({ touch }: { touch: boolean }) {
   return <div className="menu-controls">
