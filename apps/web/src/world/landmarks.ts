@@ -49,13 +49,13 @@ export function clockTower([x, z]: P2, sink: Sink) {
     const a = i / 48 * TAU, b = (i + 1) / 48 * TAU, m = (a + b) / 2, r = 6.05
     solid.quad([x + Math.cos(a) * r, top, z + Math.sin(a) * r], [x + Math.cos(b) * r, top, z + Math.sin(b) * r], [x + Math.cos(b) * r, top + 0.36, z + Math.sin(b) * r], [x + Math.cos(a) * r, top + 0.36, z + Math.sin(a) * r], rgb('#4a4c4d'), Surf.concrete, [-Math.cos(m), 0, -Math.sin(m)])
   }
-  for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, b = (i + 1) / 48 * TAU, y = top + 0.08; solid.quad([x, y, z], [x + Math.cos(a) * 6.05, y, z + Math.sin(a) * 6.05], [x + Math.cos(b) * 6.05, y, z + Math.sin(b) * 6.05], [x, y, z], rgb('#46565a'), Surf.metal, [0, 1, 0], undefined, [0, 0, 0, 0]) }
+  for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, b = (i + 1) / 48 * TAU, y = top + 0.08; solid.quad([x, y, z], [x + Math.cos(a) * 6.05, y, z + Math.sin(a) * 6.05], [x + Math.cos(b) * 6.05, y, z + Math.sin(b) * 6.05], [x, y, z], rgb('#5d7869'), Surf.metal, [0, 1, 0], undefined, [0, 0, 0, 0]) }
   // Planter under the tower, with frangipani and red-leaved shrubs between the legs.
   solid.cylinder(x, top, z, 2, 2, 0.5, 24, rgb('#3f4142'), Surf.brick)
 
-  const shaft = 21, half = 0.8, face = 1.36, back = 0.9, facing = 0.155, render = rgb('#87847d'), foot = rgb('#9b958a'), tile = rgb('#4b4d4e')
+  const shaft = 17, half = 0.95, face = 1.56, back = 1.05, facing = 0.155, render = rgb('#87847d'), foot = rgb('#9b958a'), tile = rgb('#4b4d4e')
   // Outside of a leg from the tip of the foot up to where the slab stands straight: distance from the axis, height.
-  const leg: P2[] = [[4.6, 0.62], [3.9, 0.8], [3.3, 1.02], [2.75, 1.33], [2.28, 1.78], [1.92, 2.36], [1.66, 3.02], [1.48, 3.7], [1.39, 4.3], [face, 4.8]]
+  const leg: P2[] = [[4.8, 0.62], [4.1, 0.8], [3.5, 1.02], [2.95, 1.33], [2.48, 1.78], [2.12, 2.36], [1.86, 3.02], [1.68, 3.7], [1.59, 4.3], [face, 4.8]]
   const thick = leg.map((_, i) => 0.34 + (face - back - 0.34) * i / (leg.length - 1))
   const under = leg.map((p, i): P2 => {
     const a = leg[Math.max(0, i - 1)], b = leg[Math.min(leg.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -73,9 +73,9 @@ export function clockTower([x, z]: P2, sink: Sink) {
       slope(under[i - 1], under[i], -1, render)
       for (const e of [-half, half]) solid.quad(at(leg[i - 1][0], leg[i - 1][1], e), at(leg[i][0], leg[i][1], e), at(under[i][0], under[i][1], e), at(under[i - 1][0], under[i - 1][1], e), render, Surf.concrete, dir(0, 0, Math.sign(e)))
     }
-    solid.quad(at(4.6, 0.28, -half), at(4.6, 0.28, half), at(4.6, 0.62, half), at(4.6, 0.62, -half), render, Surf.concrete, dir(1, 0, 0))
+    solid.quad(at(4.8, 0.28, -half), at(4.8, 0.28, half), at(4.8, 0.62, half), at(4.8, 0.62, -half), render, Surf.concrete, dir(1, 0, 0))
     // The dark tiled block each foot rests on.
-    const [bx, , bz] = at(4.22, 0, 0)
+    const [bx, , bz] = at(4.42, 0, 0)
     solid.box(bx, top, bz, 0.72, 0.34, half * 2 - 0.06, tile, Surf.brick, -turn)
     // The straight part, in lifts so the light grades up it.
     for (let k = 0; k < 8; k++) {
@@ -85,14 +85,15 @@ export function clockTower([x, z]: P2, sink: Sink) {
     }
     solid.quad(at(back, shaft, -half), at(face, shaft, -half), at(face, shaft, half), at(back, shaft, half), render, Surf.concrete, [0, 1, 0])
     // Concrete ties close the corner slot in three places and just under the top. The rest is open.
-    const corner = (y: number, h: number, w: number, color: V3, surf: typeof Surf.concrete | typeof Surf.glow | typeof Surf.metal) => { const [cx, , cz] = at(0.85, 0, 0.85); solid.box(cx, top + y, cz, w, h, w, color, surf, -turn, { bottom: true }) }
-    for (const y of [3.7, 9.2, 15.8]) corner(y, 0.55, 0.13, render, Surf.concrete)
+    const corner = (y: number, h: number, w: number, color: V3, surf: typeof Surf.concrete | typeof Surf.glow | typeof Surf.metal) => { const [cx, , cz] = at(1, 0, 1); solid.box(cx, top + y, cz, w, h, w, color, surf, -turn, { bottom: true }) }
+    for (const y of [3.7, 7.9, 12.6]) corner(y, 0.55, 0.13, render, Surf.concrete)
     corner(shaft - 0.6, 0.55, 0.11, render, Surf.concrete)
     // Behind the slot at the top, the blue light seen at night.
     corner(shaft - 3, 2.4, 0.09, rgb('#4f86e0'), Surf.glow)
     // Clock: four bars and two open hands straight on the concrete, as they stand in the close-up.
-    const bar = (cx: number, cy: number, angle: number, length: number, width: number, depth: number) => {
-      const s = Math.sin(angle), c = Math.cos(angle), y = shaft - 1.2
+    const bar = (x0: number, y0: number, angle: number, long0: number, wide0: number, depth: number) => {
+      const big = 1.18, cx = x0 * big, cy = y0 * big, length = long0 * big, width = wide0 * big
+      const s = Math.sin(angle), c = Math.cos(angle), y = shaft - 1.4
       const q = (l: number, w: number, o: number) => at(face + o, y + cy + l * c - w * s, cx + l * s + w * c)
       const l = length / 2, w = width / 2, ends: P2[] = [[-l, -w], [l, -w], [l, w], [-l, w]]
       solid.quad(q(-l, -w, depth), q(l, -w, depth), q(l, w, depth), q(-l, w, depth), black, Surf.metal, dir(1, 0, 0))

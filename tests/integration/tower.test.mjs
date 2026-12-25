@@ -20,7 +20,7 @@ test('the clock tower stands inside its pool, and its steps can be climbed', asy
     // Walkers are kept outside `poolEdge`, so nothing they could walk into may reach past it.
     if (position[i + 1] > top + 0.01) assert.ok(Math.hypot(position[i], position[i + 2]) < poolEdge, `something at height ${position[i + 1].toFixed(2)} reaches past the pool`)
   }
-  assert.ok(highest > top + 20 && highest < 32, 'the aerial camera counts on nothing above 32 m')
+  assert.ok(highest > top + 16 && highest < 32, 'the aerial camera counts on nothing above 32 m')
   for (let i = 1; i < terraceRadii.length; i++) {
     assert.ok(terraceRadii[i - 1] - terraceRadii[i] > 0.35, 'a step is too narrow to stand on')
     assert.ok(terraceHeight(i) - terraceHeight(i - 1) < 0.35, 'a step is too high to climb')
