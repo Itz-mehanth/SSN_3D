@@ -166,7 +166,8 @@ New named facilities must not receive invented exterior geometry. Require identi
 | New sports complex | [Official NSS report, p.16](https://www.ssn.edu.in/wp-content/uploads/2025/02/3.6.2_Evidence_4.pdf#page=16), geotagged interior at 12.75343, 80.194655 (2023-06-21) | Hold exterior |
 | Old sports complex | [Official sports facilities](https://www.ssn.edu.in/infrastructure-sports-annexes/) | Hold pending identified exterior |
 | Gym | [Official facilities gallery](https://www.ssn.edu.in/gallery/facilities/) | Hold pending exterior and location |
-| Rishabh Food Court / Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
+| Rishabh Food Court | Public map pin 12.7512534, 80.1950824; roof visible from above; signed exterior in visitors' photos (2023 to 2025) | Built, estimated size |
+| Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
 | Open-air theatre | Exterior and footprint not yet verified | Hold |
 
 [2023 campus brochure, p.44](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=44) provides campus context, not sufficient identification of individual missing structures.
@@ -216,3 +217,9 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Fixed: the clock tower's red ring and the fountain's paving flickered from the air. The aerial camera's near plane sat at 1 m, too coarse for paving 4 to 5 cm above the lawn; it now rises with the camera.
 - Fixed: all 13 tiled roofs (hostel blocks, guest house, PG mess, villas, School of Management) looked open from the air. Their slopes were built facing indoors, so they were never drawn. The School's courtyard edge was missing too.
 - Lettering on academic blocks sits 40 cm higher, because the first-floor ledge hid its lower half from the ground.
+
+## Rishabh Food Court (24 December 2026)
+
+- Added Rishabh Food Court, with a name pin on the opening view. Sources and guesses are listed in [World](WORLD.md).
+- Tables, chairs, benches, posts and the basin at Metro Cafe and Rishabh are solid, and their 24 seats can be sat on (`E`). They are listed once, in `apps/web/src/world/shops.ts`.
+- Not checked: nothing was measured on site, and how sitting looks to a second online player. A current photo of each side is needed. The AR model has not been rebuilt, so it does not show the food court yet.

@@ -16,6 +16,8 @@ import type { MultiplayerManager } from './multiplayer/network'
 import type { MovementState } from './multiplayer/types'
 import { advance, benchPlace, BOARDING_SPEED } from './multiplayer/riding'
 import { seated as seatedPose } from './multiplayer/remote-players'
+import { chairHeight } from './rider-pose'
+import { furnish, type Seat } from './world/shops'
 import { InVehicle } from './in-vehicle'
 import { asRide, rides, type RideId } from './rides'
 import { driveRig, useRide } from './vehicle-models'
@@ -60,6 +62,8 @@ export interface DriveReport {
   rideables?: { id: RideableKind; position: Point }[]
   airborne?: boolean
   doorMoving?: boolean
+  /** A free chair or bench within reach, or the one being sat on. */
+  seat?: 'free' | 'taken'
   speed: number
   distance: number
   position: Point | null
@@ -117,14 +121,17 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const smoothTarget = useMemo(() => new Vector3(), [])
   const playerGroup = useRef<Group>(null)
   useEffect(() => () => aimBeam(null), [])
+  const shopFittings = useMemo(() => furnish(data.scenicSpots), [data])
   const fits = useMemo(() => makeDriveArea(data.boundary.ring, [
+    ...shopFittings.solids,
     ...(data.dividedRoad?.median ?? []),
     ...(data.landscape.pedestrianOnly ?? []),
     ...data.buildings.flatMap(({ polygons }) => polygons), ...(data.solid ?? []),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map(ring => [ring])),
   ],
-    data.trunks ?? []), [data])
-  const walkFits = useMemo(() => makeWalkArea(data.boundary.ring, [
+    data.trunks ?? []), [data, shopFittings])
+  /** Walls and trunks. Furniture is left out, because the camera can look over it. */
+  const wallFits = useMemo(() => makeWalkArea(data.boundary.ring, [
     ...(data.dividedRoad?.median ?? []),
     ...data.buildings.flatMap(({ polygons }) => polygons), ...(data.solid ?? []),
     ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
@@ -141,6 +148,10 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons),
   ], data.trunks ?? []), [data])
+  const walkFits = useMemo(() => {
+    const furniture = makeWalkArea(data.boundary.ring, shopFittings.solids)
+    return (x: number, z: number) => wallFits(x, z) && furniture(x, z)
+  }, [data, wallFits, shopFittings])
   /** Long bodies are checked at several points along their length. */
   const fitsRide = (pose: Pick<DriveState, 'x' | 'z' | 'yaw'>, body: RideId) => {
     const reach = Math.max(0, rides[body].length / 2 - 1.9), count = Math.ceil(reach / 1.5)
@@ -160,6 +171,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const walkHeading = useRef(0)
   const walked = useRef(0)
   const jump = useRef({height:0,velocity:0,held:false})
+  /** Sitting down, sitting, or getting up: `t` runs from 0 on foot to 1 on the seat. */
+  const sitting = useRef<{ seat: Seat; stand: { x: number; z: number; yaw: number }; t: number; leaving: boolean; x: number; z: number } | null>(null)
   const transition = useRef<{ vehicle: VehicleId; entering: boolean; elapsed: number; side: number; x: number; z: number } | null>(null)
   const rideHeight = useMemo(() => {
     const elevations = { asphalt: 0.19, paving: 0.205, grooved: 0.215, kerb: 0.19, lawn: 0.17 }
@@ -175,14 +188,14 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const walkHeight = useMemo(() => {
     const tower=data.scenicSpots.find(s=>s.id==='clock-tower')
     const radii=[27,26.35,25.7,25.05,24.4,23.75,20.8,20.15,19.5,18.85,18.2,17.55,14.5,13.85,13.2,12.55,11.9,11.25]
-    const landingHeight = makeRideHeight(data.landscape.walkLandings ?? [], [])
+    const landingHeight = makeRideHeight([...(data.landscape.walkLandings ?? []), ...shopFittings.floors], [])
     return (x:number,z:number) => {
       const radius=tower?Math.hypot(x-tower.position[0],z-tower.position[1]):Infinity
       let height=Math.max(rideHeight(x,z),landingHeight(x,z))
       radii.forEach((r,i)=>{if(radius<=r)height=Math.max(height,.17+(i===0?.18:.34+(i-1)*.16))})
       return height
     }
-  }, [data.scenicSpots,data.landscape.walkLandings,rideHeight])
+  }, [data.scenicSpots,data.landscape.walkLandings,rideHeight,shopFittings])
   const parkingAnchor = useMemo(() => {
     const [x, z] = data.pilot.center
     return findDriveSpawn(data.driveRoads, [x - 65, z - 73], fits, 'way/384463571')
@@ -267,6 +280,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       }
     }
     transition.current = null
+    sitting.current = null
     walked.current = 0
     jump.current = {height:0,velocity:0,held:false}
     lastInteract.current = controls.current.interact ?? 0
@@ -440,13 +454,39 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       }
       if (over) { multiplayer.tell(over); climbOut() }
     } else host.current = null
-    const lift = walking.current && jump.current.height === 0 && !transition.current ? nearestLift() : undefined
+    // Anything that moves the player elsewhere also takes them off their chair.
+    if (sitting.current && (!walking.current || Math.hypot(walker.current.x - sitting.current.x, walker.current.z - sitting.current.z) > 0.01)) sitting.current = null
+    const nearestSeat = () => {
+      const w = walker.current
+      let best: Seat | undefined, reach = 1
+      for (const seat of shopFittings.seats) {
+        const distance = Math.hypot(seat.x - w.x, seat.z - w.z)
+        if (distance >= reach || [...(multiplayer?.players.values() ?? [])].some(({ current, target: other }) => other.seated && Math.hypot(current.x - seat.x, current.z - seat.z) < 0.4)) continue
+        best = seat; reach = distance
+      }
+      return best
+    }
+    const standUp = () => {
+      const s = sitting.current
+      if (!s || s.leaving) return
+      const free = (x: number, z: number) => walkFits(x, z) && outsideVehicles(x, z)
+      // Back to where they came from, or the nearest clear ground if something is there now.
+      if (!free(s.stand.x, s.stand.z)) for (let i = 0; i < 60; i++) {
+        const a = i * 2.4, r = 0.6 + i * 0.04, x = s.seat.x + Math.sin(a) * r, z = s.seat.z + Math.cos(a) * r
+        if (free(x, z)) { s.stand = { ...s.stand, x, z }; break }
+      }
+      s.leaving = true
+    }
+    const chair = walking.current && !sitting.current && jump.current.height === 0 && !transition.current && !fall.current ? nearestSeat() : undefined
+    const lift = walking.current && !sitting.current && jump.current.height === 0 && !transition.current ? nearestLift() : undefined
     const interaction = input.interact ?? 0
     if (interaction !== lastInteract.current) {
       lastInteract.current = interaction
       const own = lift && nearestVehicle()
       if (fall.current?.down) { /* Flat on the ground. */ }
       else if (host.current) climbOut()
+      else if (sitting.current) standUp()
+      else if (chair) { const { x, z, yaw } = walker.current; sitting.current = { seat: chair, stand: { x, z, yaw }, t: 0, leaving: false, x, z } }
       else if (lift && (!own || lift.distance + rides.hatch.width / 2 <= Math.hypot(walker.current.x - own.pose.x, walker.current.z - own.pose.z))) climbIn(lift.id)
       else if (transition.current) {
         // Ignore repeated interaction during a door sequence.
@@ -510,6 +550,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         setRideableOccupied(bike, false); occupied.current = 'car'; walking.current = true
         walker.current = { x: bike.x + Math.cos(bike.yaw) * 0.9, z: bike.z - Math.sin(bike.yaw) * 0.9, yaw: bike.yaw, speed: 0 }; cameraView.current.distance = 4.7
       }
+      if (sitting.current) { standUp(); Object.assign(walker.current, sitting.current.stand); sitting.current = null }
       const down = multiplayer.stamina.take(blow.kind, Math.hypot(blow.vx, blow.vz))
       fall.current = { t: 0, vx: blow.vx, vz: blow.vz, down, hard: blow.kind === 'run' }
       if (down) walker.current.yaw = Math.atan2(-blow.vx, -blow.vz)
@@ -545,8 +586,15 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       walked.current += Math.abs(carried.speed) * dt
     } else if (walking.current) {
       const w = walker.current
-      const bx = w.x, bz = w.z, knocked = fall.current
-      if (knocked) {
+      const bx = w.x, bz = w.z, knocked = fall.current, sat = sitting.current
+      if (sat) {
+        if (sat.t === 1 && (Math.hypot(throttle, steering) > 0.3 || actions.has('brake'))) standUp()
+        sat.t = Math.max(0, Math.min(1, sat.t + (sat.leaving ? -dt : dt) / 0.45))
+        const e = sat.t * sat.t * (3 - 2 * sat.t), turn = sat.seat.yaw - sat.stand.yaw
+        sat.x = w.x = sat.stand.x + (sat.seat.x - sat.stand.x) * e; sat.z = w.z = sat.stand.z + (sat.seat.z - sat.stand.z) * e
+        w.yaw = sat.stand.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * e; w.speed = 0
+        if (sat.leaving && !sat.t) sitting.current = null
+      } else if (knocked) {
         knocked.t += dt; w.speed = 0
         const x = w.x + knocked.vx * dt, z = w.z + knocked.vz * dt, slow = Math.exp(-dt * (knocked.down ? 2.6 : 6))
         if (walkFits(x, z)) { w.x = x; w.z = z } else { knocked.vx *= -0.3; knocked.vz *= -0.3 }
@@ -648,7 +696,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const wasAirborne=j.height>0
     const pressed = actions.has('brake')
     if (walking.current && !transition.current) {
-      if (pressed && !j.held && j.height===0 && !fall.current) {j.velocity=4.2;feedback('jump')}
+      if (pressed && !j.held && j.height===0 && !fall.current && !sitting.current) {j.velocity=4.2;feedback('jump')}
       for(let i=0;i<steps;i++) {
         const h = dt / steps
         j.height = Math.max(0, j.height + j.velocity * h - 0.5 * 9.81 * h * h)
@@ -668,6 +716,10 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       const { t, down, hard } = fall.current, lean = down ? tumble(t, hard) : { tilt: -0.3 * Math.sin(t / 0.32 * Math.PI), lift: 0 }
       pose.current.reactionTilt = lean.tilt; pose.current.y += lean.lift
     }
+    if (sitting.current) {
+      const { t, seat } = sitting.current, e = t * t * (3 - 2 * t), y = pose.current.y
+      Object.assign(pose.current, { y: y + (seat.y - chairHeight - y) * e, seated: e > 0.4, emote: null, ride: { id: 'chair', lean: 0, steer: 0, crank: 0, blend: e } })
+    }
     if (ridden) {
       pose.current.y = (ridden.suspensionHeight ?? rideHeight(px,pz)) + rideableProfiles[ridden.id].wheelRadius * (1-Math.cos(ridden.lean))
       pose.current.yaw = ridden.yaw
@@ -682,7 +734,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       Object.assign(pose.current, { y: suspensionHeight.current + 0.002, yaw: car.yaw, seated: true, ride: { id: 'auto', lean: 0, steer: wheelSteering.current * 0.8, crank: 0, blend: 1 } })
     }
     const punch = input.punch ?? 0
-    if (!onFoot || transition.current || j.height > 0 || fall.current) combat.current = createCombatState()
+    if (!onFoot || transition.current || j.height > 0 || fall.current || sitting.current) combat.current = createCombatState()
     else if (punch !== lastPunch.current && beginPunch(combat.current)) { feedback('punch'); multiplayer?.show({ punch: multiplayer.fight.punch + 1 }) }
     lastPunch.current = punch
     const hitWindow = stepCombat(combat.current, dt)
@@ -764,11 +816,11 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     cameraRay.far=desiredDistance
     // Conservative footprint-based obstruction check; avoids full-scene mesh raycasts.
     let safeDistance = desiredDistance
-    if (walkFits(cameraOrigin.x, cameraOrigin.z)) {
+    if (wallFits(cameraOrigin.x, cameraOrigin.z)) {
       const samples = Math.min(48, Math.max(1, Math.ceil(desiredDistance / 0.5)))
       for (let i = 1; i <= samples; i++) {
         const d = desiredDistance * i / samples
-        if (!walkFits(cameraOrigin.x + cameraDirection.x * d, cameraOrigin.z + cameraDirection.z * d)) {
+        if (!wallFits(cameraOrigin.x + cameraDirection.x * d, cameraOrigin.z + cameraDirection.z * d)) {
           safeDistance = Math.max(0.15, desiredDistance * (i - 1) / samples - 0.15)
           break
         }
@@ -816,7 +868,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         rideables: vehicles.current.map(vehicle => ({ id:vehicle.id, position:displayPoint(vehicle.x,vehicle.z) })),
         airborne: j.height > 0,
         doorMoving: !!transition.current,
-        canEnter: !transition.current && !fall.current?.down && (onFoot ? (!!nearby || !!lift) && j.height === 0 : !!carried || Math.abs(controlled.speed)<0.8),
+        seat: sitting.current ? 'taken' : chair ? 'free' : undefined,
+        canEnter: !transition.current && !fall.current?.down && (onFoot ? (!!nearby || !!lift || !!chair || !!sitting.current) && j.height === 0 : !!carried || Math.abs(controlled.speed)<0.8),
         speed: Math.round(Math.abs(onFoot ? w.speed : controlled.speed) * 3.6),
         distance: Math.round((car.distance + walked.current + vehicles.current.reduce((total, vehicle) => total + vehicle.distance, 0)) * 10) / 10,
         position: displayPoint(px, pz),
@@ -833,7 +886,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       }
       const last = lastReport.current
       if (report.vehicle !== last.vehicle || report.interactionVehicle !== last.interactionVehicle || report.riding !== last.riding || report.energy !== last.energy || report.lift !== last.lift || report.rpm !== last.rpm || report.ignition !== last.ignition
-        || report.airborne !== last.airborne || report.doorMoving !== last.doorMoving || report.mode !== last.mode || report.canEnter !== last.canEnter || report.body !== last.body || report.surface !== last.surface || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
+        || report.airborne !== last.airborne || report.doorMoving !== last.doorMoving || report.mode !== last.mode || report.canEnter !== last.canEnter || report.seat !== last.seat || report.body !== last.body || report.surface !== last.surface || report.speed !== last.speed || report.distance !== last.distance || report.blocked !== last.blocked
         || report.yaw !== last.yaw || report.position?.[0] !== last.position?.[0] || report.position?.[1] !== last.position?.[1]
         || report.throttle !== last.throttle || report.braking !== last.braking || report.slipAngle !== last.slipAngle
         || report.cameraDistance !== last.cameraDistance || report.cameraOrbit !== last.cameraOrbit) {

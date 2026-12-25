@@ -259,12 +259,12 @@ export class CampusWorld extends Group {
     }
     const spot = (id: string) => data.scenicSpots.find((s) => s.id === id)
     const sinkAt = (p: P2): landmarks.Sink => ({ ...district(p[0], p[1]), signs, beds })
-    const tower = spot('clock-tower'), fountain = spot('water-fountain'), gate = spot('main-entrance'), library = spot('central-library'), cafe = spot('metro-cafe')
+    const tower = spot('clock-tower'), fountain = spot('water-fountain'), gate = spot('main-entrance'), library = spot('central-library'), cafe = spot('metro-cafe'), rishabh = spot('rishabh-food-court')
     if (tower) landmarks.clockTower(tower.position, sinkAt(tower.position))
     if (fountain) landmarks.fountainGarden(fountain.position, sinkAt(fountain.position))
     if (gate) landmarks.mainGate(gate.position, gate.model.yaw, sinkAt(gate.position))
     if (library) landmarks.centralLibrary(library.position, sinkAt(library.position))
-    if (cafe) landmarks.metroCafe(cafe.position, sinkAt(cafe.position))
+    for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt]] as const) if (shop) draw(shop.position, sinkAt(shop.position))
     landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
     this.buildStreet(data, world, district, low)
     for (const { solid, glass, near, far } of districts.values()) {
@@ -283,7 +283,8 @@ export class CampusWorld extends Group {
       mesh.updateMatrix()
     }
 
-    this.lightLamps(tower?.position, fountain?.position, own)
+    const shops = Object.entries(landmarks.shopLights).flatMap(([id, lights]) => { const at = spot(id); if (!at) return []; const c = Math.cos(at.model.yaw), s = Math.sin(at.model.yaw); return lights.map(([dx, dz]): P2 => [at.position[0] + dx * c + dz * s, at.position[1] - dx * s + dz * c]) })
+    this.lightLamps(tower?.position, fountain?.position, shops, own)
 
     // ---------------------------------------------------------------- planting
     this.forest = new Forest(gl, assets.forest, world.species, this.foliage, forestQuality[quality])
@@ -429,7 +430,7 @@ export class CampusWorld extends Group {
   }
 
   /** Paints every lamp into the light map that all night surfaces read, and hangs a small halo on each head. */
-  private lightLamps(tower: P2 | undefined, fountain: P2 | undefined, own: <T extends { dispose(): void }>(t: T) => T) {
+  private lightLamps(tower: P2 | undefined, fountain: P2 | undefined, shops: P2[], own: <T extends { dispose(): void }>(t: T) => T) {
     const extent = this.shared.extent.value, lamps: Lamp[] = this.lamps.map((l) => l.tall
       ? { x: l.x + Math.cos(l.yaw) * 1.5, y: 8.2, z: l.z - Math.sin(l.yaw) * 1.5, color: '#ffd29a', power: 430, radius: 26, reach: 8 }
       : { x: l.x, y: 3.4, z: l.z, color: '#ffdca8', power: 78, radius: 14, reach: 4.5 })
@@ -438,6 +439,7 @@ export class CampusWorld extends Group {
     // Floodlights at its foot wash the clock tower to the top.
     if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#ffe2b4', power: 470, radius: 11, reach: 40 })
     for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) if (fountain) lamps.push({ x: fountain[0] + dx, y: 6, z: fountain[1] + dz, color: '#f1f4ff', power: 300, radius: 26, reach: 7 })
+    for (const [x, z] of shops) lamps.push({ x, y: 2.8, z, color: '#eef3ff', power: 26, radius: 9, reach: 4 })
     lampUniforms.uLamps.value = own(bakeLamps(lamps, extent))
     lampUniforms.uLampMap.value.copy(extent)
 

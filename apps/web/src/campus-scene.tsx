@@ -228,7 +228,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
       ctx.fillText(p.name,396,58,w-64)
       const texture=new CanvasTexture(canvas);texture.colorSpace=SRGBColorSpace
       const building=data.buildings.find(b=>b.id===p.id)
-      const y=building?Math.max(4,building.height.metres+2):p.id==='clock-tower'?19:5
+      const y=building?Math.max(4,building.height.metres+2):p.id==='clock-tower'?19:p.id==='rishabh-food-court'?6.6:5
       return {p,texture,y}
     })
   },[data])

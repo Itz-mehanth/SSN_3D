@@ -190,3 +190,17 @@ test('footpaths stop at paved areas, so the two never flicker at the same height
   const largest = Math.max(0, ...polygonClipping.intersection(world.paths, paving).map(area))
   assert.ok(largest < 1, `${largest.toFixed(1)} m2 of footpath lies on paving`)
 })
+
+test('Metro Cafe and Rishabh stand on free ground', async () => {
+  const read = async (file) => JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1', file), 'utf8'))
+  const [campus, world] = [await read('campus.json'), await read('world.json')]
+  for (const id of ['metro-cafe', 'rishabh-food-court']) {
+    const spot = campus.scenicSpots.find((s) => s.id === id)
+    assert.equal(spot.confidence, 'provisional-placement')
+    assert.ok(pointInRing(spot.position, campus.boundary.ring))
+    const others = campus.scenicSpots.filter((s) => s.id !== id).flatMap((s) => s.outline)
+    for (const taken of [world.roads, world.paths, world.buildings.flatMap((b) => b.polygons), others]) {
+      assert.equal(polygonClipping.intersection(spot.outline, taken).length, 0, `${id} overlaps something`)
+    }
+  }
+})

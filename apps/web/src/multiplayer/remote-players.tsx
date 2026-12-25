@@ -190,6 +190,8 @@ function RemotePlayerItem({
       if (b) {
         bikeState.current[0] = { ...makeRideable(b.id, current), occupied: true, lean: b.lean, steer: b.steer, wheelAngle: ((bikeState.current[0]?.wheelAngle ?? 0) + current.speed * delta / rideableProfiles[b.id].wheelRadius) % (Math.PI * 2), crankAngle: b.crank, suspensionHeight: current.y }
         poseRef.current.ride = { id: b.id, lean: b.lean, steer: b.steer, crank: b.crank, blend: 1 }
+      } else if (target.seated) {
+        Object.assign(poseRef.current, { speed: 0, emote: null, ride: { id: 'chair', lean: 0, steer: 0, crank: 0, blend: 1 } })
       } else if (target.down) {
         const { tilt, lift } = tumble((now - (remote.downAt ?? now - 1000)) / 1000, true)
         Object.assign(poseRef.current, { reactionTilt: tilt, y: current.y + lift, speed: 0 })
