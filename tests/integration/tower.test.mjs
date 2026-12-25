@@ -26,9 +26,10 @@ test('the clock tower stands inside its pool, and its steps can be climbed', asy
     assert.ok(terraceHeight(i) - terraceHeight(i - 1) < 0.35, 'a step is too high to climb')
   }
   assert.ok(terraceRadii.at(-1) > poolEdge + 2, 'no room to walk around the pool')
-  // Three wedges, so three open ways up from the red walk.
-  const free = Array.from({ length: 120 }, (_, i) => i * Math.PI / 60).filter((a) => !beds.some(({ x, z }) => Math.hypot(x, z) > poolEdge && Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - a), Math.cos(Math.atan2(z, x) - a))) < 0.03))
-  assert.ok(free.length > 40)
+  // The beds leave eight ways up from the red walk, and none hangs over a step.
+  const bedded = beds.filter(({ x, z }) => Math.hypot(x, z) > poolEdge)
+  for (let q = 0; q < 8; q++) assert.ok(bedded.every(({ x, z }) => { const a = Math.atan2(z, x) - q * Math.PI / 4; return Math.abs(Math.sin(a)) * Math.hypot(x, z) > 1 || Math.cos(a) < 0 }), `the way up at ${q * 45} degrees is planted over`)
+  for (const { x, z } of bedded) assert.ok(terraceRadii.every((r) => Math.abs(Math.hypot(x, z) - r) > 0.2), 'a plant stands on the edge of a step')
 })
 
 test('nothing is planted on the walks of the park', async () => {

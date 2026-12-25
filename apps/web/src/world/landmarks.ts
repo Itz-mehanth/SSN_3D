@@ -10,13 +10,11 @@ const TAU = Math.PI * 2
 export interface Bed { species: 'hedge' | 'bougainvillea' | 'flower' | 'croton' | 'cycad' | 'fan'; x: number; y: number; z: number; height: number; crown: number }
 export interface Sink { solid: Mesher; glass: Mesher; signs: Sign[]; beds: Bed[] }
 
-/** Six flights of three steps up to the pool. `walkHeight` in drive-scene.tsx reads the same list, so feet land on the steps. */
-export const terraceRadii = Array.from({ length: 18 }, (_, i) => Math.round((31.6 - Math.floor(i / 3) * 3.62 - (i % 3) * 0.4) * 100) / 100)
+/** Three flights of six steps up to the pool. `walkHeight` in drive-scene.tsx reads the same list, so feet land on the steps. */
+export const terraceRadii = [27, 26.35, 25.7, 25.05, 24.4, 23.75, 20.8, 20.15, 19.5, 18.85, 18.2, 17.55, 14.5, 13.85, 13.2, 12.55, 11.9, 11.25]
 export const terraceHeight = (i: number) => 0.17 + (i === 0 ? 0.18 : 0.34 + (i - 1) * 0.16)
 /** Outside of the pool and its floodlights: nobody walks closer to the tower than this. */
 export const poolEdge = 7.2
-/** The three planted wedges, by the angle of their centre line. */
-const wedges = [187, 67, 307].map((d) => d * Math.PI / 180)
 
 /**
  * The tower: four slabs around an open core, each curving out at the foot into a leg that stands in the pool.
@@ -24,21 +22,22 @@ const wedges = [187, 67, 307].map((d) => d * Math.PI / 180)
  */
 export function clockTower([x, z]: P2, sink: Sink) {
   const { solid, beds } = sink
-  // The red walk fills the mapped plaza, right up to the bottom step.
-  solid.ring(x, z, 0.215, 31, 36.7, 0, TAU, red, Surf.paving)
+  // The red walk fills the mapped plaza, from the bottom step out to the promenade.
+  solid.ring(x, z, 0.215, 27, 36.7, 0, TAU, red, Surf.paving)
   solid.ring(x, z, 0.24, 36.7, 37.05, 0, TAU, pale, Surf.concrete, 0.12)
-  terraceRadii.forEach((r, i) => solid.ring(x, z, terraceHeight(i), terraceRadii[i + 1] ?? 7.5, r, 0, TAU, i % 3 ? stone : pale, Surf.step, i ? 0.16 : 0.18))
+  terraceRadii.forEach((r, i) => solid.ring(x, z, terraceHeight(i), terraceRadii[i + 1] ?? 7.5, r, 0, TAU, i % 2 ? stone : pale, Surf.step, i ? 0.16 : 0.18))
   const top = terraceHeight(terraceRadii.length - 1)
-  // Clipped rows on every landing of the three wedges, between hedges that run up both sides.
-  for (const a of wedges) for (let tier = 0; tier < 5; tier++) {
-    const outer = terraceRadii[tier * 3 + 2], inner = terraceRadii[tier * 3 + 3], y = terraceHeight(tier * 3 + 2), r0 = (inner + outer) / 2 - 0.55, r1 = r0 + 1.1
-    const reach = Math.asin(6.4 / r1)
-    solid.ring(x, z, y + 0.2, r0, r1 - 0.1, a - reach, a + reach, soil, Surf.step, 0.2)
-    solid.ring(x, z, y + 0.24, r1 - 0.12, r1, a - reach, a + reach, pale, Surf.concrete, 0.24)
-    for (let t = -reach + 0.35 / r1; t < reach; t += 0.7 / r1) beds.push({ species: Math.round(t * r1 / 0.7) % 7 === 3 ? 'croton' : 'hedge', x: x + Math.cos(a + t) * (r0 + 0.5), y: y + 0.16, z: z + Math.sin(a + t) * (r0 + 0.5), height: 0.55, crown: 1 })
-    for (const side of [-7.5, 7.5]) for (let d = inner + 0.35; d < outer; d += 0.6) {
-      const along = Math.sqrt(d * d - side * side)
-      beds.push({ species: 'hedge', x: x + Math.cos(a) * along - Math.sin(a) * side, y, z: z + Math.sin(a) * along + Math.cos(a) * side, height: 0.5, crown: 0.75 })
+  // Two rings of clipped hedge arcs, open on the four approaches.
+  for (const [inner, outer, level, gap] of [[21.05, 23.45, 5, 0.2], [14.75, 17.25, 11, 0.26]] as const) {
+    const y = terraceHeight(level)
+    for (let q = 0; q < 8; q++) {
+      const a0 = q * Math.PI / 4 + gap / 2, a1 = (q + 1) * Math.PI / 4 - gap / 2
+      // The soil stops inside the kerb. Ending both at the same edge made the kerb flicker.
+      solid.ring(x, z, y + 0.3, inner, outer - 0.06, a0, a1, soil, Surf.step, 0.3)
+      solid.ring(x, z, y + 0.34, outer - 0.12, outer, a0, a1, pale, Surf.concrete, 0.34)
+      for (let r = inner + 0.4; r < outer - 0.2; r += 0.78) for (let a = a0 + 0.4 / r; a < a1; a += 0.78 / r) {
+        beds.push({ species: r > outer - 1 ? 'hedge' : (Math.floor(a * 9) + q) % 3 ? 'croton' : 'flower', x: x + Math.cos(a) * r, y: y + 0.26, z: z + Math.sin(a) * r, height: 0.62, crown: 1.05 })
+      }
     }
   }
   // Pool: a dark band in the paving, a stone rim and still water.
