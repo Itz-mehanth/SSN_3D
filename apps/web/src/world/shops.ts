@@ -29,7 +29,7 @@ export const shops: Record<string, Shop> = {
     floor: { height: 0.22, area: [-11.5, -4.1, 1.1, 5.3] },
     // Behind the counter, facing the forecourt.
     staff: [
-      { name: 'Shiva Anna', voice: 'shiva', at: [-0.35, 0.15], yaw: -Math.PI / 2, color: '#e6e2d8' },
+      { name: 'Anna', voice: 'anna', at: [-0.35, 0.15], yaw: -Math.PI / 2, color: '#e6e2d8' },
       { name: 'Anna', voice: 'anna', at: [-0.35, 1.5], yaw: -Math.PI / 2, color: '#4a7fb5' },
     ],
   },

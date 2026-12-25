@@ -6,9 +6,9 @@ import { live } from './live'
 type Line = { id: string; who: string; mood: string; text: string; seconds: number; /** Shown as a subtitle only. */ silent?: boolean }
 /** The shopkeepers at Ashwins. Nobody has recorded these yet, so they are read, not heard. */
 const unrecorded: Line[] = ([
-  ['shiva', 'Vanakkam! What do you want today?', 2.4],
-  ['shiva', 'Hi, hi! Come in, the shop is open.', 2.4],
-  ['shiva', 'Hello! Sit, sit. Take your time.', 2.4],
+  ['anna', 'Vanakkam! What do you want today?', 2.4],
+  ['anna', 'Hi, hi! Come in, the shop is open.', 2.4],
+  ['anna', 'Hello! Sit, sit. Take your time.', 2.4],
   ['anna', 'Hello! Tell me, what do you need?', 2.4],
   ['anna', 'Vanakkam! Class over already?', 2.4],
 ] as const).map(([who, text, seconds], i) => ({ id: `${who}-${i}`, who, mood: 'hello', text, seconds, silent: true }))

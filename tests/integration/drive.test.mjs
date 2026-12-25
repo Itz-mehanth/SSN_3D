@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { driveStarts, findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive } from '../../apps/web/src/drive-model.ts'
+import { arriveNear, driveStarts, findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive } from '../../apps/web/src/drive-model.ts'
 
 const square = (x, z, size) => [[x, z], [x + size, z], [x + size, z + size], [x, z + size], [x, z]]
 const boundary = square(-20, -20, 40)
@@ -67,5 +67,24 @@ test('starting places are spread along the road and never beyond something that 
   for (const start of starts) {
     assert.ok(start.z < 20 - 8, `a car at ${start.z} has the wall right in front of it`)
     assert.ok(walled(start))
+  }
+})
+
+test('people who pick the same place on foot arrive apart, on clear ground', () => {
+  const fits = (x) => x > -0.5
+  const spots = Array.from({ length: 200 }, () => arriveNear([0, 0], fits))
+  assert.ok(spots.every(([x, z]) => fits(x) && Math.hypot(x, z) <= 2))
+  assert.ok(new Set(spots.map(String)).size > 190)
+  assert.deepEqual(arriveNear([0, 0], () => false), [0, 0])
+})
+
+test('on a divided road a car faces the way traffic runs on its side', () => {
+  const roads = [{ id: 'divided', widthM: 16, lines: [[[-18, 0], [18, 0]]] }]
+  const fits = makeDriveArea(boundary, [[[[-18, -0.65], [18, -0.65], [18, 0.65], [-18, 0.65], [-18, -0.65]]]])
+  // Heading +x, left is -z. Keeping left means +x on the -z side and -x on the +z side.
+  for (const [z, way] of [[-10, 1], [10, -1]]) {
+    const spawn = findDriveSpawn(roads, [0, z], fits)
+    assert.equal(Math.sign(spawn.z), Math.sign(z))
+    assert.equal(Math.round(Math.sin(spawn.yaw)), way)
   }
 })

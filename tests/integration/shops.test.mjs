@@ -57,7 +57,7 @@ test('every seat can be reached and every shopkeeper can be greeted', () => {
   assert.equal(fittings.seats.length, 32)
   const reach = (x, z, r) => Array.from({ length: 36 }, (_, i) => i * Math.PI / 18).some((a) => walkFits(x + Math.sin(a) * r, z + Math.cos(a) * r))
   for (const seat of fittings.seats) assert.ok(reach(seat.x, seat.z, 0.9), `no way to the seat at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}`)
-  assert.deepEqual(fittings.staff.map(({ name }) => name), ['Shiva Anna', 'Anna'])
+  assert.deepEqual(fittings.staff.map(({ name }) => name), ['Anna', 'Anna'])
   for (const who of fittings.staff) assert.ok(reach(who.x, who.z, 2.4), `${who.name} is out of reach`)
 })
 

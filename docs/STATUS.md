@@ -228,7 +228,7 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 ## Ashwins Store (24 December 2026)
 
 - Added Ashwins Store, with a name pin on the opening view. Its furniture is solid and its 8 seats can be sat on. Sources and guesses are listed in [World](WORLD.md).
-- Two shopkeepers can be greeted (`T`). Their names come from a student, their looks and words are invented, and their replies are subtitles without a recorded voice.
+- Two shopkeepers can be greeted (`T`). Both are simply called Anna, and no real person is named. Their looks and words are invented, and their replies are subtitles without a recorded voice.
 - The white floor inside lies 3 cm above the paving that runs under it. At the same height the two flickered.
 - Not checked: nothing was measured on site, and the only photos found are from 2017. The AR model has not been rebuilt, so it does not show the store yet.
 
@@ -239,6 +239,6 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 
 ## Welcome display at the fountain (25 December 2026)
 
-- A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a photo the user supplied; the size and height are estimates. People walk under it.
+- A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a contributor's photo; the size and height are estimates. People walk under it.
 - For anyone whose device asks for less motion, the whole message stands still.
 - The script lettering uses whichever script font the device has, so its shape differs a little between devices.
