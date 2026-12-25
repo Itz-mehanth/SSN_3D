@@ -371,7 +371,8 @@ export function ashwinsStore([x, z]: P2, sink: Sink) {
     solid.box((c0 + c1) / 2, eave - 0.36, z + e, c1 - c0, 0.05, 0.05, shopBlue, Surf.metal, 0, { bottom: true })
     for (let k = 0; k < 6; k++) { const a = c0 + (c1 - c0) * k / 6, b = c0 + (c1 - c0) * (k + 1) / 6; strut(solid, [a, k % 2 ? eave + 0.05 : eave - 0.34, z + e], [b, k % 2 ? eave - 0.34 : eave + 0.05, z + e], 0.02, shopBlue) }
   }
-  for (const [dx, dz] of [[-4, -1.5], [-4, 1.5], [-0.9, 0]]) solid.box(x + dx, 2.78, z + dz, 0.05, 0.05, 1.2, rgb('#f4f7ff'), Surf.glow, 0, { bottom: true })
+  // The outer two sit right up under the canopy, or they cut across the name.
+  for (const [dx, y, dz] of [[-4, 3, -1.5], [-4, 3, 1.5], [-0.9, 2.78, 0]]) solid.box(x + dx, y, z + dz, 0.05, 0.05, 1.2, rgb('#f4f7ff'), Surf.glow, 0, { bottom: true })
   // One red board over the shopfront.
   solid.box(west - 0.04, 2.64, z, 0.06, 0.5, 4.4, boardRed, Surf.metal)
   signs.push({ text: 'ASHWINS', position: [west - 0.08, 2.89, z], yaw: west90, width: 2.2, height: 0.4, color: '#ffffff' })
