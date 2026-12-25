@@ -173,7 +173,7 @@ You do not need to be a programmer to contribute. Campus knowledge, original pho
 2. Fork the repository and create a focused branch, e.g. `git switch -c feat/library-reference`.
 3. Make the smallest useful change, preserving unrelated geometry and behavior.
 4. Record source, date, license, coordinates and uncertainty for geographic or visual changes.
-5. Run the relevant checks below; include results and before/after screenshots in the PR.
+5. Run the relevant checks below; include the results and before and after pictures in the PR. The pictures are required for anything visible.
 6. Open a pull request explaining scope, limitations and any remaining work.
 
 ### Evidence-first rules

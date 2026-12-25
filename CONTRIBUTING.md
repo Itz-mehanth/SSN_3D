@@ -58,7 +58,7 @@ Example catalog entry:
 
 The importer requires a mapped footprint, unique feature ID, valid GLB with no external resources and an omit array. Optional prefix and omit names filter architectural meshes; optional evidence must match an existing identity. See [the importer](scripts/campus-models.mjs). Placement is provisionally fitted to the footprint; inspect scale, entrance orientation and collisions. If the footprint is missing, submit geographic evidence first rather than inventing a location. New Sculta building sources are not automatically compiled by the current landmark pipeline: include the export command and resulting GLB.
 
-6. Run the checks below and review the model in aerial and drive views. Include source evidence, export instructions, model size and screenshots in the PR.
+6. Run the checks below and review the model in aerial and drive views. Include source evidence, export instructions, model size and before and after pictures in the PR.
 
 ## Path C: Geographic and vegetation data
 
@@ -80,6 +80,8 @@ npm run test:e2e
 npm run build:demo
 ```
 
-Use a focused branch, e.g. `feat/library-model`. Do not commit generated files under `apps/web/public/world/`, node_modules, dist or raw imagery. Do not bypass the approved-dataset production build gate. Open a PR with a summary, evidence, changed files, checks actually run, screenshots where applicable, and known limitations. If you cannot run a check, say so.
+Use a focused branch, e.g. `feat/library-model`. Do not commit generated files under `apps/web/public/world/`, node_modules, dist or raw imagery. Do not bypass the approved-dataset production build gate. Open a PR with a summary, evidence, changed files, checks actually run and known limitations. If you cannot run a check, say so.
+
+**Before and after pictures are required in every PR that changes how the campus looks or behaves.** Take both on the 3D site from the same spot, at the same time of day, and drag them into the PR description. For something new, the before picture is the empty place. If nothing on screen changes, write "No visual change". Keep people's faces and private details out of the pictures.
 
 See [README](README.md), [data provenance](docs/DATA-PROVENANCE.md), [status](docs/STATUS.md) and [toolchain](docs/TOOLCHAIN.md). The project is under the [MIT License](LICENSE), and contributions are accepted under the same license. Contribute only material you have rights to submit, and add anything made by someone else to [THIRD-PARTY.md](THIRD-PARTY.md) with its author, source and license.
