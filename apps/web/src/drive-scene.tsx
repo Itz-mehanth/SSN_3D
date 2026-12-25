@@ -18,6 +18,7 @@ import { advance, benchPlace, BOARDING_SPEED } from './multiplayer/riding'
 import { seated as seatedPose } from './multiplayer/remote-players'
 import { chairHeight } from './rider-pose'
 import { furnish, type Seat } from './world/shops'
+import { poolEdge, terraceHeight, terraceRadii } from './world/landmarks'
 import { InVehicle } from './in-vehicle'
 import { asRide, rides, type RideId } from './rides'
 import { driveRig, useRide } from './vehicle-models'
@@ -136,7 +137,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     ...(data.dividedRoad?.median ?? []),
     ...data.buildings.flatMap(({ polygons }) => polygons), ...(data.solid ?? []),
     ...data.scenicSpots.flatMap(({ id, model }) => id === 'clock-tower'
-      ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+6.48*Math.cos(a),model.center[1]+6.48*Math.sin(a)] as Point})]]
+      ? [[Array.from({length:33},(_,i)=>{const a=i*Math.PI/16;return [model.center[0]+poolEdge*Math.cos(a),model.center[1]+poolEdge*Math.sin(a)] as Point})]]
       : id === 'water-fountain'
         ? [
           // Match the outside of the 3.86 m Sculta coping, including the rim.
@@ -188,12 +189,11 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   // Clock tower terraces are walkable stairs, not a single solid footprint.
   const walkHeight = useMemo(() => {
     const tower=data.scenicSpots.find(s=>s.id==='clock-tower')
-    const radii=[27,26.35,25.7,25.05,24.4,23.75,20.8,20.15,19.5,18.85,18.2,17.55,14.5,13.85,13.2,12.55,11.9,11.25]
     const landingHeight = makeRideHeight([...(data.landscape.walkLandings ?? []), ...shopFittings.floors], [])
     return (x:number,z:number) => {
       const radius=tower?Math.hypot(x-tower.position[0],z-tower.position[1]):Infinity
       let height=Math.max(rideHeight(x,z),landingHeight(x,z))
-      radii.forEach((r,i)=>{if(radius<=r)height=Math.max(height,.17+(i===0?.18:.34+(i-1)*.16))})
+      terraceRadii.forEach((r,i)=>{if(radius<=r)height=Math.max(height,terraceHeight(i))})
       return height
     }
   }, [data.scenicSpots,data.landscape.walkLandings,rideHeight,shopFittings])

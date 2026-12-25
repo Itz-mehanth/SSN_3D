@@ -242,3 +242,10 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a contributor's photo; the size and height are estimates. People walk under it.
 - For anyone whose device asks for less motion, the whole message stands still.
 - The script lettering uses whichever script font the device has, so its shape differs a little between devices.
+
+## Clock tower and Vama Sundari Park (25 December 2026)
+
+- Rebuilt the clock tower after three pictures the user supplied: a daylight close-up, a night photo and an aerial view. It is four slabs around an open core, each curving out into a leg in the pool, with a clock on every face, slots at the corners and concrete ties across them. The clocks do not run.
+- The steps now reach the red walk, which fills the mapped plaza (36.7 m radius, the same as the aerial view shows). Planting sits in three wedges.
+- The promenade is one wide walk with two planted strips and clipped trees on both sides, ending in a paved forecourt. Six garden walks are new or moved. They replace three schematic paths from OpenStreetMap, listed in `data/campus/park-landscape.json`.
+- Not checked: nothing was measured on site. The height (21 m), slab sizes and step layout are estimates. The AR model, the loading picture and the app icon still show the earlier tower.

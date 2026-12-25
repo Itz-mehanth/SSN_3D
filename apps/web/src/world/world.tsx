@@ -458,7 +458,7 @@ export class CampusWorld extends Group {
     }
     for (const b of data.landscape.corridorProps?.benches ?? []) landmarks.bench(district(...b.position).solid, ...b.position, b.yaw)
     const tower = data.scenicSpots.find((s) => s.id === 'clock-tower')?.position
-    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 29.8, z = tower[1] + Math.sin(a) * 29.8; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
+    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 34.2, z = tower[1] + Math.sin(a) * 34.2; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
     const bay = world.busBay
     for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
     // Staff cars on the paved forecourt between the park and Administration.
@@ -479,7 +479,7 @@ export class CampusWorld extends Group {
     const heads = lamps.length
     for (const [dx, dz] of [[13, 0], [-13, 0], [0, 13], [0, -13]]) if (tower) lamps.push({ x: tower[0] + dx, y: 6, z: tower[1] + dz, color: '#ffe6bf', power: 420, radius: 26, reach: 7 })
     // Floodlights at its foot wash the clock tower to the top.
-    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#ffe2b4', power: 470, radius: 11, reach: 40 })
+    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#eceaff', power: 640, radius: 11, reach: 40 })
     for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) if (fountain) lamps.push({ x: fountain[0] + dx, y: 6, z: fountain[1] + dz, color: '#f1f4ff', power: 300, radius: 26, reach: 7 })
     for (const [x, z] of shops) lamps.push({ x, y: 2.8, z, color: '#eef3ff', power: 26, radius: 9, reach: 4 })
     lampUniforms.uLamps.value = own(bakeLamps(lamps, extent))

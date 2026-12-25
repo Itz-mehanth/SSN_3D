@@ -61,7 +61,7 @@ const footprints = campus.buildings.flatMap((b) => b.polygons)
 let roads = polygonClipping.union(...roadParts)
 roads = polygonClipping.difference(roads, ...footprints)
 if (extras.aprons) roads = polygonClipping.union(roads, ...extras.aprons.map((r) => [close(r)]))
-const pathParts = campus.routes.filter((r) => r.kind === 'path' && r.id !== 'way/384463572').flatMap((r) => buffer(r.lines, r.widthM / 2 + 0.25))
+const pathParts = campus.routes.filter((r) => r.kind === 'path' && r.id !== 'way/384463572' && !r.id.startsWith('estimate/park-')).flatMap((r) => buffer(r.lines, r.widthM / 2 + 0.25))
 // Paths stop where paving begins. Both are drawn at the same height, so an overlap flickers.
 const pavedAreas = campus.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons)
 const paths = polygonClipping.difference(polygonClipping.union(...pathParts), roads, ...footprints, ...pavedAreas)
@@ -117,7 +117,7 @@ const templeBlocked = (x, z, crown) => {
 }
 for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...landscape.park.vegetation]) {
   const [x, z] = p.position
-  if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 31) continue
+  if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 36.5) continue
   if (!p.id?.startsWith('median-') && templeBlocked(x, z, p.crownM)) continue
   if (allFootprints.some((poly) => inPoly([x, z], poly)) || extras.lawns.slice(1).some((r) => inRing([x, z], close(r))) || [extras.plaza, ...(extras.aprons ?? [])].some((r) => inRing([x, z], close(r)))) continue
   // The fountain lawn keeps its date palms and hedges; canopy trees stay on its edge.
@@ -143,9 +143,10 @@ const open = [
 ]
 const theatre = extras.openAirTheatre
 // Mown sightlines the photographs show clear of canopy: fountain lawn, park axis and gate forecourt.
-const clear = (x, z, crown = 0) => Math.hypot(x - tower[0], z - tower[1]) < 36 || Math.hypot(x - fountain[0], z - fountain[1]) < 24
+const clear = (x, z, crown = 0) => Math.hypot(x - tower[0], z - tower[1]) < 39 || Math.hypot(x - fountain[0], z - fountain[1]) < 24
   || templeBlocked(x, z, Math.max(crown, 4))
   || (x > tower[0] && x < 236 && Math.abs(z - (tower[1] + (x - tower[0]) * 0.115)) < 13 + (x - tower[0]) * 0.05)
+  || nearEdge(x, z, landscape.park.paths, 2.4)
   || Math.hypot(x - theatre.center[0], z - theatre.center[1]) < theatre.radius + 5
   || Math.hypot(x - 801, z - 53) < 44
 const segmentsNear = (x, z, pad) => roadSegments.some(([a, b, half]) => segDistance([x, z], a, b) < half + pad)
@@ -231,7 +232,7 @@ const cover = svg(`<defs><filter id="s"><feGaussianBlur stdDeviation="1.3"/></fi
   <path d="${pathOf([...roads, ...paths, ...landscape.surfaces.filter((s) => s.kind !== 'lawn' && s.kind !== 'kerb').flatMap((s) => s.polygons), ...landscape.park.paths, ...(campus.dividedRoad?.sidewalk ?? [])])}" fill="#000050"/>
   ${temple ? `<rect x="${(temple[0] - 7.4 - EXTENT.minX).toFixed(1)}" y="${(temple[1] - 5.3 - EXTENT.minZ).toFixed(1)}" width="16.6" height="10.6" fill="#000050"/>` : ''}
   ${templePath ? `<polyline points="${templePath.map(px).join(' ')}" fill="none" stroke="#000050" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
-  <circle cx="${tower[0] - EXTENT.minX}" cy="${tower[1] - EXTENT.minZ}" r="33" fill="#c00000"/>`)
+  <circle cx="${tower[0] - EXTENT.minX}" cy="${tower[1] - EXTENT.minZ}" r="37.1" fill="#000050"/>`)
 await sharp(cover).removeAlpha().webp({ quality: 88 }).toFile(join(out, 'ground-cover.webp'))
 // Light reaching the ground: canopy shade is dropped away from the morning sun, buildings add contact shadow.
 const sun = [0.62, 0.62]
