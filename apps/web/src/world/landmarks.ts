@@ -87,8 +87,9 @@ export function clockTower([x, z]: P2, sink: Sink) {
     const corner = (y: number, h: number, w: number, color: V3, surf: typeof Surf.concrete | typeof Surf.glow | typeof Surf.metal) => { const [cx, , cz] = at(1, 0, 1); solid.box(cx, top + y, cz, w, h, w, color, surf, -turn, { bottom: true }) }
     for (const y of [3.7, 7.9, 12.6]) corner(y, 0.55, 0.13, render, Surf.concrete)
     corner(shaft - 0.6, 0.55, 0.11, render, Surf.concrete)
-    // Behind the slot at the top, the blue light seen at night.
-    corner(shaft - 3, 2.4, 0.09, rgb('#4f86e0'), Surf.glow)
+    // Lights in the slots: bright at the top, as seen at night, and softer all the way down. By day the long ones look like shadow.
+    corner(shaft - 3, 2.4, 0.09, rgb('#2f6fe0'), Surf.glow)
+    for (const [low, high] of [[2.6, 3.7], [4.25, 7.9], [8.45, 12.6], [13.15, shaft - 3]]) corner(low, high - low, 0.075, rgb('#12337c'), Surf.glow)
     // Clock: four bars and two open hands straight on the concrete, as they stand in the close-up.
     const bar = (x0: number, y0: number, angle: number, long0: number, wide0: number, depth: number) => {
       const big = 1.18, cx = x0 * big, cy = y0 * big, length = long0 * big, width = wide0 * big
