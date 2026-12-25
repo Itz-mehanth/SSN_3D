@@ -25,9 +25,9 @@ export function LifeHud({ input, angle, distance }: { input: InputKind; angle: n
     </div>}
     {!g.job && (g.offer || g.talk) && <div className="life-offers">
       {g.offer && <button type="button" onClick={() => commands.current?.job()}>{!touch && <Key>J</Key>}Start {g.offer.title}</button>}
-      {g.talk && <button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>T</Key>}Talk to {g.talk.name}</button>}
+      {g.talk && <button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>T</Key>}{g.talk.staff ? 'Say Hi to' : 'Talk to'} {g.talk.name}</button>}
     </div>}
-    {g.job && g.talk && <div className="life-offers"><button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>T</Key>}Talk to {g.talk.name}</button></div>}
+    {g.job && g.talk && <div className="life-offers"><button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>T</Key>}{g.talk.staff ? 'Say Hi to' : 'Talk to'} {g.talk.name}</button></div>}
     {g.radio && <p className="life-radio" role="status">{g.radio}</p>}
     {g.subtitle && <p className="life-subtitle"><strong>{g.subtitle.who}</strong> {g.subtitle.text}</p>}
     {g.card && <div className="life-card" data-kind={g.card.kind} role="status" key={g.card.title + g.card.detail}>

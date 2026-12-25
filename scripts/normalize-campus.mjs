@@ -3,7 +3,7 @@ import { bufferLines, buildPilotLandscape, clearLandmarkPlanting, contains, dist
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
-import { compileScultaBuilding, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
+import { compileScultaBuilding, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -365,7 +365,7 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
     },
   })
 }
-// The cafe and food court that OpenStreetMap does not map. Positions start from public map pins, sizes from the roofs seen
+// The cafe and two shops that OpenStreetMap does not map. Positions start from public map pins, sizes from the roofs seen
 // from above, and character from public photos. No photo or tile is stored here, and nothing was measured on site.
 for (const { id, name, center, envelope, collisions, sculta, reference, sourceId } of [
   {
@@ -377,6 +377,11 @@ for (const { id, name, center, envelope, collisions, sculta, reference, sourceId
     id: 'rishabh-food-court', name: 'Rishabh Food Court', center: [-108.4, 103.3], sculta: generateRishabhFoodCourtSculta(),
     envelope: [-6.9, -4.7, 6.9, 4.7], collisions: [[-6.6, -4.5, 6.6, 0.5]],
     reference: 'https://www.google.com/maps/search/?api=1&query=12.7512534%2C80.1950824', sourceId: null,
+  },
+  {
+    id: 'ashwins-store', name: 'Ashwins Store', center: [60.7, -137.6], sculta: generateAshwinsStoreSculta(),
+    envelope: [-6.1, -3.1, 6.1, 3.1], collisions: [[-1.9, -3, 6, 3]],
+    reference: 'https://www.google.com/maps/search/?api=1&query=12.753456%2C80.1967001', sourceId: null,
   },
 ]) {
   const rect = ([x1, z1, x2, z2]) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))

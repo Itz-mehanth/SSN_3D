@@ -212,6 +212,18 @@ export function generateRishabhFoodCourtSculta() {
   ].join('\n') + '\n'
 }
 
+export function generateAshwinsStoreSculta() {
+  const blue = 'mat("blue_steel",color=(0.12,0.36,0.66),metallic=0.4,roughness=0.5)'
+  return [
+    '# SSN Ashwins Store. Estimated from a public map pin, the roof seen from above and 2017 visitor photos.',
+    'units("m")',
+    'ash_block = box(7.9,6.0,3.7,z0=0) | move(2.05,0,0) | mat("white_plaster",color=(0.90,0.89,0.86),roughness=0.85)',
+    'ash_opening = box(0.1,4.8,2.3,z0=0.1) | move(-1.95,0,0) | mat("shop_dark",color=(0.14,0.13,0.12),roughness=0.8)',
+    'ash_canopy = box(4.3,6.2,0.08,z0=3.0) | move(-3.95,0,0) | mat("grey_sheet",color=(0.62,0.65,0.67),metallic=0.4,roughness=0.55)',
+    ...[-2.9, 2.9].map((y, i) => `ash_post_${i} = box(0.12,0.12,3.0,z0=0) | move(-5.9,${y},0) | ${blue}`),
+  ].join('\n') + '\n'
+}
+
 function toScultaRing(ring, cx, cz) {
   const pts = ring.slice(0, -1).map(([x, z]) => [x - cx, -(z - cz)])
   const closed = [...pts, pts[0]]

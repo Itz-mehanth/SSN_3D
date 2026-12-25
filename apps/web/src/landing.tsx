@@ -19,8 +19,9 @@ export const featured = [
   { id: 'central-library', short: 'Library' },
   { id: 'metro-cafe', short: 'Metro Cafe' },
   { id: 'rishabh-food-court', short: 'Rishabhs' },
+  { id: 'ashwins-store', short: 'Ashwins' },
 ]
-const heights: Record<string, number> = { 'clock-tower': 27, 'main-entrance': 15, 'water-fountain': 7, 'metro-cafe': 6, 'rishabh-food-court': 7 }
+const heights: Record<string, number> = { 'clock-tower': 27, 'main-entrance': 15, 'water-fountain': 7, 'metro-cafe': 6, 'rishabh-food-court': 7, 'ashwins-store': 6 }
 
 /** Projects place names into DOM labels; the elements are written directly, never through React state. */
 export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObject<HTMLDivElement | null>; onSelect: (place: Pin) => void }) {

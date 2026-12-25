@@ -191,10 +191,10 @@ test('footpaths stop at paved areas, so the two never flicker at the same height
   assert.ok(largest < 1, `${largest.toFixed(1)} m2 of footpath lies on paving`)
 })
 
-test('Metro Cafe and Rishabh stand on free ground', async () => {
+test('Metro Cafe, Rishabh and Ashwins stand on free ground', async () => {
   const read = async (file) => JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1', file), 'utf8'))
   const [campus, world] = [await read('campus.json'), await read('world.json')]
-  for (const id of ['metro-cafe', 'rishabh-food-court']) {
+  for (const id of ['metro-cafe', 'rishabh-food-court', 'ashwins-store']) {
     const spot = campus.scenicSpots.find((s) => s.id === id)
     assert.equal(spot.confidence, 'provisional-placement')
     assert.ok(pointInRing(spot.position, campus.boundary.ring))

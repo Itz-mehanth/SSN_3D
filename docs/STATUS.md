@@ -167,6 +167,7 @@ New named facilities must not receive invented exterior geometry. Require identi
 | Old sports complex | [Official sports facilities](https://www.ssn.edu.in/infrastructure-sports-annexes/) | Hold pending identified exterior |
 | Gym | [Official facilities gallery](https://www.ssn.edu.in/gallery/facilities/) | Hold pending exterior and location |
 | Rishabh Food Court | Public map pin 12.7512534, 80.1950824; roof visible from above; signed exterior in visitors' photos (2023 to 2025) | Built, estimated size |
+| Ashwins Store | Public map pin 12.753456, 80.1967001; roof visible from above; exterior in visitors' photos (2017 only) | Built, needs a current photo |
 | Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
 | Open-air theatre | Exterior and footprint not yet verified | Hold |
 
@@ -223,3 +224,10 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Added Rishabh Food Court, with a name pin on the opening view. Sources and guesses are listed in [World](WORLD.md).
 - Tables, chairs, benches, posts and the basin at Metro Cafe and Rishabh are solid, and their 24 seats can be sat on (`E`). They are listed once, in `apps/web/src/world/shops.ts`.
 - Not checked: nothing was measured on site, and how sitting looks to a second online player. A current photo of each side is needed. The AR model has not been rebuilt, so it does not show the food court yet.
+
+## Ashwins Store (24 December 2026)
+
+- Added Ashwins Store, with a name pin on the opening view. Its furniture is solid and its 8 seats can be sat on. Sources and guesses are listed in [World](WORLD.md).
+- Two shopkeepers can be greeted (`T`). Their names come from a student, their looks and words are invented, and their replies are subtitles without a recorded voice.
+- The white floor inside lies 3 cm above the paving that runs under it. At the same height the two flickered.
+- Not checked: nothing was measured on site, and the only photos found are from 2017. The AR model has not been rebuilt, so it does not show the store yet.

@@ -22,7 +22,7 @@ before(async () => {
     return import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`)
   }
   const [landmarks, { Mesher }] = await Promise.all([load('landmarks.ts'), load('mesher.ts')])
-  const draw = { 'metro-cafe': landmarks.metroCafe, 'rishabh-food-court': landmarks.rishabhFoodCourt }
+  const draw = { 'metro-cafe': landmarks.metroCafe, 'rishabh-food-court': landmarks.rishabhFoodCourt, 'ashwins-store': landmarks.ashwinsStore }
   drawn = spots.map(({ id, position }) => {
     assert.ok(draw[id], `${id} is in shops.ts, so this test needs to know what draws it`)
     const solid = new Mesher()
@@ -33,7 +33,7 @@ before(async () => {
   })
 })
 
-test('nobody can walk into anything drawn at body height at the cafe and food court', () => {
+test('nobody can walk into anything drawn at body height at the cafe and shops', () => {
   assert.equal(spots.length, Object.keys(shops).length)
   for (const { id, triangles } of drawn) {
     // Knee to head. Floors are below this, roofs and boards above it.
@@ -53,13 +53,15 @@ test('walking at furniture from any side stops outside it', () => {
   }
 })
 
-test('every seat can be reached', () => {
-  assert.equal(fittings.seats.length, 24)
+test('every seat can be reached and every shopkeeper can be greeted', () => {
+  assert.equal(fittings.seats.length, 32)
   const reach = (x, z, r) => Array.from({ length: 36 }, (_, i) => i * Math.PI / 18).some((a) => walkFits(x + Math.sin(a) * r, z + Math.cos(a) * r))
   for (const seat of fittings.seats) assert.ok(reach(seat.x, seat.z, 0.9), `no way to the seat at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}`)
+  assert.deepEqual(fittings.staff.map(({ name }) => name), ['Shiva Anna', 'Anna'])
+  for (const who of fittings.staff) assert.ok(reach(who.x, who.z, 2.4), `${who.name} is out of reach`)
 })
 
-test('no two floors there share a height, which would flicker', () => {
+test('no two floors at the shops share a height, which would flicker', () => {
   const holds = ([a, b, c], x, z) => { const side = (p, q) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]), s = [side(a, b), side(b, c), side(c, a)]; return s.every((v) => v > 1e-6) || s.every((v) => v < -1e-6) }
   const area = ([a, b, c]) => Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2
   for (const { id, position: [cx, cz], triangles } of drawn) {

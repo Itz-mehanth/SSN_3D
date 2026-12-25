@@ -899,7 +899,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   return spawn ? <>
     <primitive object={rig.root} />
     <group ref={playerGroup}><InVehicle vehicle={inside}><PlayerCharacter pose={pose} avatar={appearance?.avatar} skinId={appearance?.skin} shirtColor={appearance?.shirtColor}/></InVehicle></group>
-    <CampusLife {...{ data, spawn, night, quality, walkFits, walkHeight, rideHeight }} carFits={(x, z, yaw) => fits({ x, z, yaw })} />
+    <CampusLife {...{ data, spawn, night, quality, walkFits, walkHeight, rideHeight }} staff={shopFittings.staff} carFits={(x, z, yaw) => fits({ x, z, yaw })} />
     {startingRideables.map(vehicle => <RideableModel key={vehicle.id} id={vehicle.id} vehicles={vehicles} height={rideHeight} />)}
   </> : null
 }

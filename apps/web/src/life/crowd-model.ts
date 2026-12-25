@@ -4,6 +4,7 @@ import { bodyFor, type KenneySkinId } from '../multiplayer/types'
 import { rides } from '../rides'
 import { game } from './game'
 import { live, near, type Person, type Pin } from './live'
+import type { Keeper } from '../world/shops'
 import type { Roads } from './roads'
 import { say, speaking } from './voice'
 
@@ -11,7 +12,8 @@ type Mode = 'stroll' | 'gather' | 'talk' | 'dodge' | 'down' | 'pinned' | 'board'
 export interface Agent extends Person {
   pose: { current: PlayerPose }
   mode: Mode; time: number; speed: number; from: number; to: number; side: number; stuck: number; home: { x: number; z: number; yaw: number } | null
-  pin: Pin | null; vx: number; vz: number; cool: number; chat: number; heard: number; pace: number
+  /** Works here: always at their place, and never sent off to be somebody else. */
+  staff?: boolean; pin: Pin | null; vx: number; vz: number; cool: number; chat: number; heard: number; pace: number
 }
 import { moment } from '../analytics'
 const looks: { skin: KenneySkinId; voices: string[]; colors: string[]; names: Record<string, string[]> }[] = [
@@ -36,11 +38,14 @@ export class Crowd {
   private spots: { x: number; z: number; yaw: number }[] = []
   /** Path ends close to the player, refreshed as they move. */
   private around: { list: number[]; x: number; z: number } = { list: [], x: 1e9, z: 1e9 }
-  constructor(private paths: Roads, count: number, data: CampusData, private fits: (x: number, z: number) => boolean, private height: (x: number, z: number) => number, extra: { x: number; z: number }[] = []) {
-    this.agents = Array.from({ length: count }, (_, i) => this.make(i))
+  constructor(private paths: Roads, count: number, data: CampusData, private fits: (x: number, z: number) => boolean, private height: (x: number, z: number) => number, extra: { x: number; z: number }[] = [], staff: Keeper[] = []) {
+    this.agents = [...Array.from({ length: count }, (_, i) => this.make(i)), ...staff.map((who, i): Agent => ({
+      ...this.make(count + i), ...who, id: count + i, skin: 'adventurer', avatar: i % 2 ? 'kenney-large' : 'kenney-medium', role: 'hello', staff: true, mode: 'pinned',
+      pin: { id: `staff-${i}`, skin: 'adventurer', ...who },
+    }))]
     live.people = this.agents
     // Small groups that stand and talk where students really gather.
-    for (const id of ['water-fountain', 'clock-tower', 'metro-cafe', 'rishabh-food-court', 'central-library', 'way/1435780741', 'way/1435780742', 'node/5147015167', 'main-entrance', 'node/5147015165']) {
+    for (const id of ['water-fountain', 'clock-tower', 'metro-cafe', 'rishabh-food-court', 'ashwins-store', 'central-library', 'way/1435780741', 'way/1435780742', 'node/5147015167', 'main-entrance', 'node/5147015165']) {
       const place = [...data.scenicSpots, ...data.landmarks, ...data.geoEvidence.referencePoints].find((p) => p.id === id); if (place) extra.push({ x: place.position[0], z: place.position[1] })
     }
     for (const { x: cx, z: cz } of extra) {
@@ -90,12 +95,13 @@ export class Crowd {
     let closest: Agent | null = null, reach = 2.7
     for (const a of this.agents) {
       const d = near(a, p.x, p.z)
+      if (a.staff) a.visible = d < 85
       if (!a.visible) { if (a.pin) continue; if (first || Math.random() < dt * 2.5) this.place(a, first, outOfView); this.write(a); continue }
       if (!a.pin && (d > 88 || (d > 70 && outOfView(a.x, a.z)))) { a.visible = false; this.write(a); continue }
       a.cool -= dt; a.time -= dt
       this.act(a, dt, d)
       if (a.visible && !a.pin && d < 60) this.react(a, d, honked)
-      if (p.mode === 'walk' && a.visible && a.mode !== 'down' && a.mode !== 'dodge' && d < reach) { reach = d; closest = a }
+      if (p.mode === 'walk' && a.visible && a.mode !== 'down' && a.mode !== 'dodge' && d * (a.staff ? 0.6 : 1) < reach) { reach = d * (a.staff ? 0.6 : 1); closest = a }
       this.write(a)
     }
     for (const punch of live.punches.splice(0)) {
@@ -103,11 +109,11 @@ export class Crowd {
       if (hit) { this.knock(hit, Math.sin(punch.yaw) * 2.4, Math.cos(punch.yaw) * 2.4, 1.6, 'punch'); live.heat += 1; window.dispatchEvent(new CustomEvent('ssn-game-feedback', { detail: 'hit' })) }
     }
     const talk = game.get().talk
-    if (closest?.id !== talk?.id) game.set({ talk: closest ? { id: closest.id, name: closest.name } : null })
+    if (closest?.id !== talk?.id) game.set({ talk: closest ? { id: closest.id, name: closest.name, staff: closest.staff } : null })
   }
 
   private assignPins() {
-    for (const a of this.agents) if (a.pin && !live.pins.includes(a.pin) && a.mode !== 'board') { a.pin = null; a.mode = 'stroll'; this.nearestNode(a) }
+    for (const a of this.agents) if (a.pin && !a.staff && !live.pins.includes(a.pin) && a.mode !== 'board') { a.pin = null; a.mode = 'stroll'; this.nearestNode(a) }
     for (const pin of live.pins) {
       if (near(pin, live.player.x, live.player.z) > 85 || this.agents.some((a) => a.pin === pin)) continue
       const spare = this.agents.find((a) => !a.pin && !a.visible && a.skin === pin.skin) ?? this.agents.filter((a) => !a.pin && a.skin === pin.skin).sort((x, y) => near(y, live.player.x, live.player.z) - near(x, live.player.x, live.player.z))[0]
@@ -126,7 +132,7 @@ export class Crowd {
       return
     }
     if (a.mode === 'talk') {
-      a.speed = 0; this.face(a, Math.atan2(p.x - a.x, p.z - a.z), dt, 5); a.pose.current.talking = speaking()
+      a.speed = 0; this.face(a, Math.atan2(p.x - a.x, p.z - a.z), dt, 5); a.pose.current.talking = speaking() && !(a.staff && a.time > 0 && Date.now() - (a.pose.current.emote?.startedAt ?? 0) < 1900)
       if (a.time <= 0 || d > 5) { a.mode = a.pin ? 'pinned' : a.home ? 'gather' : 'stroll' }
       return
     }
@@ -211,6 +217,7 @@ export class Crowd {
     const seconds = say(target.voice, target.role ?? mood, { name: target.name, at: target, priority: 2 }) || say(target.voice, 'hello', { name: target.name, at: target, priority: 2 })
     if (seconds) moment('/talked')
     if (seconds) { target.mode = 'talk'; target.time = seconds + 3; target.cool = 14 }
+    if (seconds && target.staff) target.pose.current.emote = { emote: 'wave', seq: 0, startedAt: Date.now(), durationMs: 1900 }
     return target
   }
   /** A waiting passenger walks to the vehicle and gets in. */

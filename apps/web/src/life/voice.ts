@@ -1,11 +1,19 @@
-import lines from '../voice-lines.json'
+import recorded from '../voice-lines.json'
 import { speaker } from '../campus-audio'
 import { game } from './game'
 import { live } from './live'
 
-type Line = { id: string; who: string; mood: string; text: string; seconds: number }
+type Line = { id: string; who: string; mood: string; text: string; seconds: number; /** Shown as a subtitle only. */ silent?: boolean }
+/** The shopkeepers at Ashwins. Nobody has recorded these yet, so they are read, not heard. */
+const unrecorded: Line[] = ([
+  ['shiva', 'Vanakkam! What do you want today?', 2.4],
+  ['shiva', 'Hi, hi! Come in, the shop is open.', 2.4],
+  ['shiva', 'Hello! Sit, sit. Take your time.', 2.4],
+  ['anna', 'Hello! Tell me, what do you need?', 2.4],
+  ['anna', 'Vanakkam! Class over already?', 2.4],
+] as const).map(([who, text, seconds], i) => ({ id: `${who}-${i}`, who, mood: 'hello', text, seconds, silent: true }))
 const shelf = new Map<string, Line[]>()
-for (const line of lines as Line[]) { const key = `${line.who}|${line.mood}`; shelf.set(key, [...(shelf.get(key) ?? []), line]) }
+for (const line of [...recorded as Line[], ...unrecorded]) { const key = `${line.who}|${line.mood}`; shelf.set(key, [...(shelf.get(key) ?? []), line]) }
 const turn = new Map<string, number>(), clips = new Map<string, Promise<AudioBuffer | null>>()
 let busyUntil = 0, rankNow = 0, playing: AudioBufferSourceNode | null = null, clear = 0
 
@@ -35,7 +43,7 @@ export function say(who: string, mood: string, options: { name?: string; at?: { 
   game.set({ subtitle: { who: options.name ?? who, text: line.text } })
   clear = window.setTimeout(() => game.set({ subtitle: null }), Math.max(1.6, line.seconds + 0.5) * 1000)
   const sound = speaker.current
-  if (sound) void clip(line.id).then((buffer) => {
+  if (sound && !line.silent) void clip(line.id).then((buffer) => {
     if (!buffer || speaker.current !== sound || performance.now() / 1000 > busyUntil) return
     try { playing?.stop() } catch { /* It had already ended. */ }
     const source = sound.ctx.createBufferSource(), gain = sound.ctx.createGain(), pan = sound.ctx.createStereoPanner()
