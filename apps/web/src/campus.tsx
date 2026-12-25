@@ -188,6 +188,7 @@ export function CampusApp() {
   const mapRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const driveControls = useRef<DriveControls>({ keys: new Map(), touches: new Map(), orbit: 0, pitch: 0, zoom: 0, startOnFoot: new URLSearchParams(window.location.search).has('meet') })
+  const [enterOnFoot, setEnterOnFoot] = useState(() => new URLSearchParams(window.location.search).has('meet'))
   const [drive, setDrive] = useState(idleDrive)
   const [quality,setQuality]=useState<GraphicsTier|'auto'>(()=>{try{const saved=localStorage.getItem('ssn-graphics');return saved==='low'||saved==='ultra'||saved==='auto'||saved==='balanced'?saved:'auto'}catch{return 'auto'}})
   const [autoTier,setAutoTier]=useState<GraphicsTier>(startingTier)
@@ -388,6 +389,9 @@ export function CampusApp() {
     input.orbit = 0
     input.pitch = 0
     input.zoom = 0
+    const nextOnFoot = driving ? drive.mode === 'walk' : Boolean(input.startOnFoot)
+    input.startOnFoot = nextOnFoot
+    setEnterOnFoot(nextOnFoot)
     setDestination(place)
     setReset((value) => value + 1)
     mapRef.current?.focus({ preventScroll: true })
@@ -434,6 +438,7 @@ export function CampusApp() {
   function explore(onFoot: boolean, place?: Place) {
     audio.start()
     driveControls.current.startOnFoot = onFoot
+    setEnterOnFoot(onFoot)
     setDestination(place)
     setDrive(idleDrive)
     setView('drive')
@@ -587,7 +592,7 @@ export function CampusApp() {
                 frameloop="always" dpr={effectiveQuality==='low'?[0.7,1]:effectiveQuality==='ultra'?[1,2]:[1,1.5]}
                 camera={{ near: 1, far: 7000, fov: 42, position: [760, 330, 120] }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
-                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.walkEntry ? undefined : destination?.driveEntry ?? destination?.position} walkEntry={destination?.walkEntry}
+                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.driveEntry ?? destination?.position} facing={destination?.position} walkEntry={enterOnFoot ? destination?.walkEntry : undefined}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
                   onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}

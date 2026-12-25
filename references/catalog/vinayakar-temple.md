@@ -1,0 +1,21 @@
+# Shiva Gnana Valampuri Vinayakar Temple
+- Location: approx. `12.752329, 80.202962` (WGS84, **estimated** — local `[745, -12]` m in the SSN World EPSG:32644 frame; north side of main entrance road `way/1220469457`, between Main Gate `node/5147015173` and School of Advanced Career Education `way/765612857`)
+- OSM feature: none mapped yet (`estimated/vinayakar-temple`)
+- Facing direction: East (`+X`), matching Main Gate orientation (confirmed by contributor)
+- Capture date: unknown (local photo retained privately, not committed)
+- Photographer/source: contributor-supplied local exterior side photograph (kept in gitignored `references/architecture/temple/`, not committed due to identifiable people in the background)
+- License or permission: reference-only for geometry and color; no raw photos committed
+- Secondary reference: owner-approved AI-extrapolated multi-angle sheet (clearly labeled **estimated / AI-guided**, not real photography or survey measurements) used to inform missing front, rear, opposite side, and roof proportions where it does not contradict the real exterior photograph
+- Views and estimated dimensions:
+  - Complete 360° **pradakshina** circumambulation pathway around the temple: `16.6 × 10.6 m` outer stone loop (`~2.0 m` clear walkway on north/west/south and `~2.4 m` front landing, **estimated**)
+  - Elevated sacred terrace (`+0.38 m` above the pradakshina path) with 3 wide east entrance steps (`12.2 × 6.6 m`, **estimated**)
+  - Sanctum plinth + light-blue body + pilasters + mint cornice on elevated terrace: `4.9 × 4.9 m` base, `~4.2 m` cornice height above ground (**estimated**)
+  - Multi-tier pastel vimana tower + dome + finial: `~7.9 m` total peak height (**estimated**)
+  - Open 4-pillar mandapam hallway on elevated terrace, freestanding pillars separated clearly from the sanctum: `5.70 × 5.20 × 3.5 m` (**estimated**)
+  - Narrow connecting footpath (`~1.4 m` wide, two-person width, **estimated**) from main entrance road `way/1220469457` north edge to the east pradakshina entrance, with irregular unorganised shrubs set strictly aside from the walkway (none on the path itself)
+  - Interior deity intentionally omitted (not modeled)
+- Uncertainties:
+  - Exact GPS coordinates and footprint corners have not been field-surveyed.
+  - All dimensions are visual estimates (no tape or laser measurements yet).
+  - Real-life front, rear, opposite side, and flat roof views still need original exterior photography without identifiable people.
+  - Note: SSN's May 2023 greenery inventory (`data/campus/geo-evidence/vegetation-zones.json`) independently names this landmark in Zone 1 (`"Temple / grand entry / SASE"`) and Zone 15 (`"Temple to SoM north road"`).

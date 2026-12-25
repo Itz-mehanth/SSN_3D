@@ -1,0 +1,237 @@
+# Shiva Gnana Valampuri Vinayakar Temple (near SSN Main Gate)
+# Local Sculta coords: metres, Z-up, +X east (front entrance faces +X), +Y north.
+# ALL dimensions are visual estimates (no field measurements yet).
+# Primary ref: real exterior side photo (templeimg1.webp, kept local/gitignored).
+# Secondary ref: owner-approved AI-extrapolated multi-angle sheet (estimated).
+# Interior deity intentionally omitted (not modeled / not invented).
+units("m")
+
+# ---- Palette (sRGB display colours) ----
+def c_apron() = (0.76, 0.72, 0.62)
+def c_plinth() = (0.27, 0.30, 0.33)
+def c_pillar() = (0.33, 0.36, 0.40)
+def c_wall() = (0.62, 0.78, 0.86)
+def c_pink() = (0.89, 0.65, 0.72)
+def c_yellow() = (0.95, 0.87, 0.58)
+def c_cream() = (0.95, 0.93, 0.88)
+def c_mint() = (0.54, 0.76, 0.62)
+def c_peach() = (0.91, 0.66, 0.48)
+def c_gold() = (0.83, 0.66, 0.27)
+def c_frame() = (0.72, 0.58, 0.26)
+def c_dark() = (0.10, 0.11, 0.13)
+def c_roof_top() = (0.50, 0.48, 0.44)
+def c_pipe() = (0.52, 0.55, 0.58)
+
+# ---- Centers & vertical elevation offset along east-west (+X) axis ----
+# Sanctum centered at x = -2.2, longer open 4-pillar mandapam centered at x = 3.45.
+# The temple sits on an elevated stone terrace (dh = +0.38 m above the pradakshina loop).
+sx = -2.2
+mx = 3.45
+dh = 0.38
+
+# ---- Continuous 360-deg Pradakshina Pathway (circumambulation loop) + stone border ----
+pradakshina = box(16.6, 10.6, 0.06, at=(0.9, 0, 0), z0=0)
+  | mat("stone_apron", color=c_apron(), roughness=0.9)
+prad_kerb_n = box(16.6, 0.18, 0.08, at=(0.9, 5.21, 0), z0=0)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.88)
+prad_kerb_s = box(16.6, 0.18, 0.08, at=(0.9, -5.21, 0), z0=0)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.88)
+prad_kerb_w = box(0.18, 10.6, 0.08, at=(-7.31, 0, 0), z0=0)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.88)
+
+# ---- Elevated Sacred Stone Terrace & 3 East Approach Steps ----
+terrace_base = box(12.2, 6.6, 0.34, at=(0.7, 0, 0), z0=0.05)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+terrace_deck = box(12.0, 6.4, 0.08, at=(0.7, 0, 0), z0=0.37)
+  | mat("stone_apron", color=c_apron(), roughness=0.88)
+
+# 3 wide stone approach steps on the East front leading up onto the elevated mandapam
+step_1 = box(0.42, 3.8, 0.14, at=(7.74, 0, 0), z0=0.05)
+  | mat("stone_apron", color=c_apron(), roughness=0.88)
+step_2 = box(0.42, 3.8, 0.26, at=(7.34, 0, 0), z0=0.05)
+  | mat("stone_apron", color=c_apron(), roughness=0.88)
+step_3 = box(0.42, 3.8, 0.39, at=(6.94, 0, 0), z0=0.05)
+  | mat("stone_apron", color=c_apron(), roughness=0.88)
+
+# ---- Sanctum stepped charcoal plinth (elevated by dh) ----
+plinth_base = box(4.9, 4.9, 0.26, at=(sx, 0, 0), z0=0.06 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+plinth_mid = box(4.55, 4.55, 0.44, at=(sx, 0, 0), z0=0.30 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+plinth_cap = box(4.85, 4.85, 0.18, at=(sx, 0, 0), z0=0.72 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+# Subtle vertical drain/standpipe on the mandapam-side corner visible in real photo
+plinth_pipe = cyl(0.035, 0.96, segs=8, at=(sx + 2.38, -2.05, 0), z0=0.08 + dh)
+  | mat("pipe_grey", color=c_pipe(), metallic=0.35, roughness=0.55)
+
+# ---- Pastel horizontal molding bands above plinth ----
+band_pink_lo = box(4.62, 4.62, 0.14, at=(sx, 0, 0), z0=0.88 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+band_yellow = box(4.46, 4.46, 0.16, at=(sx, 0, 0), z0=1.00 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+band_white = box(4.56, 4.56, 0.14, at=(sx, 0, 0), z0=1.14 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.84)
+
+# ---- Sanctum main light-blue walls ----
+sanctum_body = box(4.2, 4.2, 2.05, at=(sx, 0, 0), z0=1.26 + dh)
+  | mat("pastel_blue", color=c_wall(), roughness=0.84)
+
+# Vertical pilasters on north, south, and west walls (4 per side)
+def pilaster(px, py) = box(0.22, 0.22, 1.95, at=(px, py, 0), z0=1.30 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+def pilaster_cap(px, py) = box(0.30, 0.30, 0.12, at=(px, py, 0), z0=3.18 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+
+pilasters_n = [pilaster(sx + dx, 2.06) for dx in [-1.55, -0.58, 0.58, 1.55]]
+  | flat()
+pilasters_s = [pilaster(sx + dx, -2.06) for dx in [-1.55, -0.58, 0.58, 1.55]]
+  | flat()
+pilasters_w = [pilaster(sx - 2.06, dy) for dy in [-1.55, -0.58, 0.58, 1.55]]
+  | flat()
+pcaps_n = [pilaster_cap(sx + dx, 2.06) for dx in [-1.55, -0.58, 0.58, 1.55]]
+  | flat()
+pcaps_s = [pilaster_cap(sx + dx, -2.06) for dx in [-1.55, -0.58, 0.58, 1.55]]
+  | flat()
+pcaps_w = [pilaster_cap(sx - 2.06, dy) for dy in [-1.55, -0.58, 0.58, 1.55]]
+  | flat()
+
+# Decorative wall niches (devakoshta) on north, south, west faces
+niche_s = box(0.76, 0.16, 0.96, at=(sx, -2.08, 0), z0=1.80 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+niche_s_in = box(0.46, 0.10, 0.72, at=(sx, -2.13, 0), z0=1.88 + dh)
+  | mat("pastel_blue", color=c_wall(), roughness=0.84)
+niche_s_top = box(0.92, 0.22, 0.22, at=(sx, -2.09, 0), z0=2.72 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+
+niche_n = box(0.76, 0.16, 0.96, at=(sx, 2.08, 0), z0=1.80 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+niche_n_in = box(0.46, 0.10, 0.72, at=(sx, 2.13, 0), z0=1.88 + dh)
+  | mat("pastel_blue", color=c_wall(), roughness=0.84)
+niche_n_top = box(0.92, 0.22, 0.22, at=(sx, 2.09, 0), z0=2.72 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+
+niche_w = box(0.16, 0.76, 0.96, at=(sx - 2.08, 0, 0), z0=1.80 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+niche_w_in = box(0.10, 0.46, 0.72, at=(sx - 2.13, 0, 0), z0=1.88 + dh)
+  | mat("pastel_blue", color=c_wall(), roughness=0.84)
+niche_w_top = box(0.22, 0.92, 0.22, at=(sx - 2.09, 0, 0), z0=2.72 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+
+# Front (+X) sanctum doorway frame & dark recess (no invented interior deity)
+door_frame = box(0.16, 1.56, 2.02, at=(sx + 2.09, 0, 0), z0=1.08 + dh)
+  | mat("brass_frame", color=c_frame(), metallic=0.45, roughness=0.45)
+door_recess = box(0.12, 1.24, 1.82, at=(sx + 2.14, 0, 0), z0=1.08 + dh)
+  | mat("sanctum_recess", color=c_dark(), roughness=0.95)
+# Small front entry step between mandapam platform and sanctum threshold
+door_step = box(0.60, 1.65, 0.78, at=(sx + 2.38, 0, 0), z0=0.14 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+
+# ---- Sanctum cornice (kapota/prastara) ----
+cornice_pink = box(4.56, 4.56, 0.14, at=(sx, 0, 0), z0=3.26 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+cornice_mint = box(4.78, 4.78, 0.24, at=(sx, 0, 0), z0=3.38 + dh)
+  | mat("pastel_mint", color=c_mint(), roughness=0.82)
+cornice_white = box(4.62, 4.62, 0.22, at=(sx, 0, 0), z0=3.60 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.84)
+# Small decorative parapet crest teeth along the sanctum roof edge
+def kudu(kx, ky) = box(0.28, 0.24, 0.30, at=(kx, ky, 0), z0=3.80 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+kudus_n = [kudu(sx + dx, 2.16) for dx in [-1.5, -0.5, 0.5, 1.5]] | flat()
+kudus_s = [kudu(sx + dx, -2.16) for dx in [-1.5, -0.5, 0.5, 1.5]] | flat()
+kudus_w = [kudu(sx - 2.16, dy) for dy in [-1.5, -0.5, 0.5, 1.5]] | flat()
+
+# ---- Multi-tier pastel Dravidian Vimana tower ----
+vim_t1 = box(3.25, 3.25, 0.30, at=(sx, 0, 0), z0=3.78 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+vim_t1_wall = box(2.65, 2.65, 0.68, at=(sx, 0, 0), z0=4.06 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+vim_t1_trim = box(2.90, 2.90, 0.20, at=(sx, 0, 0), z0=4.70 + dh)
+  | mat("pastel_mint", color=c_mint(), roughness=0.82)
+
+# Simplified corner & side deity/ornament blocks around vimana tier 1
+vim_ornaments = [
+  box(0.42, 0.42, 0.52, at=(sx + dx, dy, 0), z0=3.82 + dh)
+  for (dx, dy) in [(-1.42, -1.42), (1.42, -1.42), (-1.42, 1.42), (1.42, 1.42), (0, -1.48), (0, 1.48), (-1.48, 0), (1.48, 0)]
+] | flat() | mat("gold_ornament", color=c_gold(), roughness=0.65)
+
+vim_t2 = box(2.18, 2.18, 0.52, at=(sx, 0, 0), z0=4.86 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+vim_t2_neck = box(1.88, 1.88, 0.22, at=(sx, 0, 0), z0=5.34 + dh)
+  | mat("pastel_blue", color=c_wall(), roughness=0.82)
+
+# Octagonal cupola dome (shikhara) + lotus base + gold kalasam finial
+vim_dome_base = cyl(1.12, 0.24, segs=8, at=(sx, 0, 0), z0=5.52 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+vim_dome = revolve([(0.0, 1.18), (0.34, 1.06), (0.72, 0.78), (0.98, 0.42), (1.06, 0.0)], segs=12)
+  | move(sx, 0, 5.72 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.80)
+vim_dome_arch = box(2.10, 0.40, 0.55, at=(sx, 0, 0), z0=5.72 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+vim_dome_arch_y = box(0.40, 2.10, 0.55, at=(sx, 0, 0), z0=5.72 + dh)
+  | mat("pastel_pink", color=c_pink(), roughness=0.82)
+
+# Gold kalasam finial
+kalasam_base = cyl(0.20, 0.16, segs=10, at=(sx, 0, 0), z0=6.84 + dh)
+  | mat("gold_kalasam", color=c_gold(), metallic=0.65, roughness=0.35)
+kalasam_bulb = sphere(0.16, segs=10, rings=8)
+  | move(sx, 0, 7.12 + dh)
+  | mat("gold_kalasam", color=c_gold(), metallic=0.65, roughness=0.35)
+kalasam_tip = cone(0.10, 0.02, 0.34)
+  | move(sx, 0, 7.36 + dh)
+  | mat("gold_kalasam", color=c_gold(), metallic=0.65, roughness=0.35)
+
+# ---- Slim connecting neck beam (leaves full open gap around all 4 freestanding pillars) ----
+link_jamb_n = box(0.32, 0.28, 3.05, at=(0.22, 2.08, 0), z0=0.14 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+link_jamb_s = box(0.32, 0.28, 3.05, at=(0.22, -2.08, 0), z0=0.14 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+link_beam = box(0.95, 4.95, 0.34, at=(0.45, 0, 0), z0=3.10 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+
+# ---- Longer open 4-pillar mandapam (porch/hallway on elevated terrace) ----
+mandapam_floor = box(5.70, 5.20, 0.05, at=(mx, 0, 0), z0=0.41)
+  | mat("stone_apron", color=c_apron(), roughness=0.88)
+
+# 4 freestanding carved dark-grey stone pillars (stepped base, mid-bands, bracket capital)
+def pillar_set(px, py) = union([
+  box(0.60, 0.60, 0.32, at=(px, py, 0), z0=0.44),
+  box(0.46, 0.46, 0.36, at=(px, py, 0), z0=0.36 + dh),
+  box(0.30, 0.30, 0.72, at=(px, py, 0), z0=0.70 + dh),
+  box(0.40, 0.40, 0.32, at=(px, py, 0), z0=1.40 + dh),
+  box(0.28, 0.28, 0.66, at=(px, py, 0), z0=1.70 + dh),
+  box(0.40, 0.40, 0.30, at=(px, py, 0), z0=2.34 + dh),
+  box(0.56, 0.56, 0.24, at=(px, py, 0), z0=2.62 + dh),
+  box(0.68, 0.44, 0.18, at=(px, py, 0), z0=2.84 + dh),
+])
+  | mat("pillar_stone", color=c_pillar(), roughness=0.82)
+
+pillar_ne = pillar_set(mx + 2.35, 2.15)
+pillar_se = pillar_set(mx + 2.35, -2.15)
+pillar_nw = pillar_set(mx - 2.35, 2.15)
+pillar_sw = pillar_set(mx - 2.35, -2.15)
+
+# Flat overhanging slab roof + bright cream soffit + warm peach/yellow fascia + weathered concrete top
+mandapam_roof = box(6.25, 5.75, 0.30, at=(mx, 0, 0), z0=3.02 + dh)
+  | mat("cream_plaster", color=c_cream(), roughness=0.85)
+mandapam_fascia = box(6.55, 6.05, 0.16, at=(mx, 0, 0), z0=3.14 + dh)
+  | mat("pastel_peach", color=c_peach(), roughness=0.82)
+mandapam_lip = box(6.70, 6.20, 0.10, at=(mx, 0, 0), z0=3.28 + dh)
+  | mat("pastel_yellow", color=c_yellow(), roughness=0.82)
+mandapam_parapet = box(6.10, 5.60, 0.14, at=(mx, 0, 0), z0=3.36 + dh)
+  | mat("charcoal_stone", color=c_plinth(), roughness=0.86)
+mandapam_roof_top = box(5.55, 5.05, 0.06, at=(mx, 0, 0), z0=3.48 + dh)
+  | mat("weathered_concrete", color=c_roof_top(), roughness=0.92)
+
+# Small white arched crests centered on east, north, and south mandapam parapet
+crest_e = union([box(0.24, 0.96, 0.38, at=(mx + 2.86, 0, 0), z0=3.48 + dh), cyl(0.40, 0.24, segs=10, axis=x, at=(mx + 2.86, 0, 3.84 + dh))])
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+crest_n = union([box(0.96, 0.24, 0.38, at=(mx, 2.62, 0), z0=3.48 + dh), cyl(0.40, 0.24, segs=10, axis=y, at=(mx, 2.62, 3.84 + dh))])
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+crest_s = union([box(0.96, 0.24, 0.38, at=(mx, -2.62, 0), z0=3.48 + dh), cyl(0.40, 0.24, segs=10, axis=y, at=(mx, -2.62, 3.84 + dh))])
+  | mat("cream_plaster", color=c_cream(), roughness=0.82)
+
+# Small white corner seated figures (simplified block silhouettes matching real photo)
+corner_figs = [
+  box(0.38, 0.38, 0.38, at=(mx + dx, dy, 0), z0=3.48 + dh)
+  for (dx, dy) in [(2.65, 2.38), (2.65, -2.38), (-2.65, 2.38), (-2.65, -2.38)]
+] | flat() | mat("cream_plaster", color=c_cream(), roughness=0.82)

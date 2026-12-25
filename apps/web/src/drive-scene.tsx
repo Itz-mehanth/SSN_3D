@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { useFrame, useThree } from '@react-three/fiber'
 import { aimBeam } from './world/night'
 import { Group, PerspectiveCamera, Vector3, Raycaster, type Object3D } from 'three'
-import { driveStarts, findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
+import { arriveNear, driveStarts, findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, punchTargets, stepCombat } from './combat-model'
 import { DOWN_S, pushShare, tumble } from './multiplayer/clash'
 import { RideableModel } from './rideable-models'
@@ -94,11 +94,12 @@ function parkingSide(pose: DriveState, vehicles: RideableState[]) {
 export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, yaw: 0, blocked: false,
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
 
-export function CampusDrive({ data, destination, walkEntry, controls, reset, onReport, onZoom, night = false, quality = 'balanced', onRide, multiplayer }: {
+export function CampusDrive({ data, destination, walkEntry, controls, reset, onReport, onZoom, night = false, quality = 'balanced', onRide, multiplayer, facing }: {
   data: CampusData
   night?: boolean
   quality?: 'low' | 'balanced' | 'ultra'
   destination?: Point
+  facing?: Point
   walkEntry?: Place['walkEntry']
   controls: RefObject<DriveControls>
   reset: number
@@ -200,6 +201,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const [x, z] = data.pilot.center
     return findDriveSpawn(data.driveRoads, [x - 65, z - 73], fits, 'way/384463571')
   }, [data, fits])
+  /** What people on foot look at when they arrive. */
+  const facingRef = useRef(facing)
+  facingRef.current = facing
   const starts = useMemo(() => {
     const exact = destination ? findDriveSpawn(data.driveRoads, destination, fits) : parkingAnchor
     return exact ? driveStarts(data.driveRoads, exact, fits) : []
@@ -252,20 +256,28 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     occupied.current = 'car'
     vehicles.current.forEach(vehicle => setRideableOccupied(vehicle, false))
     if (walkEntry && walkFits(...walkEntry.position)) {
-      const [x,z] = walkEntry.position
+      const [x,z] = arriveNear(walkEntry.position, walkFits)
       walking.current = true
       walker.current = {x,z,yaw:walkEntry.yaw,speed:0}
       walkHeading.current = walkEntry.yaw
     } else if (controls.current.startOnFoot) {
+      const targetPoint = facingRef.current
       const preferredSide = parkingSide(spawn, vehicles.current)
       for (const side of [preferredSide, -preferredSide]) {
         const x = spawn.x + Math.cos(spawn.yaw) * 1.7 * side
         const z = spawn.z - Math.sin(spawn.yaw) * 1.7 * side
         if (!walkFits(x, z)) continue
+        const yaw = targetPoint ? Math.atan2(targetPoint[0] - x, targetPoint[1] - z) : spawn.yaw
         walking.current = true
-        walker.current = { x, z, yaw: spawn.yaw, speed: 0 }
-        walkHeading.current = spawn.yaw
+        walker.current = { x, z, yaw, speed: 0 }
+        walkHeading.current = yaw
         break
+      }
+      if (!walking.current && walkFits(spawn.x, spawn.z)) {
+        const yaw = targetPoint ? Math.atan2(targetPoint[0] - spawn.x, targetPoint[1] - spawn.z) : spawn.yaw
+        walking.current = true
+        walker.current = { x: spawn.x, z: spawn.z, yaw, speed: 0 }
+        walkHeading.current = yaw
       }
     }
     transition.current = null

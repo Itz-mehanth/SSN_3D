@@ -290,12 +290,13 @@ export class CampusWorld extends Group {
     }
     const spot = (id: string) => data.scenicSpots.find((s) => s.id === id)
     const sinkAt = (p: P2): landmarks.Sink => ({ ...district(p[0], p[1]), signs, beds })
-    const tower = spot('clock-tower'), fountain = spot('water-fountain'), gate = spot('main-entrance'), library = spot('central-library'), cafe = spot('metro-cafe'), rishabh = spot('rishabh-food-court'), ashwins = spot('ashwins-store')
+    const tower = spot('clock-tower'), fountain = spot('water-fountain'), gate = spot('main-entrance'), library = spot('central-library'), cafe = spot('metro-cafe'), rishabh = spot('rishabh-food-court'), ashwins = spot('ashwins-store'), temple = spot('vinayakar-temple')
     if (tower) landmarks.clockTower(tower.position, sinkAt(tower.position))
     if (fountain) landmarks.fountainGarden(fountain.position, sinkAt(fountain.position))
     if (gate) landmarks.mainGate(gate.position, gate.model.yaw, sinkAt(gate.position))
     if (library) landmarks.centralLibrary(library.position, sinkAt(library.position))
     for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt], [ashwins, landmarks.ashwinsStore]] as const) if (shop) landmarks.turned(shop.position, shop.model.yaw, sinkAt(shop.position), draw)
+    if (temple) landmarks.vinayakarTemple(temple.position, sinkAt(temple.position))
     landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
     this.buildStreet(data, world, district, low)
     for (const { solid, glass, near, far } of districts.values()) {

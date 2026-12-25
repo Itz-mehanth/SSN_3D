@@ -375,3 +375,33 @@ export async function compileScultaBuilding(id, scultaSource) {
     await rm(temp, { recursive: true, force: true })
   }
 }
+
+export async function compileScultaLandmark(id, fileName = 'architecture.sculta') {
+  const sourcePath = join(root, 'assets/source/sculta/landmarks', id, fileName)
+  const temp = await mkdtemp(join(tmpdir(), `ssn-${id}-`))
+  await MeshoptEncoder.ready
+  const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+    .registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
+  try {
+    const rawGlb = join(temp, `${id}.glb`)
+    requireSuccess(runCli(scultaCli, ['eval', '--strict', '--scene', '--out', rawGlb, sourcePath],
+      { maxBuffer: 16 * 1024 * 1024 }), `Strict Sculta export for ${id}`)
+    const document = await io.read(rawGlb)
+    await document.transform(
+      dedup(),
+      joinMeshes({ keepNamed: false }),
+      prune(),
+      unpartition(),
+      meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 15 }),
+    )
+    const bytes = Buffer.from(await io.writeBinary(document))
+    const assetName = `ssn-${id}-sculta.glb`
+    const scene = await validateCampusMesh(bytes, assetName)
+    const bounds = new Box3().setFromObject(scene, true)
+    assert.ok(bounds.max.y > 1, `${id} bounds invalid`)
+    const { file, sha256, artifact } = publishCampusMesh(bytes, assetName)
+    return { bytes, file, sha256, artifact, bounds }
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
+}

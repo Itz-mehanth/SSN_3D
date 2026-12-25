@@ -16,6 +16,7 @@ const shots: Record<string, Shot> = {
   'clock-tower': shot(34, 10, -60, 82, 1.35, 0.3),
   'water-fountain': shot(-24, 3, 58, 46, -0.9, 0.46),
   'main-entrance': shot(792, 5, 50, 62, 1.35, 0.17),
+  'vinayakar-temple': shot(746.5, 2.1, -11.5, 17.5, 0.88, 0.2),
   'central-library': shot(18, 4, 104, 74, 0.15, 0.36),
 }
 

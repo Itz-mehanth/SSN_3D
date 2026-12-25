@@ -3,6 +3,7 @@ import type { Point } from './campus-scene'
 export interface DriveRoad {
   id: string
   lines: Point[][]
+  widthM?: number
 }
 
 export interface DriveState {
@@ -115,6 +116,11 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
   let best = Infinity
   let spawn: DriveState | undefined
   for (const road of roads) {
+    const maxOffset = road.widthM ? Math.max(0, road.widthM / 2 - 1.2) : 0
+    const laterals = [0]
+    for (const step of [2.3, 4.0, 5.6]) {
+      if (step <= maxOffset) laterals.push(step, -step)
+    }
     for (const line of road.lines) {
       for (let i = 1; i < line.length; i++) {
         const [ax, az] = line[i - 1]
@@ -124,13 +130,21 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
         if (length < 0.001) continue
         const projection = ((anchor[0] - ax) * dx + (anchor[1] - az) * dz) / length
         const inset = Math.min(2, length / 2)
+        const nx = -dz / length
+        const nz = dx / length
+        const yaw = Math.atan2(dx, dz)
         for (const shift of [0, -3, 3, -8, 8]) {
           const fraction = Math.max(inset, Math.min(length - inset, projection + shift)) / length
-          const pose = { x: ax + dx * fraction, z: az + dz * fraction, yaw: Math.atan2(dx, dz) }
-          const score = Math.hypot(pose.x - anchor[0], pose.z - anchor[1]) + (preferredRoad && road.id !== preferredRoad ? 70 : 0)
-          if (score >= best || !fits(pose)) continue
-          best = score
-          spawn = { ...pose, speed: 0, distance: 0, blocked: false }
+          const cx = ax + dx * fraction
+          const cz = az + dz * fraction
+          for (const lateral of laterals) {
+            // Traffic keeps left, so on the far side of a divided road the car faces the other way.
+            const pose = { x: cx + nx * lateral, z: cz + nz * lateral, yaw: lateral > 0 ? yaw + Math.PI : yaw }
+            const score = Math.hypot(pose.x - anchor[0], pose.z - anchor[1]) + (lateral ? 2.5 : 0) + (preferredRoad && road.id !== preferredRoad ? 70 : 0)
+            if (score >= best || !fits(pose)) continue
+            best = score
+            spawn = { ...pose, speed: 0, distance: 0, blocked: false }
+          }
         }
       }
     }
@@ -163,6 +177,15 @@ export function driveStarts(roads: DriveRoad[], exact: DriveState, fits: (pose: 
   // Too few would put people on top of each other, so then a tight spot is better.
   const starts = (usable.length >= 3 ? usable : found).map(({ along, roomy, ...pose }) => pose)
   return starts.length ? starts : [exact]
+}
+
+/** A clear spot within a couple of steps of a doorway, so people who pick the same place do not stand inside each other. */
+export function arriveNear([x, z]: Point, fits: (x: number, z: number) => boolean, random = Math.random): Point {
+  for (let i = 0; i < 12; i++) {
+    const angle = random() * Math.PI * 2, reach = Math.sqrt(random()) * 2, dx = Math.sin(angle) * reach, dz = Math.cos(angle) * reach
+    if (fits(x + dx / 2, z + dz / 2) && fits(x + dx, z + dz)) return [x + dx, z + dz]
+  }
+  return [x, z]
 }
 
 export function stepDrive(state: DriveState, delta: number, throttle: number, steering: number, brake: boolean,

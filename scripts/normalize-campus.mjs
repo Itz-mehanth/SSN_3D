@@ -3,7 +3,7 @@ import { bufferLines, buildPilotLandscape, clearLandmarkPlanting, contains, dist
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
-import { compileScultaBuilding, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
+import { compileScultaBuilding, compileScultaLandmark, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -398,6 +398,38 @@ for (const { id, name, center, envelope, collisions, sculta, reference, sourceId
     },
   })
 }
+// Shiva Gnana Valampuri Vinayakar Temple (near Main Gate, east-facing; provisional placement & estimated dimensions).
+const templeCenter = [745, -12]
+const templePath = [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]]
+{
+  const center = templeCenter
+  const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
+  // Full 360-deg pradakshina circumambulation perimeter around the elevated terrace.
+  const envelope = rect(-7.4, -5.3, 9.2, 5.3)
+  assert.ok(envelope.every((point) => pointInRing(point, boundaryRing)), 'Vinayakar Temple outside boundary')
+  assert.ok(!scenicSpots.some((spot) => clipPolygons([[spot.model.envelope]], [envelope]).length), 'Vinayakar Temple overlaps a landmark')
+  assert.ok(!buildings.some(({ polygons }) => clipPolygons(polygons, [envelope]).length), 'Vinayakar Temple overlaps a building')
+  assert.ok(!routes.some(({ kind, lines }) => kind === 'road' && lines.some((line) => clipLine(line, [envelope]).length)), 'Vinayakar Temple overlaps a road centreline')
+  // Sanctum core + 4 freestanding mandapam pillars stay solid while the pradakshina loop, east steps, and mandapam stay walkable.
+  const pillar = (px, pz) => rect(px - 0.30, pz - 0.30, px + 0.30, pz + 0.30)
+  const collisions = [
+    rect(-4.65, -2.45, 0.25, 2.45),
+    pillar(5.80, -2.15), pillar(5.80, 2.15), pillar(1.10, -2.15), pillar(1.10, 2.15),
+  ]
+  const { bytes, file, sha256, artifact } = await compileScultaLandmark('vinayakar-temple')
+  scenicAssets.push(artifact)
+  scenicSpots.push({
+    id: 'vinayakar-temple', name: 'Vinayakar Temple', position: center,
+    reference: 'references/catalog/vinayakar-temple.md', sourceId: 'estimated/vinayakar-temple',
+    confidence: 'provisional-placement', outline: [[envelope]],
+    walkEntry: { position: rounded([center[0] + 8.3, center[1]]), yaw: -Math.PI / 2 },
+    model: {
+      label: 'Vinayakar Temple', file, sha256, center, yaw: 0, pivot: [0, 0, 0],
+      scale: [1, 1, 1], envelope, collisions, omit: [], engine: 'Sculta 0.4.7',
+    },
+  })
+  console.log(`Sculta Vinayakar Temple: ${bytes.length} bytes, SHA-256 ${sha256}.`)
+}
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
 landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })
@@ -718,6 +750,50 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     }
   }
 }
+// Vinayakar Temple walkable terrace, 3 east steps, 360-deg pradakshina loop, and narrow road-to-temple footpath.
+{
+  const [tx, tz] = templeCenter
+  // Each polygon entry in walkLandings is Polygon[] = [ [ [ [x, z], ... ] ] ] (4-level nesting).
+  const poly = (x1, z1, x2, z2) => [[[[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([dx, dz]) => rounded([tx + dx, tz + dz]))]]
+  const pathPoly = roundPolygons(bufferLines([templePath], 0.7))
+  const pradakshina = poly(-7.4, -5.3, 9.2, 5.3)
+  landscape.walkLandings = [
+    ...(landscape.walkLandings ?? []),
+    { id: 'vinayakar-temple-pradakshina', height: 0.225, polygons: [...pradakshina, ...pathPoly] },
+    { id: 'vinayakar-temple-step-1', height: 0.36, polygons: poly(7.53, -1.9, 7.95, 1.9) },
+    { id: 'vinayakar-temple-step-2', height: 0.48, polygons: poly(7.13, -1.9, 7.55, 1.9) },
+    { id: 'vinayakar-temple-terrace', height: 0.62, polygons: poly(-5.4, -3.3, 7.15, 3.3) },
+  ]
+  for (const landing of landscape.walkLandings) {
+    assert.ok(landing.polygons.every((p) => Array.isArray(p[0]?.[0]) && typeof p[0][0][0] === 'number'),
+      `${landing.id} polygons must be Polygon[]`)
+  }
+  const roadCrossings = merge(routes.filter(({ kind }) => kind === 'road').map(({ lines, widthM }) => bufferLines(lines, widthM / 2)))
+  const templePedestrian = roundPolygons(polygonClipping.difference(merge([pradakshina, pathPoly]), roadCrossings))
+  landscape.pedestrianOnly = roundPolygons(merge([landscape.pedestrianOnly ?? [], templePedestrian]))
+  // Clear or relocate any roadside/aerial canopy plants that overlap the pradakshina path or approach footpath.
+  const clearPath = (pos, pad) => templePath.slice(1).some((b, i) => {
+    const a = templePath[i], dx = b[0] - a[0], dz = b[1] - a[1], d = dx * dx + dz * dz
+    const f = d ? Math.max(0, Math.min(1, ((pos[0] - a[0]) * dx + (pos[1] - a[1]) * dz) / d)) : 0
+    return Math.hypot(pos[0] - a[0] - f * dx, pos[1] - a[1] - f * dz) < pad
+  })
+  const clearPrad = ([px, pz], pad) => px > tx - 7.4 - pad && px < tx + 9.2 + pad && pz > tz - 5.3 - pad && pz < tz + 5.3 + pad
+  const nextCampus = []
+  for (const plant of landscape.campusVegetation) {
+    if (plant.id.startsWith('median-')) { nextCampus.push(plant); continue }
+    const pad = plant.kind === 'shrub' ? plant.crownM / 2 + 0.6 : plant.crownM * 0.48 + 1.8
+    if (!clearPrad(plant.position, pad) && !clearPath(plant.position, pad)) { nextCampus.push(plant); continue }
+    // Move displaced shade trees aside from the pathway so the approach stays clear while preserving nearby shade.
+    const sideShift = plant.position[0] >= tx + 3 ? [plant.position[0] + 7.5, plant.position[1]] : [plant.position[0] - 7.5, plant.position[1]]
+    const moved = rounded(sideShift)
+    if (!clearPrad(moved, pad) && !clearPath(moved, pad) && pointInRing(moved, boundaryRing)
+      && !buildings.some(b => b.polygons.some(poly => contains(moved, poly)))
+      && !routes.some(r => r.lines.some(l => distanceToLine(moved, l) < r.widthM / 2 + pad))) {
+      nextCampus.push({ ...plant, position: moved })
+    }
+  }
+  landscape.campusVegetation = nextCampus
+}
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 const hardSurfaces = merge([
   ...landscape.surfaces.filter(({kind}) => kind !== 'lawn').map(({polygons}) => polygons),
@@ -754,8 +830,8 @@ if (landscape.cdcPergola) {
   }
 }
 const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
-const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines }) => ({
-  id, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
+const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines, widthM }) => ({
+  id, widthM, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 

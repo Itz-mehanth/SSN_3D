@@ -256,7 +256,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide, building, onBuildTick, onBuilt }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, facing, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide, building, onBuildTick, onBuilt }: {
   building?: { rate: number; delay: number; skip: boolean } | null
   onBuildTick?: (t: number) => void
   onBuilt?: () => void
@@ -268,6 +268,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   driveControls: RefObject<DriveControls>
   onDriveReport: (report: DriveReport) => void
   driveDestination?: Point
+  facing?: Point
   walkEntry?: Place['walkEntry']
   lighting?: 'day' | 'sunset' | 'night'
   quality?: 'low' | 'balanced' | 'ultra'
@@ -293,7 +294,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       <World data={data} lighting={lighting} quality={quality} street={driving} onReady={onReady} />
       {driving ? (
         <Suspense fallback={null}>
-          <CampusDrive data={data} destination={driveDestination} walkEntry={walkEntry} controls={driveControls}
+          <CampusDrive data={data} destination={driveDestination} facing={facing} walkEntry={walkEntry} controls={driveControls}
             night={night} quality={quality} onRide={onRide} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
       ) : <DroneCamera {...{ view, focus, reset, onZoom }} building={Boolean(building)} />}

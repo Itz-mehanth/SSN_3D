@@ -49,6 +49,12 @@ test('hotspot placement skips blocked pavement and ride height matches the groun
   assert.equal(height(0, 0), 0.44)
   assert.equal(height(4, 0), 0.19)
   assert.equal(height(8, 0), 0)
+  const dividedRoads = [{ id: 'divided', widthM: 16, lines: [[[-18, 0], [18, 0]]] }]
+  const median = [[[-18, -0.65], [18, -0.65], [18, 0.65], [-18, 0.65], [-18, -0.65]]]
+  const dividedFits = makeDriveArea(boundary, [median])
+  const dividedSpawn = findDriveSpawn(dividedRoads, [0, -10], dividedFits)
+  assert.ok(dividedSpawn && dividedFits(dividedSpawn))
+  assert.ok(dividedSpawn.z < -1.5, 'divided road spawn should choose the closer unblocked carriageway')
 })
 
 test('starting places are spread along the road and never beyond something that blocks it', () => {
