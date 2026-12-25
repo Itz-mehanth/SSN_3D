@@ -172,7 +172,38 @@ function signTexture(sign: Sign) {
   return t
 }
 
+/** The running text of the welcome board. One turn of the texture is the message and a gap as wide as the board. */
+function runningText({ text, width, height }: typeof landmarks.welcomeBoard, still: boolean) {
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!, scale = 128 / height, board = Math.round(width * scale)
+  const font = (size: number) => `italic 600 ${size}px "Monotype Corsiva", "Apple Chancery", "URW Chancery L", "Lucida Calligraphy", "Segoe Script", cursive`
+  let size = 58
+  ctx.font = font(size)
+  let long = ctx.measureText(text).width
+  // Without motion the whole message has to fit at once.
+  if (still) { size *= Math.min(1, board * 0.94 / long); ctx.font = font(size); long = ctx.measureText(text).width }
+  canvas.width = still ? board : Math.ceil(long + board)
+  canvas.height = 128
+  ctx.fillStyle = '#0b0a0f'
+  ctx.fillRect(0, 0, canvas.width, 128)
+  ctx.font = font(size)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const [blur, color] of [[16, '#ff2fc0'], [5, '#ff8fe0']] as const) { ctx.shadowColor = '#ff22b8'; ctx.shadowBlur = blur; ctx.fillStyle = color; ctx.fillText(text, canvas.width / 2, 66) }
+  // The dark lines between the lamps.
+  ctx.shadowBlur = 0
+  ctx.fillStyle = 'rgba(8, 6, 12, 0.34)'
+  for (let i = 0; i < canvas.width; i += 4) ctx.fillRect(i, 0, 1, 128)
+  for (let i = 0; i < 128; i += 4) ctx.fillRect(0, i, canvas.width, 1)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  map.anisotropy = 8
+  map.wrapS = RepeatWrapping
+  map.repeat.x = board / canvas.width
+  return { map, metres: canvas.width / scale }
+}
+
 export class CampusWorld extends Group {
+  private welcome: { map: CanvasTexture; metres: number } | null = null
   readonly forest: Forest
   readonly grass: GrassField | null
   parked!: ParkedCars
@@ -281,6 +312,16 @@ export class CampusWorld extends Group {
       mesh.position.set(...sign.position)
       mesh.rotation.y = sign.yaw
       mesh.updateMatrix()
+    }
+
+    if (fountain) {
+      const board = landmarks.welcomeBoard, still = matchMedia('(prefers-reduced-motion: reduce)').matches, face = runningText(board, still)
+      own(face.map)
+      const mesh = add(new PlaneGeometry(board.width, board.height), own(new MeshBasicMaterial({ map: face.map, polygonOffset: true, polygonOffsetFactor: -2 })))
+      mesh.position.set(fountain.position[0], board.y, fountain.position[1] - board.out)
+      mesh.rotation.y = Math.PI
+      mesh.updateMatrix()
+      if (!still) this.welcome = face
     }
 
     const shops = Object.entries(landmarks.shopLights).flatMap(([id, lights]) => { const at = spot(id); if (!at) return []; const c = Math.cos(at.model.yaw), s = Math.sin(at.model.yaw); return lights.map(([dx, dz]): P2 => [at.position[0] + dx * c + dz * s, at.position[1] - dx * s + dz * c]) })
@@ -514,6 +555,7 @@ export class CampusWorld extends Group {
     this.time.value = elapsed
     this.foliage.wind.value = elapsed
     this.sky.tick(elapsed)
+    if (this.welcome) this.welcome.map.offset.x = elapsed * 0.6 / this.welcome.metres % 1
     const passed = Math.min(0.1, Math.max(0, elapsed - this.clock)), storm = street ? live.rain : 0
     this.clock = elapsed
     this.shared.wet.value += (storm - this.shared.wet.value) * Math.min(1, passed * (storm > this.shared.wet.value ? 0.5 : 0.06))

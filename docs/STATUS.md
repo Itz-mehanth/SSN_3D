@@ -236,3 +236,9 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 
 - Metro Cafe moved 8 m south and turned to face the CSE walk; Rishabh moved with it and faces the road; Ashwins opens towards the hostel road. The directions come from a student and were not measured on site.
 - On the campus map, a name with no room above its dot goes beside or below it, so neighbouring names all show.
+
+## Welcome display at the fountain (25 December 2026)
+
+- A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a photo the user supplied; the size and height are estimates. People walk under it.
+- For anyone whose device asks for less motion, the whole message stands still.
+- The script lettering uses whichever script font the device has, so its shape differs a little between devices.
