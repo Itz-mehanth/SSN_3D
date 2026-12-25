@@ -210,3 +210,9 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Passed on a local copy of the database and servers: 129 checks on players and chat, 71 on news and notifications, and a hostile client that tried forged moves, impossible and repeated hits, teleport hits, malformed messages and thirty made-up people.
 - Passed on the live site, reading only: private files, source maps and repository files answer 404; rooms refuse listeners who are not signed in; a signed-in visitor is refused the sending key, the phone list and other players' cards.
 - Known limits: the free database plan allows 200 live connections and 100 messages a second. Someone could use those up. The campus then carries on in Solo mode.
+
+## Welcome display at the fountain (25 December 2026)
+
+- A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a photo the user supplied; the size and height are estimates. People walk under it.
+- For anyone whose device asks for less motion, the whole message stands still.
+- The script lettering uses whichever script font the device has, so its shape differs a little between devices.

@@ -64,6 +64,9 @@ export function clockTower([x, z]: P2, sink: Sink) {
   }
 }
 
+/** The lit board over the fountain garden's north entry, facing the car park. `out` is its face, from the middle of the fountain. */
+export const welcomeBoard = { text: 'Welcome to SSN College of Engineering', width: 2.3, height: 0.42, y: 2.56, out: 11.86 }
+
 /** Water Fountain garden: column ring and hedge arcs share the walk-collision dimensions. */
 export function fountainGarden([x, z]: P2, sink: Sink) {
   const { solid, beds } = sink, g = 0.2
@@ -78,6 +81,10 @@ export function fountainGarden([x, z]: P2, sink: Sink) {
     corner.forEach((c, i) => solid.tri(c, corner[(i + 1) % 4], [cx, y + 1.25, cz], green, Surf.metal, true))
     solid.quad(corner[0], corner[1], corner[2], corner[3], rgb('#23483a'), Surf.wood, [0, -1, 0])
   }
+  // The welcome board hangs between the two pillars of the north entry. `world.tsx` draws its lit face.
+  const { width, height, y: middle, out } = welcomeBoard
+  solid.box(x, middle - height / 2 - 0.05, z - out + 0.09, width + 0.1, height + 0.1, 0.12, rgb('#17181b'), Surf.metal, 0, { bottom: true })
+  for (const side of [-0.8, 0.8]) solid.box(x + side, middle + height / 2, z - out + 0.07, 0.04, 3.1 - middle - height / 2, 0.04, rgb('#2a2c2f'), Surf.metal)
   // Basin: rubble-stone wall, painted blue inside, tiered pedestal.
   solid.ring(x, z, 0.82, 3.42, 3.86, 0, TAU, pale, Surf.concrete, 0.12)
   solid.ring(x, z, 0.7, 3.5, 3.72, 0, TAU, rgb('#8d8576'), Surf.brick, 0.55)
