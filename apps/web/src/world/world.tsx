@@ -176,7 +176,7 @@ function signTexture(sign: Sign) {
 function runningText({ text, width, height }: typeof landmarks.welcomeBoard, still: boolean) {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!, scale = 128 / height, board = Math.round(width * scale)
   const font = (size: number) => `italic 600 ${size}px "Monotype Corsiva", "Apple Chancery", "URW Chancery L", "Lucida Calligraphy", "Segoe Script", cursive`
-  let size = 84
+  let size = 58
   ctx.font = font(size)
   let long = ctx.measureText(text).width
   // Without motion the whole message has to fit at once.
