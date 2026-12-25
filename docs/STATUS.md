@@ -68,6 +68,17 @@ Low pale walls with stone tops, hedges, a raised platform, a stone ball and a ma
 
 Follows two photographs supplied by the user: a concrete walk, three steps with a ramp and a handrail beside them, a landing, and a slope down to the road (`terraces`, `ramps`, `bins` and `boards` in `data/campus/frontages.json`). The photographs do not show how the walk goes on to the road, so the slope is a guess, and so are the names on its blue board, which cannot be read.
 
+## Positions in the middle of campus
+
+The library, theatre, Rishabhs and the walks between them were checked against a wide aerial view supplied by the user, fitted to twenty corners of the mapped buildings (they agree within about 4 m). Everything here is an estimate by eye, not a survey, and the picture is not stored in the repository.
+
+- **Central Library**: now a two-storey solar-roofed block right behind the CDC with a low red-roofed hall in its south-east corner. `libraryParts` in `scripts/campus-buildings.mjs` holds the layout; the drawing, walls and tree clearing read it. Floor counts and the covered entry are guesses.
+- **Career Development Centre**: its south-east corner is square. `data/campus/footprint-corrections.json` adds the corner that the map leaves out.
+- **Open-air theatre**: turned so the stage and its curved canopy are in the south-east, on an open field. The steps can be climbed; the stage, posts and back of the seats are solid. The shape of the seats is a guess.
+- **Rishabhs** is 5.5 m further north, the same distance from the road.
+- **New**: a walk between the two CSE blocks, a walk to the theatre, and the bare parking ground beside the CSE Annexure.
+- **Left alone**: the CSE walk. The map's line and the aerial's road label differ by about 5 m, and trees hide the paving.
+
 ## Vama Sundari Park
 
 The Clock Tower grounds have a denser inventory-guided canopy, a paved east promenade with two planted medians, and an estimated fork in the west paths. The Vama Sundari Park view frames the full layout. Browser geometry uses the mapped green area and east path centerlines. Plant positions and the supplementary path dimensions remain provisional. [Park placement provenance](DATA-PROVENANCE.md#vama-sundari-park)

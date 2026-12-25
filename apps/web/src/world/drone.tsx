@@ -17,7 +17,7 @@ const shots: Record<string, Shot> = {
   'water-fountain': shot(-24, 3, 58, 46, -0.9, 0.46),
   'main-entrance': shot(792, 5, 50, 62, 1.35, 0.17),
   'vinayakar-temple': shot(746.5, 2.1, -11.5, 17.5, 0.88, 0.2),
-  'central-library': shot(18, 4, 104, 74, 0.15, 0.36),
+  'central-library': shot(17, 3, 100, 84, 0.15, 0.4),
 }
 
 /** Nothing on campus reaches this high; the clock tower is the tallest at about 24 m. */

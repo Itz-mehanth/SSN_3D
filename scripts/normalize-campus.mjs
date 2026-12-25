@@ -3,7 +3,7 @@ import { bufferLines, buildPilotLandscape, clearLandmarkPlanting, contains, dist
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
-import { compileScultaBuilding, compileScultaLandmark, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
+import { compileScultaBuilding, compileScultaLandmark, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding, libraryParts } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -245,6 +245,13 @@ for (const { building: id, ring } of footprintCorrections.outlines) {
   assert.ok(building, `No building ${id} to redraw`)
   building.polygons = [[[...ring, ring[0]]]]
 }
+// Corners the map leaves out. Done once the models are placed, so that nothing else about a building moves.
+for (const { building: id, after, add } of footprintCorrections.corners) {
+  const ring = buildings.find((b) => b.id === id)?.polygons[0][0]
+  const at = ring?.findIndex((p) => Math.hypot(p[0] - after[0], p[1] - after[1]) < 0.5)
+  assert.ok(at >= 0, `No corner to correct on ${id}`)
+  ring.splice(at + 1, 0, add)
+}
 // Reference-reconstructed Sculta buildings from verified OSM footprints & aerial solar references.
 for (const spec of [
   { id: 'way/1435780741', slug: 'cse-block', label: 'Computer Science and Engineering', spine: true, solar: true },
@@ -350,25 +357,26 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
     model:{label:'Main Entrance',file,sha256,center,yaw,pivot:[0,0,0],scale:[1,1,1],envelope,collisions,
       omit:['architecture__ground','architecture__asphalt','landscape__ground'],engine:'supplied GLB'}})
 }
-// Central Library (modeled from May 2018 entrance photo and aerial roof reference).
+// Central Library: the entrance from a May 2018 photo, the place and outline from an aerial view fitted to the buildings round it.
 {
-  const center = [21, 100]
-  const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
+  const center = [16.9, 95.65]
+  const place = (ring) => [...ring, ring[0]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
   for (const placeholderId of ['way/765619688', 'way/765619689']) {
     const idx = buildings.findIndex(({ id }) => id === placeholderId)
     if (idx >= 0) buildings.splice(idx, 1)
   }
-  const envelope = rect(-21.2, -21.2, 21.2, 21.2)
-  const collisions = [
-    rect(-21.0, -10.0, -1.0, 5.0),
-    rect(-1.0, -13.0, 21.0, 21.0),
-  ]
+  const walls = [libraryParts.hall, libraryParts.main]
+  const posts = libraryParts.posts.map(([x, z]) => [[x-0.21, z-0.21], [x+0.21, z-0.21], [x+0.21, z+0.21], [x-0.21, z+0.21]])
+  const xs = walls.flat().map(([x]) => x), zs = walls.flat().map(([, z]) => z)
+  const envelope = place([[Math.min(...xs), Math.min(...zs)], [Math.max(...xs), Math.min(...zs)], [Math.max(...xs), Math.max(...zs)], [Math.min(...xs), Math.max(...zs)]])
+  const collisions = [...walls, ...posts].map(place)
+  for (const wall of walls) assert.ok(!buildings.some(({ polygons }) => clipPolygons(polygons, [place(wall)]).length), 'Central Library overlaps a building')
   const { file, sha256, artifact } = await compileScultaBuilding('central-library', generateCentralLibrarySculta())
   scenicAssets.push(artifact)
   scenicSpots.push({
     id: 'central-library', name: 'Central Library', position: center,
-    reference: 'May 2018 entrance photo & aerial roof reference', sourceId: 'way/765619688',
-    confidence: 'provisional-placement', outline: [[envelope]],
+    reference: 'May 2018 entrance photo & aerial view', sourceId: 'way/765619688',
+    confidence: 'provisional-placement', outline: walls.map((ring) => [place(ring)]), parts: libraryParts,
     model: {
       label: 'Central Library', file, sha256, center, yaw: 0, pivot: [0, 0, 0],
       scale: [1, 1, 1], envelope, collisions, omit: [], engine: 'Sculta 0.4.7',
@@ -386,7 +394,7 @@ for (const { id, name, center, envelope, collisions, sculta, reference, sourceId
     reference: 'Q52W+92F ground-level photo & satellite pin', sourceId: 'way/384463572',
   },
   {
-    id: 'rishabh-food-court', name: 'Rishabh Food Court', center: [-108.4, 107], sculta: generateRishabhFoodCourtSculta(),
+    id: 'rishabh-food-court', name: 'Rishabh Food Court', center: [-108.4, 101.5], sculta: generateRishabhFoodCourtSculta(),
     envelope: [-6.9, -4.7, 6.9, 4.7], collisions: [[-6.6, -4.5, 6.6, 0.5]],
     reference: 'https://www.google.com/maps/search/?api=1&query=12.7512534%2C80.1950824', sourceId: null,
   },

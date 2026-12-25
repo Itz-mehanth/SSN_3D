@@ -96,9 +96,9 @@ export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'route
     if (Math.abs(x) < 900 && Math.abs(z) < 460 && !bushes.has(forest[i + 5])) trunks.push([x, z])
   }
   const box = (x0: number, x1: number, z0: number, z1: number): Polygon => [[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]]
-  const { from, to } = world.busBay, fronts = landmarks.frontageFittings(world.frontages)
+  const { from, to } = world.busBay, fronts = landmarks.frontageFittings(world.frontages), theatre = landmarks.theatreFittings(world.theatre.center, world.theatre.yaw)
   const columns = world.buildings.flatMap((b) => (b.shelter?.columns ?? []).flatMap(({ at, size }) => at.map(([x, z]) => box(x - size / 2, x + size / 2, z - size / 2, z + size / 2))))
-  return { trunks, steps: fronts.floors, solid: [...columns, ...fronts.solids.map((ring) => [ring]), ...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
+  return { trunks, steps: [...theatre.floors, ...fronts.floors], solid: [...theatre.solids.map((ring) => [ring]), ...columns, ...fronts.solids.map((ring) => [ring]), ...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
     ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2))] }
 }
 /** Phones get the 1K foliage atlas whatever the tier. */
@@ -298,10 +298,10 @@ export class CampusWorld extends Group {
     if (tower) landmarks.clockTower(tower.position, sinkAt(tower.position))
     if (fountain) landmarks.fountainGarden(fountain.position, sinkAt(fountain.position))
     if (gate) landmarks.mainGate(gate.position, gate.model.yaw, sinkAt(gate.position))
-    if (library) landmarks.centralLibrary(library.position, sinkAt(library.position))
+    if (library) landmarks.centralLibrary(library.position, sinkAt(library.position), library.parts!)
     for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt], [ashwins, landmarks.ashwinsStore]] as const) if (shop) landmarks.turned(shop.position, shop.model.yaw, sinkAt(shop.position), draw)
     if (temple) landmarks.vinayakarTemple(temple.position, sinkAt(temple.position))
-    landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
+    landmarks.turned(world.theatre.center, world.theatre.yaw, sinkAt(world.theatre.center), landmarks.openAirTheatre)
     landmarks.frontages(world.frontages, sinkAt)
     const admin = world.buildings.find(({ id }) => id === 'way/765612844')
     if (admin) for (const [[x, z], height, crown] of landmarks.adminFlowers) beds.push({ species: 'bougainvillea', x, y: 4.4, z, height, crown })

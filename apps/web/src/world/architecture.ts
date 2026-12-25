@@ -4,6 +4,8 @@ import { Mesher, Surf, rgb, type SurfId, type V3 } from './mesher'
 export type P2 = [number, number]
 export type Polygon = P2[][]
 export interface StyledBuilding { id: string; style: string; floors: number; solar?: boolean; name?: string; estimated?: boolean; polygons: Polygon[]
+  /** Colour of a flat roof that carries nothing. */
+  plainRoof?: V3
   /** For a building whose roof or upper floor stands out over walls set back at the ground: see `shelter`. */
   shelter?: Shelter }
 export interface Shelter {
@@ -391,8 +393,8 @@ export function raise(building: StyledBuilding, solid: Mesher, glass: Mesher, si
       for (let i = 1; i < rim.length; i++) { const n = norm(rim[i][1] - rim[i - 1][1], rim[i - 1][0] - rim[i][0]); solid.quad([rim[i - 1][0], top - 0.4, rim[i - 1][1]], [rim[i][0], top - 0.4, rim[i][1]], [rim[i][0], top + parapet + 0.1, rim[i][1]], [rim[i - 1][0], top + parapet + 0.1, rim[i - 1][1]], rgb('#2c6fa8'), Surf.metal, [n[0], 0, n[1]]) }
       continue
     }
-    cap(solid, flat, top + 0.02, roofTone, Surf.roof)
-    if (sheltered && !building.solar) continue
+    cap(solid, flat, top + 0.02, building.plainRoof ?? roofTone, building.plainRoof ? Surf.plaster : Surf.roof)
+    if ((building.plainRoof || sheltered) && !building.solar) continue
     const xs = outer.map((p) => p[0]), zs = outer.map((p) => p[1])
     const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs)
     const free = (x: number, z: number, r: number) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => insideRing(x + dx, z + dz, outer) && !flat.slice(1).some((h) => insideRing(x + dx, z + dz, h)))

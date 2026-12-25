@@ -210,7 +210,7 @@ for (let i = 0; i < 30000 && plants.length < surroundings + 3200; i++) {
   insert({ x, z, height, crown, yaw: 0, species: S[roll < 0.5 ? 'pungan' : 'neem'] })
 }
 // The library, cafe and shops are not in the mapped footprints, so nothing kept their floors clear.
-const floors = [['central-library', -23, 23, -15, 23], ['metro-cafe', -8, 8, -5, 13.5], ['rishabh-food-court', -7.6, 7.6, -5.4, 15.5], ['ashwins-store', -15, 7.5, -4.2, 6]].map(([id, ...box]) => {
+const floors = [['central-library', -27, 27, -26, 26], ['metro-cafe', -8, 8, -5, 13.5], ['rishabh-food-court', -7.6, 7.6, -5.4, 15.5], ['ashwins-store', -15, 7.5, -4.2, 6]].map(([id, ...box]) => {
   const { position, model } = campus.scenicSpots.find((s) => s.id === id)
   return [position, Math.cos(model.yaw), Math.sin(model.yaw), ...box]
 })

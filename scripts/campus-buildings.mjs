@@ -28,102 +28,47 @@ function solarArrayLines(prefix, x0, x1, y0, y1, zBase, rows, cols, tiltDeg = 12
   return lines
 }
 
+/**
+ * The library from above, in metres from its centre (+x east, +z south): a two-storey block of solar roofs with a low
+ * red-roofed hall in its south-east corner. Estimated from an aerial view. The site draws, walls and clears trees from this list.
+ */
+export const libraryParts = {
+  main: [[-25, -23.75], [18.2, -23.75], [18.2, -3.25], [-4.6, -3.25], [-4.6, 19.35], [-25, 19.35]],
+  hall: [[-4.6, -3.25], [25, -3.25], [25, 23.75], [-4.6, 23.75]],
+  // Two white roof lights along the hall, with glass between them: x0, x1, z0, z1.
+  roofLights: [[0.9, 6.5, 2.25, 19.35], [11.9, 17.8, 2.25, 19.35]],
+  entry: { x: -10.7, width: 12, north: 19.35, south: 23.35 },
+  posts: [-16.2, -12.9, -8.5, -5.2].map((x) => [x, 22.9]),
+}
 // Coordinates relative to the provisional library placement, in metres.
-export const libraryLanding = { x: -11, south: 10.5, north: 5.1, width: 20.4, top: 0.22, approachWidth: 3.4 }
+export const libraryLanding = { ...libraryParts.entry, top: 0.22, approachWidth: 3.4 }
 
 export function generateCentralLibrarySculta() {
-  // Local Sculta coords: X east, Y north (-Z in Three.js), Z up (+Y in Three.js).
-  // Origin at (21, 100) in campus world coordinates, facing South (-Y in Sculta, +Z in Three.js).
+  // Local Sculta coords: X east, Y north (-Z in Three.js), Z up (+Y in Three.js). The front faces south.
+  const { hall, roofLights, entry, posts } = libraryParts
+  const box = (name, x0, x1, z0, z1, height, base, material) =>
+    `${name} = box(${(x1 - x0).toFixed(2)},${(z1 - z0).toFixed(2)},${height},z0=${base}) | move(${((x0 + x1) / 2).toFixed(2)},${(-(z0 + z1) / 2).toFixed(2)},0) | mat(${material})`
+  const plaster = '"plaster",color=(0.95,0.94,0.91),roughness=0.86', roof = '"concrete_roof",color=(0.74,0.73,0.7),roughness=0.92'
+  const [[x0, z0], , [x1, z1]] = hall
   const lines = [
-    '# SSN Central Library. Estimated from May 2018 entrance photo and aerial roof reference.',
+    '# SSN Central Library. Estimated from May 2018 entrance photo and an aerial view.',
     'units("m")',
-    // West / South-West low entrance wing (red-toned roof, white walls, recessed south entry)
-    // Main back & side walls leaving front south bay recessed
-    'lib_west_back = box(20.0,15.0,4.2,z0=0) | move(-11.0,2.5,0) | mat("plaster",color=(0.94,0.93,0.9),roughness=0.88)',
-    'lib_west_cheek_l = box(2.4,5.0,4.2,z0=0) | move(-19.8,-7.5,0) | mat("plaster",color=(0.94,0.93,0.9),roughness=0.88)',
-    'lib_west_cheek_r = box(2.4,5.0,4.2,z0=0) | move(-2.2,-7.5,0) | mat("plaster",color=(0.94,0.93,0.9),roughness=0.88)',
-    // Recessed dark glazing & entrance doors
-    'lib_entry_glass = box(14.8,0.25,3.3,z0=0.1) | move(-11.0,-5.1,0) | mat("glazing",color=(0.09,0.14,0.18),metallic=0.55,roughness=0.16)',
-    'lib_entry_frame_l = box(0.14,0.3,3.3,z0=0.1) | move(-13.5,-5.05,0) | mat("dark_metal",color=(0.18,0.2,0.22),metallic=0.7,roughness=0.35)',
-    'lib_entry_frame_r = box(0.14,0.3,3.3,z0=0.1) | move(-8.5,-5.05,0) | mat("dark_metal",color=(0.18,0.2,0.22),metallic=0.7,roughness=0.35)',
-    // Red-toned roof slab & parapet over low entrance wing
-    'lib_red_roof = box(20.4,19.8,0.35,z0=4.2) | move(-11.0,-0.2,0) | mat("terracotta_roof",color=(0.64,0.3,0.23),roughness=0.85)',
-    'lib_skylight_band = box(13.0,3.2,0.45,z0=4.55) | move(-11.0,1.0,0) | mat("plaster",color=(0.94,0.93,0.9),roughness=0.88)',
+    // The solar-roofed block, in two rectangles round the hall.
+    box('lib_north', -25, 18.2, -23.75, z0, 7.8, 0, plaster), box('lib_north_roof', -24.6, 17.8, -23.35, z0 - 0.4, 0.2, 7.8, roof),
+    box('lib_west', -25, x0, z0, entry.north, 7.8, 0, plaster), box('lib_west_roof', -24.6, x0 - 0.4, z0, entry.north - 0.4, 0.2, 7.8, roof),
+    // The low hall, its red roof and the roof lights.
+    box('lib_hall', x0, x1, z0, z1, 4.2, 0, plaster),
+    box('lib_red_roof', x0 + 0.4, x1 - 0.4, z0 + 0.4, z1 - 0.4, 0.3, 4.2, '"terracotta_roof",color=(0.64,0.3,0.23),roughness=0.85'),
+    ...roofLights.map(([a, b, c, d], i) => box(`lib_light_${i}`, a, b, c, d, 1.1, 4.5, plaster)),
+    box('lib_light_glass', roofLights[0][1], roofLights[1][0], roofLights[0][2], roofLights[0][3], 0.7, 4.5, '"glazing",color=(0.09,0.14,0.18),metallic=0.55,roughness=0.16'),
+    // The covered entry at the end of the walk.
+    box('lib_plinth', entry.x - entry.width / 2, entry.x + entry.width / 2, entry.north, entry.south, libraryLanding.top, 0, '"stone_paving",color=(0.78,0.76,0.71),roughness=0.9'),
+    box('lib_canopy', entry.x - entry.width / 2, entry.x + entry.width / 2, entry.north, entry.south, 0.5, 3.4, plaster),
+    box('lib_entry_glass', entry.x - 3.4, entry.x + 3.4, entry.north - 0.1, entry.north + 0.08, 2.9, 0.22, '"glazing",color=(0.09,0.14,0.18),metallic=0.55,roughness=0.16'),
+    ...posts.map(([x, z], i) => `lib_col_${i} = cyl(0.16,3.2,segs=16,z0=0.22) | move(${x},${-z},0) | mat(${plaster})`),
+    ...solarArrayLines('lib_pv_n', -14, 17, 5, 22, 8.05, 5, 8, 12),
+    ...solarArrayLines('lib_pv_w', -23, -6, -18, 1, 8.05, 6, 5, 12),
   ]
-
-  // Broad shallow curved white fascia (segmented arc along south front y ~ -10.1 .. -11.4)
-  const segs = 12
-  for (let i = 0; i < segs; i++) {
-    const t0 = -1 + (2 * i) / segs
-    const t1 = -1 + (2 * (i + 1)) / segs
-    const x0 = -11 + t0 * 10.2
-    const x1 = -11 + t1 * 10.2
-    const y0 = -10.1 - 1.25 * (1 - t0 * t0)
-    const y1 = -10.1 - 1.25 * (1 - t1 * t1)
-    const cx = (x0 + x1) / 2
-    const cy = (y0 + y1) / 2
-    const segLen = Math.hypot(x1 - x0, y1 - y0) + 0.08
-    const ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
-    lines.push(
-      `lib_fascia_${i} = box(${segLen.toFixed(3)},0.45,0.68,z0=3.55) | rot(0,0,${ang.toFixed(2)}) | move(${cx.toFixed(3)},${cy.toFixed(3)},0) | mat("plaster",color=(0.96,0.95,0.92),roughness=0.82)`,
-    )
-  }
-  // Canopy soffit under curved fascia
-  lines.push(
-    'lib_canopy_soffit = box(20.2,4.8,0.22,z0=3.45) | move(-11.0,-8.1,0) | mat("plaster",color=(0.92,0.91,0.88),roughness=0.9)',
-  )
-
-  // Slender round white columns (two pairs framing the recessed entry)
-  for (const [idx, cx] of [-17.4, -16.1, -5.9, -4.6].entries()) {
-    lines.push(
-      `lib_col_base_${idx} = cyl(0.24,0.22,segs=16,z0=0) | move(${cx},-10.0,0) | mat("plaster",color=(0.94,0.93,0.9),roughness=0.88)`,
-      `lib_col_${idx} = cyl(0.16,3.35,segs=16,z0=0.22) | move(${cx},-10.0,0) | mat("plaster",color=(0.96,0.95,0.92),roughness=0.82)`,
-    )
-  }
-
-  // Raised accessibility ramp & entry steps
-  lines.push(
-    `lib_plinth = box(${libraryLanding.width},${libraryLanding.south-libraryLanding.north},${libraryLanding.top},z0=0) | move(${libraryLanding.x},${-(libraryLanding.south+libraryLanding.north)/2},0) | mat("stone_paving",color=(0.76,0.74,0.69),roughness=0.9)`,
-    'lib_ramp = box(1.5,5.5,0.2,z0=0.02) | rot(-2.2,0,0) | move(-4.0,-12.8,0) | mat("stone_paving",color=(0.8,0.78,0.73),roughness=0.9)',
-  )
-
-  // Black LIBRARY lettering on the curved fascia
-  lines.push(
-    'lib_sign_text = text3d("LIBRARY",height=0.38,depth=0.05) | rot(90,0,0) | move(-12.5,-11.55,3.72) | mat("dark_text",color=(0.12,0.13,0.15),roughness=0.5)',
-  )
-
-  // Taller East / North-East mass with projecting rectangular canopy
-  lines.push(
-    'lib_east_mass = box(22.0,34.0,7.8,z0=0) | move(10.0,4.0,0) | mat("plaster",color=(0.95,0.94,0.91),roughness=0.86)',
-    'lib_east_parapet = box(22.4,34.4,0.6,z0=7.8) | move(10.0,4.0,0) | cut(box(21.4,33.4,0.8,z0=7.7) | move(10.0,4.0,0)) | mat("plaster",color=(0.96,0.95,0.92),roughness=0.84)',
-    'lib_east_roof = box(21.4,33.4,0.25,z0=7.6) | move(10.0,4.0,0) | mat("concrete_roof",color=(0.74,0.73,0.7),roughness=0.92)',
-    // Projecting rectangular canopy on south face of taller mass
-    'lib_east_canopy = box(10.0,3.2,0.55,z0=4.2) | move(8.5,-14.4,0) | mat("grey_fascia",color=(0.62,0.64,0.63),roughness=0.8)',
-    'lib_east_col_l = cyl(0.18,4.2,segs=16,z0=0) | move(4.4,-15.4,0) | mat("plaster",color=(0.95,0.94,0.91),roughness=0.84)',
-    'lib_east_col_r = cyl(0.18,4.2,segs=16,z0=0) | move(12.6,-15.4,0) | mat("plaster",color=(0.95,0.94,0.91),roughness=0.84)',
-    // Dark glazing strips on east mass
-    'lib_east_win_s = box(14.0,0.2,1.6,z0=5.2) | move(10.0,-13.05,0) | mat("glazing",color=(0.09,0.14,0.18),metallic=0.55,roughness=0.16)',
-    'lib_east_win_w = box(0.2,18.0,1.6,z0=5.2) | move(-1.05,8.0,0) | mat("glazing",color=(0.09,0.14,0.18),metallic=0.55,roughness=0.16)',
-  )
-
-  // Pink bougainvillea mass in the corner between low entrance wing and taller east mass
-  for (let i = 0; i < 14; i++) {
-    const px = -1.6 + (i % 3) * 0.55
-    const py = -10.8 + Math.floor(i / 3) * 0.45
-    const pz = 1.6 + (i % 5) * 0.65
-    const r = 0.42 + (i % 3) * 0.1
-    lines.push(
-      `lib_boug_${i} = icosphere(${r.toFixed(2)},subdiv=1) | move(${px.toFixed(2)},${py.toFixed(2)},${pz.toFixed(2)}) | mat("bougainvillea",color=(0.86,0.22,0.52),roughness=0.92)`,
-    )
-  }
-
-  // Solar arrays on red-toned roof (south & north of skylight) and taller east roof
-  lines.push(
-    ...solarArrayLines('lib_pv_w', -19.5, -2.5, -8.8, -1.5, 4.58, 3, 6, 10),
-    ...solarArrayLines('lib_pv_e1', 0.5, 19.5, -11.0, 2.0, 7.88, 5, 7, 12),
-    ...solarArrayLines('lib_pv_e2', 0.5, 19.5, 5.0, 19.0, 7.88, 5, 7, 12),
-  )
-
   return lines.join('\n') + '\n'
 }
 

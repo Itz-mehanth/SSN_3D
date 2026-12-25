@@ -208,19 +208,29 @@ function strut(m: Mesher, a: V3, b: V3, r: number, color: V3) {
   for (let i = 0; i < 4; i++) { const n = [(at(a, i)[0] + at(a, i + 1)[0]) / 2 - a[0], (at(a, i)[1] + at(a, i + 1)[1]) / 2 - a[1], (at(a, i)[2] + at(a, i + 1)[2]) / 2 - a[2]], q = Math.hypot(...n) || 1; m.quad(at(a, i), at(a, i + 1), at(b, i + 1), at(b, i), color, Surf.metal, [n[0] / q, n[1] / q, n[2] / q]) }
 }
 
-/** Low white library pavilion with a deep verandah, laid out on its existing collision boxes. */
-export function centralLibrary([x, z]: P2, sink: Sink) {
+type Box = readonly [x0: number, x1: number, z0: number, z1: number]
+/** The library's layout, published by scripts/campus-buildings.mjs so that its walls and floors use the same one. */
+export interface LibraryParts { main: P2[]; hall: P2[]; roofLights: Box[]; entry: { x: number; width: number; north: number; south: number }; posts: P2[] }
+
+/** The library: a two-storey block of solar roofs, and a low red-roofed hall with two white roof lights in its corner. */
+export function centralLibrary([x, z]: P2, sink: Sink, { main, hall, roofLights, entry, posts }: LibraryParts) {
   const { solid, glass, signs } = sink
-  const block = (id: string, x0: number, x1: number, z0: number, z1: number, floors: number, name?: string) => raise(
-    { id, style: 'academic', floors, solar: true, name, polygons: [[[[x + x0, z + z0], [x + x1, z + z0], [x + x1, z + z1], [x + x0, z + z1], [x + x0, z + z0]]]] },
+  const block = (id: string, ring: P2[], floors: number, look: { solar?: boolean; plainRoof?: V3 }) => raise(
+    { id, style: 'academic', floors, ...look, polygons: [[[...ring, ring[0]].map(([dx, dz]): P2 => [x + dx, z + dz])]] },
     solid, glass, signs, (w) => w.n[1] * 10 + w.length * 0.01)
-  block('library-hall', -21, -1, -10, 5, 1)
-  block('library-stack', -1, 21, -13, 21, 2)
+  block('library-stack', main, 2, { solar: true })
+  const top = block('library-hall', hall, 1, { plainRoof: rgb('#87413a') })
+  for (const [x0, x1, z0, z1] of roofLights) solid.box(x + (x0 + x1) / 2, top, z + (z0 + z1) / 2, x1 - x0, 1.5, z1 - z0, white, Surf.plaster)
+  const [[, west, z0, z1], [east]] = roofLights
+  solid.box(x + (west + east) / 2, top, z + (z0 + z1) / 2, east - west, 1.05, z1 - z0 - 0.4, rgb('#4a545b'), Surf.metal)
+  for (let i = 1; i < 9; i++) solid.box(x + (west + east) / 2, top + 1.05, z + z0 + (z1 - z0) * i / 9, east - west, 0.08, 0.14, white, Surf.metal)
   // Covered entry leading to the CSE walk.
-  solid.box(x - 11, 3.3, z + 7.6, 18.5, 0.32, 5.6, white, Surf.concrete, 0, { bottom: true })
-  for (let i = 0; i < 5; i++) solid.box(x - 19 + i * 4, 0.17, z + 9.8, 0.42, 3.15, 0.42, white, Surf.plaster)
-  solid.box(x - 11, 0.2, z + 7.5, 20, 0.19, 5, stone, Surf.paving)
-  signs.push({ text: 'CENTRAL LIBRARY', position: [x - 11, 3.95, z + 10.45], yaw: 0, width: 9, height: 0.75, color: '#1e2a44' })
+  const ex = x + entry.x, middle = z + (entry.north + entry.south) / 2, depth = entry.south - entry.north
+  solid.box(ex, 3.35, middle, entry.width, 0.32, depth, white, Surf.concrete, 0, { bottom: true })
+  for (const [dx, dz] of posts) solid.box(x + dx, 0.17, z + dz, 0.42, 3.2, 0.42, white, Surf.plaster)
+  solid.box(ex, 0.17, middle, entry.width, 0.22, depth, stone, Surf.paving)
+  solid.box(ex, 3.67, z + entry.south - 0.1, 10, 0.95, 0.2, white, Surf.plaster)
+  signs.push({ text: 'CENTRAL LIBRARY', position: [ex, 4.14, z + entry.south + 0.02], yaw: 0, width: 9, height: 0.75, color: '#1e2a44' })
 }
 
 /** Draws a landmark facing its usual way, then turns the finished piece about its centre. Positive yaw is anticlockwise from above. */
@@ -604,16 +614,55 @@ export function vinayakarTemple([x, z]: P2, sink: Sink) {
   }
 }
 
-export function openAirTheatre(center: P2, radius: number, sink: Sink) {
-  const { solid } = sink, [x, z] = center
-  for (let i = 0; i < 9; i++) solid.ring(x, z, 0.35 + i * 0.32, 8.4 + i * 1.35, 9.75 + i * 1.35, Math.PI * 0.08, Math.PI * 0.92, i % 2 ? stone : pale, Surf.step, 0.34)
-  for (let i = 0; i < 9; i++) solid.ring(x, z, 0.35 + i * 0.32, 8.4 + i * 1.35, 8.42 + i * 1.35, Math.PI * 0.08, Math.PI * 0.92, concrete, Surf.step)
-  solid.ring(x, z, 0.22, 0, 8.4, 0, TAU, stone, Surf.paving)
-  solid.box(x, 0.17, z - 10.5, 17, 0.95, 8, pale, Surf.concrete)
-  for (const e of [-7.6, 7.6]) solid.box(x + e, 1.1, z - 11.5, 1.1, 6, 6, white, Surf.plaster)
-  solid.box(x, 1.1, z - 14.2, 16.4, 6, 0.4, white, Surf.plaster)
-  solid.box(x, 7.1, z - 10.8, 18, 0.4, 7.6, white, Surf.concrete, 0, { bottom: true })
-  void radius
+const tiers = { count: 9, first: 8.4, depth: 1.35, rise: 0.32, from: Math.PI * 0.08, to: Math.PI * 0.92 }
+const tierTop = (i: number) => 0.35 + i * tiers.rise
+const stage = { x: 11, front: -6.5, back: -15.5, top: 1.12 }
+const arc = (r: number, from = tiers.from, to = tiers.to, n = 24): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from) * i / n; return [Math.cos(a) * r, Math.sin(a) * r] })
+/** The canopy from above: a straight front over the stage, and a back that curves round. */
+const canopy: P2[] = [[-13.2, -6], [13.2, -6], [13.2, -10], [10.5, -14.8], [5.6, -18.2], [0, -19.4], [-5.6, -18.2], [-10.5, -14.8], [-13.2, -10]]
+const canopyPosts: P2[] = [[-12.4, -6.8], [12.4, -6.8], [-10, -14.4], [10, -14.4], [-4, -18], [4, -18]]
+
+/** Drawn with the stage to the north. Its yaw turns the seats to where they are on campus. */
+export function openAirTheatre([x, z]: P2, { solid }: Sink) {
+  for (let i = 0; i < tiers.count; i++) {
+    const r0 = tiers.first + i * tiers.depth, r1 = r0 + tiers.depth, y = tierTop(i), shade = i % 2 ? stone : pale, base = i ? tierTop(i - 1) : 0.17
+    // Only the last step shows its back. Each step's front faces the stage.
+    solid.ring(x, z, y, r0, r1, tiers.from, tiers.to, shade, Surf.step, i === tiers.count - 1 ? y - 0.17 : 0)
+    const front = arc(r0)
+    front.slice(1).forEach((b, k) => {
+      const a = front[k], l = r0
+      solid.quad([x + a[0], base, z + a[1]], [x + b[0], base, z + b[1]], [x + b[0], y, z + b[1]], [x + a[0], y, z + a[1]], concrete, Surf.step, [-(a[0] + b[0]) / 2 / l, 0, -(a[1] + b[1]) / 2 / l], [0.75, 0.75, 1, 1])
+    })
+    for (const [t, side] of [[tiers.from, -1], [tiers.to, 1]] as const) {
+      const c = Math.cos(t), s = Math.sin(t)
+      solid.quad([x + c * r0, 0.17, z + s * r0], [x + c * r1, 0.17, z + s * r1], [x + c * r1, y, z + s * r1], [x + c * r0, y, z + s * r0], concrete, Surf.concrete, [-s * side, 0, c * side], [0.7, 0.7, 1, 1])
+    }
+  }
+  solid.ring(x, z, 0.22, 0, tiers.first, 0, TAU, stone, Surf.paving)
+  solid.box(x, 0.17, z + (stage.front + stage.back) / 2, stage.x * 2, stage.top - 0.17, stage.front - stage.back, pale, Surf.concrete)
+  solid.box(x, stage.top, z + stage.back + 0.2, stage.x * 2, 5.6, 0.4, white, Surf.plaster)
+  for (const [dx, dz] of canopyPosts) solid.box(x + dx, 0.17, z + dz, 0.36, 7, 0.36, white, Surf.metal)
+  // A pale sheet roof, highest at the front.
+  const height = (dz: number) => 7.2 + (dz + 19.4) * 0.09, at = ([dx, dz]: P2, lift = 0): V3 => [x + dx, height(dz) + lift, z + dz], sheet = rgb('#e4e2da')
+  canopy.forEach((a, i) => {
+    const b = canopy[(i + 1) % canopy.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n: V3 = [(b[1] - a[1]) / l, 0, (a[0] - b[0]) / l]
+    const out = n[0] * (a[0] + b[0]) + n[2] * (a[1] + b[1] + 24) < 0 ? -1 : 1
+    solid.quad(at(a, -0.3), at(b, -0.3), at(b), at(a), white, Surf.metal, [n[0] * out, 0, n[2] * out])
+    solid.quad(at([0, -12]), at(a), at(b), at([0, -12]), sheet, Surf.metal, [0, 0.996, -0.09])
+    solid.quad(at([0, -12], -0.3), at(a, -0.3), at(b, -0.3), at([0, -12], -0.3), sheet, Surf.metal, [0, -1, 0], [0.6, 0.7, 0.7, 0.6])
+  })
+  for (let e = -10; e <= 10; e += 4) solid.quad(at([e - 0.07, -6.1], 0.04), at([e + 0.07, -6.1], 0.04), at([e * 0.8 + 0.07, -15], 0.04), at([e * 0.8 - 0.07, -15], 0.04), steel, Surf.metal, [0, 0.996, -0.09])
+}
+/** What people cannot walk through at the theatre, and the steps they can stand on. */
+export function theatreFittings([x, z]: P2, yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), place = (ring: P2[]): P2[] => [...ring, ring[0]].map(([dx, dz]) => [x + dx * c + dz * s, z - dx * s + dz * c])
+  const outer = tiers.first + tiers.count * tiers.depth, post = ([dx, dz]: P2): P2[] => [[dx - 0.18, dz - 0.18], [dx + 0.18, dz - 0.18], [dx + 0.18, dz + 0.18], [dx - 0.18, dz + 0.18]]
+  // The back and the raised ends of the seats drop to the ground, so they are walls.
+  const end = (t: number): P2[] => { const r0 = tiers.first + tiers.depth, u: P2 = [Math.cos(t), Math.sin(t)], n: P2 = [-u[1] * 0.1, u[0] * 0.1]; return [[u[0] * r0 - n[0], u[1] * r0 - n[1]], [u[0] * outer - n[0], u[1] * outer - n[1]], [u[0] * outer + n[0], u[1] * outer + n[1]], [u[0] * r0 + n[0], u[1] * r0 + n[1]]] }
+  return {
+    solids: [[[-stage.x, stage.back], [stage.x, stage.back], [stage.x, stage.front], [-stage.x, stage.front]] as P2[], [...arc(outer - 0.1), ...arc(outer + 0.1).reverse()], end(tiers.from), end(tiers.to), ...canopyPosts.map(post)].map(place),
+    floors: Array.from({ length: tiers.count }, (_, i) => ({ height: tierTop(i), polygons: [[place([...arc(tiers.first + i * tiers.depth), ...arc(tiers.first + (i + 1) * tiers.depth).reverse()])]] })),
+  }
 }
 
 /** Kerbs: painted yellow and black along the main avenue, plain cast stone elsewhere. */
