@@ -128,10 +128,23 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
       const steps = Math.ceil(Math.hypot(bx-ax,bz-az))
       for (let j=1; j<steps; j++) {
         const point = [ax + (bx-ax)*j/steps, az + (bz-az)*j/steps]
+        // Both ends lie on a road. The walk stops at its kerb, 2.75 m from the middle.
+        if (Math.min(j, steps-j) * Math.hypot(bx-ax,bz-az) / steps < 3) {
+          assert.ok(!grooved.some(polygon => contains(point,polygon)) || Math.min(j, steps-j) > 2, `Walk left on the road at ${point}`)
+          continue
+        }
         assert.ok(grooved.some(polygon => contains(point,polygon)), `Corridor gap at ${point}`)
         assert.ok(!landscape.grassPolygons.some(polygon => contains(point,polygon)), `Grass on corridor at ${point}`)
       }
     }
+  }
+  assert.equal(landscape.walkMouths.length, 2)
+  for (const [[ax,az],[bx,bz]] of landscape.walkMouths) {
+    assert.ok(Math.hypot(bx-ax,bz-az) > corridor.widthM + 3, 'the walk should widen where it meets the road')
+    // Just off the kerb, the paving reaches almost to both ends of the dropped kerb and never crosses it.
+    const inward = Math.sign(70-ax), covered = [0.08,0.5,0.92].map(t => grooved.some(polygon => contains([ax+(bx-ax)*t+inward*0.05, az+(bz-az)*t],polygon)))
+    assert.deepEqual(covered, [true,true,true])
+    assert.ok(![...grooved, ...landscape.surfaces.find(({ kind }) => kind === 'paving').polygons].some(polygon => contains([(ax+bx)/2-inward*0.1,(az+bz)/2],polygon)))
   }
   const libraryLanding = landscape.walkLandings.find(({ id }) => id === 'central-library-entry')
   const library = data.scenicSpots.find(({ id }) => id === 'central-library')

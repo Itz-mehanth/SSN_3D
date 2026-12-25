@@ -250,3 +250,7 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - The promenade is one wide walk with two planted strips and clipped trees on both sides, ending in a paved forecourt. Six garden walks are new or moved. They replace three schematic paths from OpenStreetMap, listed in `data/campus/park-landscape.json`.
 - Not checked: nothing was measured on site. The height (17 m, judged from a fourth picture of the whole plaza), slab sizes and step layout are estimates. That picture also shows three wide flights of steps, hooked planters and palm beds, and the aerial view shows the planting in three wedges; both were built, then left out because the earlier flower beds were preferred. The AR model and the app icon still show the earlier tower.
 - Loading picture (26 December 2026): the new tower was traced on its own with the picture's camera, sun and sky, brightened to the grey it has on the site, and set into the existing picture. Everything else in the picture is unchanged, including the tower's faint reflection in the lake. A full run of `scripts/art/splash/render.sh` would draw it all afresh from the built site.
+
+## The CSE walk's ends (25 December 2026)
+
+- The walk used to run on to the middle of the road and stop there in a rounded stub. Both ends now stop at the kerb, open out with rounded corners, and the kerb is dropped across them. The corner radius (1.8 m) is an estimate.

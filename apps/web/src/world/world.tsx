@@ -423,7 +423,22 @@ export class CampusWorld extends Group {
       const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
       return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < w + extra
     })
-    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) landmarks.kerbs([[[ring[i - 1], ring[i]]]], (x, z) => near(x, z, avenue), district(ring[i][0], ring[i][1]).solid)
+    const kerb = (a: P2, b: P2) => landmarks.kerbs([[[a, b]]], (x, z) => near(x, z, avenue), district(b[0], b[1]).solid)
+    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) {
+      let a = ring[i - 1] as P2
+      const b = ring[i] as P2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, from = a
+      const along = (p: readonly number[]) => (p[0] - from[0]) * ux + (p[1] - from[1]) * uz, off = (p: readonly number[]) => Math.abs((p[0] - from[0]) * uz - (p[1] - from[1]) * ux)
+      const point = (t: number): P2 => [from[0] + ux * t, from[1] + uz * t]
+      // The kerb is dropped level with the ground where a walk opens onto the road.
+      const openings = (data.landscape.walkMouths ?? []).filter((mouth) => mouth.every((p) => off(p) < 0.5)).map((mouth) => mouth.map((p) => Math.max(0, Math.min(l, along(p)))).sort((p, q) => p - q)).filter(([start, end]) => end - start > 0.05).sort((p, q) => p[0] - q[0])
+      for (const [start, end] of openings) {
+        kerb(a, point(start))
+        const [x, z] = point((start + end) / 2)
+        district(x, z).solid.box(x, 0.14, z, end - start, 0.08, 0.17, [0.4, 0.38, 0.34], Surf.concrete, -Math.atan2(uz, ux))
+        a = point(end)
+      }
+      kerb(a, b)
+    }
     // Planted median down the main road.
     for (const polygon of data.dividedRoad?.median ?? []) {
       const ring = polygon[0] as P2[]
