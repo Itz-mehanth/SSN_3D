@@ -166,7 +166,7 @@ New named facilities must not receive invented exterior geometry. Require identi
 | New sports complex | [Official NSS report, p.16](https://www.ssn.edu.in/wp-content/uploads/2025/02/3.6.2_Evidence_4.pdf#page=16), geotagged interior at 12.75343, 80.194655 (2023-06-21) | Hold exterior |
 | Old sports complex | [Official sports facilities](https://www.ssn.edu.in/infrastructure-sports-annexes/) | Hold pending identified exterior |
 | Gym | [Official facilities gallery](https://www.ssn.edu.in/gallery/facilities/) | Hold pending exterior and location |
-| Rishabh Food Court | Public map pin 12.7512534, 80.1950824; roof visible from above; signed exterior in visitors' photos (2023 to 2025) | Built, estimated size |
+| Rishabh Food Court | Public map pin 12.7512534, 80.1950824; roof visible from above; signed exterior in visitors' photos (2023 to 2025) | Built, estimated size; direction given by a student |
 | Ashwins Store | Public map pin 12.753456, 80.1967001; roof visible from above; exterior in visitors' photos (2017 only) | Built, needs a current photo |
 | Metro Cafe | Named by campus user | Hold pending identified exterior and independent location |
 | Open-air theatre | Exterior and footprint not yet verified | Hold |
@@ -231,3 +231,8 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Two shopkeepers can be greeted (`T`). Their names come from a student, their looks and words are invented, and their replies are subtitles without a recorded voice.
 - The white floor inside lies 3 cm above the paving that runs under it. At the same height the two flickered.
 - Not checked: nothing was measured on site, and the only photos found are from 2017. The AR model has not been rebuilt, so it does not show the store yet.
+
+## Shop positions (24 December 2026)
+
+- Metro Cafe moved 8 m south and turned to face the CSE walk; Rishabh moved with it and faces the road; Ashwins opens towards the hostel road. The directions come from a student and were not measured on site.
+- On the campus map, a name with no room above its dot goes beside or below it, so neighbouring names all show.

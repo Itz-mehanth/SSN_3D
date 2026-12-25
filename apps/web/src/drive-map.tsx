@@ -58,7 +58,17 @@ export function DriveMap({ data, drive, places, target, full = false, onPick }: 
       context.fillStyle = building.id === target?.id ? '#f2b705' : '#7f93ad'
       context.fill('evenodd')
     }
-    const labels: [number, number, number, number][] = []
+    type Box = [number, number, number, number]
+    const labels: Box[] = [], crowded: [string, number, number, number][] = []
+    const dots = places.map((place): Box => { const [x, y] = screen(place.position); return [x - 5, y - 5, x + 5, y + 5] })
+    const label = (name: string, half: number, tx: number, ty: number) => {
+      const box: Box = [tx - half, ty - 8, tx + half, ty + 8]
+      if ([...labels, ...dots].some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false
+      labels.push(box)
+      context.strokeStyle = '#ffffffe6'; context.lineWidth = 3.5; context.strokeText(name, tx, ty)
+      context.fillStyle = '#12305c'; context.fillText(name, tx, ty)
+      return true
+    }
     context.font = `600 ${full ? 12 : 10}px "Instrument Sans Variable", "Segoe UI", sans-serif`
     context.textAlign = 'center'; context.textBaseline = 'middle'
     const ordered = target ? [target, ...places.filter((p) => p.id !== target.id)] : places
@@ -69,13 +79,11 @@ export function DriveMap({ data, drive, places, target, full = false, onPick }: 
       context.fillStyle = chosen ? '#f2b705' : '#12305c'; context.fill()
       context.strokeStyle = '#fff'; context.lineWidth = 1.5; context.stroke()
       if (!full) continue
-      const half = context.measureText(place.name).width / 2 + 3, tx = Math.max(half, Math.min(width - half, x)), ty = y - 13
-      const box: [number, number, number, number] = [tx - half, ty - 8, tx + half, ty + 8]
-      if (labels.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue
-      labels.push(box)
-      context.strokeStyle = '#ffffffe6'; context.lineWidth = 3.5; context.strokeText(place.name, tx, ty)
-      context.fillStyle = '#12305c'; context.fillText(place.name, tx, ty)
+      const half = context.measureText(place.name).width / 2 + 3
+      if (!label(place.name, half, Math.max(half, Math.min(width - half, x)), y - 13)) crowded.push([place.name, half, x, y])
     }
+    // Names with no room above their dot go beside or below it, so no name covers another name or dot.
+    for (const [name, half, x, y] of crowded) [[x - half - 7, y], [x + half + 7, y], [x, y + 14]].some(([tx, ty]) => label(name, half, tx, ty))
     // Jobs are kerbstone squares; the security car only shows during a chase.
     for (const offer of world.offers) {
       const [x, y] = screen([offer.x, offer.z]); if (x < 0 || y < 0 || x > width || y > height) continue

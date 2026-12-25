@@ -165,6 +165,28 @@ export function centralLibrary([x, z]: P2, sink: Sink) {
   signs.push({ text: 'CENTRAL LIBRARY', position: [x - 11, 3.95, z + 10.45], yaw: 0, width: 9, height: 0.75, color: '#1e2a44' })
 }
 
+/** Draws a landmark facing its usual way, then turns the finished piece about its centre. Positive yaw is anticlockwise from above. */
+export function turned(centre: P2, yaw: number, sink: Sink, draw: (at: P2, sink: Sink) => void) {
+  if (!yaw) return draw(centre, sink)
+  const part: Sink = { solid: new Mesher(), glass: new Mesher(), signs: [], beds: [] }, c = Math.cos(yaw), s = Math.sin(yaw)
+  draw(centre, part)
+  const spin = (x: number, z: number): P2 => [centre[0] + (x - centre[0]) * c + (z - centre[1]) * s, centre[1] - (x - centre[0]) * s + (z - centre[1]) * c]
+  for (const key of ['solid', 'glass'] as const) {
+    const from = part[key], to = sink[key], base = to.position.length / 3
+    for (let i = 0; i < from.position.length; i += 3) {
+      const [x, z] = spin(from.position[i], from.position[i + 2]), nx = from.normal[i], nz = from.normal[i + 2]
+      to.position.push(x, from.position[i + 1], z)
+      to.normal.push(nx * c + nz * s, from.normal[i + 1], -nx * s + nz * c)
+    }
+    for (const v of from.color) to.color.push(v)
+    for (const v of from.uv) to.uv.push(v)
+    for (const v of from.surf) to.surf.push(v)
+    for (const v of from.index) to.index.push(base + v)
+  }
+  for (const sign of part.signs) { const [x, z] = spin(sign.position[0], sign.position[2]); sink.signs.push({ ...sign, position: [x, sign.position[1], z], yaw: sign.yaw + yaw }) }
+  for (const bed of part.beds) { const [x, z] = spin(bed.x, bed.z); sink.beds.push({ ...bed, x, z }) }
+}
+
 export function metroCafe([x, z]: P2, sink: Sink) {
   const { solid, signs, glass } = sink
   solid.box(x, 0.17, z - 1.4, 11, 3, 4, rgb('#2c2f33'), Surf.metal)
@@ -304,7 +326,7 @@ function seatedTable(solid: Mesher, x: number, z: number, top: V3, chair: V3) {
   }
 }
 
-/** Ashwins: a white shop whose counter opens under a blue steel canopy. Its counter opens west. */
+/** Ashwins: a white shop whose counter opens under a blue steel canopy. Drawn opening west; its yaw turns it to the hostel road. */
 export function ashwinsStore([x, z]: P2, sink: Sink) {
   const { solid, signs } = sink, g = 0.17, west = x - 1.9, west90 = -Math.PI / 2, boardRed = rgb('#b3262b')
   solid.box(x - 5.2, 0.12, z + 0.6, 12.6, 0.1, 9.4, rgb('#8b8478'), Surf.paving)

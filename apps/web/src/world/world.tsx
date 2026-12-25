@@ -264,7 +264,7 @@ export class CampusWorld extends Group {
     if (fountain) landmarks.fountainGarden(fountain.position, sinkAt(fountain.position))
     if (gate) landmarks.mainGate(gate.position, gate.model.yaw, sinkAt(gate.position))
     if (library) landmarks.centralLibrary(library.position, sinkAt(library.position))
-    for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt], [ashwins, landmarks.ashwinsStore]] as const) if (shop) draw(shop.position, sinkAt(shop.position))
+    for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt], [ashwins, landmarks.ashwinsStore]] as const) if (shop) landmarks.turned(shop.position, shop.model.yaw, sinkAt(shop.position), draw)
     landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
     this.buildStreet(data, world, district, low)
     for (const { solid, glass, near, far } of districts.values()) {

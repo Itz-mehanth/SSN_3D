@@ -23,10 +23,10 @@ before(async () => {
   }
   const [landmarks, { Mesher }] = await Promise.all([load('landmarks.ts'), load('mesher.ts')])
   const draw = { 'metro-cafe': landmarks.metroCafe, 'rishabh-food-court': landmarks.rishabhFoodCourt, 'ashwins-store': landmarks.ashwinsStore }
-  drawn = spots.map(({ id, position }) => {
+  drawn = spots.map(({ id, position, model }) => {
     assert.ok(draw[id], `${id} is in shops.ts, so this test needs to know what draws it`)
     const solid = new Mesher()
-    draw[id](position, { solid, glass: new Mesher(), signs: [], beds: [] })
+    landmarks.turned(position, model.yaw, { solid, glass: new Mesher(), signs: [], beds: [] }, draw[id])
     const point = (i) => solid.position.slice(i * 3, i * 3 + 3), triangles = []
     for (let i = 0; i < solid.index.length; i += 3) triangles.push({ at: solid.index.slice(i, i + 3).map(point), color: solid.color.slice(solid.index[i] * 3, solid.index[i] * 3 + 3), up: solid.normal[solid.index[i] * 3 + 1] > 0.99 })
     return { id, position, triangles }
