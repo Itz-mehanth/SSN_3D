@@ -138,8 +138,9 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
       }
     }
   }
-  assert.equal(landscape.walkMouths.length, 2)
-  for (const [[ax,az],[bx,bz]] of landscape.walkMouths) {
+  assert.equal(landscape.walkMouths.length, 3)
+  // The first two belong to this walk, the third to the one from the fountain.
+  for (const [[ax,az],[bx,bz]] of landscape.walkMouths.slice(0, 2)) {
     assert.ok(Math.hypot(bx-ax,bz-az) > corridor.widthM + 3, 'the walk should widen where it meets the road')
     // Just off the kerb, the paving reaches almost to both ends of the dropped kerb and never crosses it.
     const inward = Math.sign(70-ax), covered = [0.08,0.5,0.92].map(t => grooved.some(polygon => contains([ax+(bx-ax)*t+inward*0.05, az+(bz-az)*t],polygon)))

@@ -277,7 +277,8 @@ export class CampusWorld extends Group {
       return districts.get(key) ?? districts.set(key, { ...pair(), near: pair(), far: pair() }).get(key)!
     }
     const signs: Sign[] = [], beds: landmarks.Bed[] = []
-    const access = data.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2] as P2)))
+    // Walks added by hand run past some buildings. They must not turn a building's entrance and name round to face them.
+    const access = data.routes.filter(({ id }) => !id.startsWith('estimate/') || id.startsWith('estimate/park-')).flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2] as P2)))
     for (const building of world.buildings) {
       const ring = building.polygons[0][0], cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
       const { near: close, far } = district(cx, cz)

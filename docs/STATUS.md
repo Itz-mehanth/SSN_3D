@@ -254,3 +254,8 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 ## The CSE walk's ends (25 December 2026)
 
 - The walk used to run on to the middle of the road and stop there in a rounded stub. Both ends now stop at the kerb, open out with rounded corners, and the kerb is dropped across them. The corner radius (1.8 m) is an estimate.
+
+## Walk from the fountain to Rishabhs (25 December 2026)
+
+- A paved walk now leaves the fountain garden's west entry, passes the south-east corner of the Administrative Block and joins the north end of the road that Rishabhs stands on. It is in `data/campus/extra-walks.json`, because OpenStreetMap does not have it.
+- Its line, widths and the paved corner are estimates from an aerial view the user supplied, fitted to the mapped building and road. In that view the fountain stands about 6 m further south than it does here, so the walk bends to meet the corner of the building.

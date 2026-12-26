@@ -22,6 +22,7 @@ const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
 const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting.json'), 'utf8'))
 const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
+const extraWalks = JSON.parse(await readFile(join(source, 'extra-walks.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
   readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
@@ -662,6 +663,26 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
   }
   landscape.campusVegetation.push(...added,...infill)
 }
+landscape.walkMouths = []
+/** Where the end of a walk lies on a road: the road to stop at, rounded corners to open out with, and the ends of the dropped kerb. */
+function openOntoRoad(end, next, half, flare) {
+  const along = Math.hypot(next[0]-end[0],next[1]-end[1]), ux = (next[0]-end[0])/along, uz = (next[1]-end[1])/along
+  const at = (t,side) => rounded([end[0]+ux*t-uz*side,end[1]+uz*t+ux*side])
+  // The width build-world.mjs draws a road at, kerb to kerb.
+  const met = routes.filter(({kind,lines,widthM}) => kind === 'road' && lines.some(l => distanceToLine(end,l) < widthM/2))
+    .map(({lines,widthM}) => bufferLines(lines,widthM/2+(widthM <= 4 ? 0.75 : 0)))
+  if (!met.length) return null
+  const road = merge(met), onRoad = p => road.some(polygon => contains(p,polygon))
+  let edge = 0
+  while (onRoad(at(edge,0)) && edge < 12) edge += 0.02
+  const flares = [-1,1].map(side => {
+    const arc = Array.from({length:9},(_,i) => { const a = i*Math.PI/16; return at(edge+flare-flare*Math.cos(a),side*(half+flare-flare*Math.sin(a))) })
+    const inner = at(edge-0.4,side*(half-0.2))
+    return [[inner,at(edge-0.4,side*(half+flare)),...arc,at(edge+flare,side*(half-0.2)),inner]]
+  })
+  return { flares, mouth: [at(edge,-(half+flare)),at(edge,half+flare)],
+    road: polygonClipping.intersection(road,[[[at(-12,-12),at(12,-12),at(12,12),at(-12,12),at(-12,-12)]]]) }
+}
 // Reference-confirmed CSE pedestrian corridor, full mapped centerline.
 {
   const route=routes.find(r=>r.id==='way/384463572')
@@ -688,26 +709,11 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     const halfWidth = libraryLanding.approachWidth/2
     const turnout = [[[turnoutX-halfWidth,libraryFront],[turnoutX+halfWidth,libraryFront],
       [turnoutX+halfWidth,junctionZ],[turnoutX-halfWidth,junctionZ],[turnoutX-halfWidth,libraryFront]].map(rounded)]
-    // Where an end of the walk lies on a road, stop at the kerb and open out with rounded corners, instead of leaving a stub on the asphalt.
-    const flare = 1.8, half = route.widthM/2, flares = [], endRoads = []
-    landscape.walkMouths = []
+    const flares = [], endRoads = []
     for (const line of route.lines) for (const [end,next] of [[line[0],line[1]],[line.at(-1),line.at(-2)]]) {
-      const along = Math.hypot(next[0]-end[0],next[1]-end[1]), ux = (next[0]-end[0])/along, uz = (next[1]-end[1])/along
-      const at = (t,side) => rounded([end[0]+ux*t-uz*side,end[1]+uz*t+ux*side])
-      // The width build-world.mjs draws a road at, kerb to kerb.
-      const met = routes.filter(({kind,lines,widthM}) => kind === 'road' && lines.some(l => distanceToLine(end,l) < widthM/2))
-        .map(({lines,widthM}) => bufferLines(lines,widthM/2+(widthM <= 4 ? 0.75 : 0)))
-      if (!met.length) continue
-      const road = merge(met), onRoad = p => road.some(polygon => contains(p,polygon))
-      let edge = 0
-      while (onRoad(at(edge,0)) && edge < 12) edge += 0.02
-      endRoads.push(polygonClipping.intersection(road,[[[at(-12,-12),at(12,-12),at(12,12),at(-12,12),at(-12,-12)]]]))
-      for (const side of [-1,1]) {
-        const arc = Array.from({length:9},(_,i) => { const a = i*Math.PI/16; return at(edge+flare-flare*Math.cos(a),side*(half+flare-flare*Math.sin(a))) })
-        const inner = at(edge-0.4,side*(half-0.2))
-        flares.push([[inner,at(edge-0.4,side*(half+flare)),...arc,at(edge+flare,side*(half-0.2)),inner]])
-      }
-      landscape.walkMouths.push([at(edge,-(half+flare)),at(edge,half+flare)])
+      const opening = openOntoRoad(end,next,route.widthM/2,1.8)
+      if (!opening) continue
+      flares.push(...opening.flares); endRoads.push(opening.road); landscape.walkMouths.push(opening.mouth)
     }
     const walk = roundPolygons(polygonClipping.difference(
       polygonClipping.intersection(merge([corridor,[turnout],flares]),boundary),
@@ -858,8 +864,31 @@ const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 
+// Walks the map does not have: from the fountain past the Administrative Block to the road Rishabhs stands on.
+{
+  const ends = extraWalks.walks.filter(({ joinsRoadId }) => joinsRoadId).map(({ line, widthM }) => openOntoRoad(line.at(-1), line.at(-2), widthM/2, 1.2))
+  assert.ok(ends.every(Boolean), 'An extra walk should end on a mapped road')
+  landscape.walkMouths.push(...ends.map(({ mouth }) => mouth))
+  const paved = roundPolygons(polygonClipping.difference(
+    merge([...extraWalks.walks.map(({ line, widthM }) => bufferLines([line], widthM/2)), ...extraWalks.pads.map(({ ring }) => [[ring]]), ...ends.map(({ flares }) => flares)]),
+    ...ends.map(({ road }) => road), ...buildings.map(({ polygons }) => polygons)))
+  const paving = landscape.surfaces.find(({ kind }) => kind === 'paving')
+  for (const surface of landscape.surfaces) if (surface !== paving) surface.polygons = polygonClipping.difference(surface.polygons, paved)
+  paving.polygons = roundPolygons(merge([paving.polygons, paved]))
+  for (const key of ['vegetation','campusVegetation']) landscape[key] = landscape[key].filter((plant) => !paved.some((polygon) =>
+    contains(plant.position, polygon) || polygon.some((ring) => distanceToLine(plant.position, ring) < (plant.kind === 'shrub' ? plant.crownM/2 : 1.4))))
+}
 // The park's walks are redrawn from an aerial view, so its three schematic mapped paths give way to them.
-const publishedRoutes = [...routes.filter(({ id }) => !parkLayout.replacedRouteIds.includes(id)),
+// A road gains a point where an extra walk meets it, so that people can walk from one onto the other.
+const joined = (route) => extraWalks.walks.filter(({ joinsRoadId }) => joinsRoadId === route.id).reduce((road, { line }) => {
+  const point = line.at(-1)
+  return { ...road, lines: road.lines.map((l) => {
+    const i = l.findIndex((b, k) => k && distanceToLine(point, [l[k - 1], b]) < 0.05)
+    return i > 0 ? [...l.slice(0, i), point, ...l.slice(i)] : l
+  }) }
+}, route)
+const publishedRoutes = [...routes.filter(({ id }) => !parkLayout.replacedRouteIds.includes(id)).map(joined),
+  ...extraWalks.walks.map(({ id, widthM, line }) => ({ id: `estimate/${id}`, kind: 'path', widthM, lines: [line] })),
   ...parkLayout.walks.map(({ id, widthM, lines }) => ({ id: `estimate/park-${id}`, kind: 'path', widthM, lines }))]
 const outputs = [
   ...campusModels,
