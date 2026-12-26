@@ -8,6 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import type { LandscapeData } from './landscape-scene'
 import { litByLamps } from './world/night'
 import { World } from './world/world'
+import type { LibraryParts } from './world/landmarks'
 import { DroneCamera } from './world/drone'
 import { Reveal } from './world/reveal'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
@@ -137,13 +138,15 @@ export interface CampusData {
     referencePoints: Place[]
     vegetation: { date: string; zoneCount: number; inventoryCount: number; reference: string }
   }
-  scenicSpots: (Place & { model: BuildingModel; outline: Polygon[] })[]
+  scenicSpots: (Place & { model: BuildingModel; outline: Polygon[]; parts?: LibraryParts })[]
   pilot: { id: string; name: string; sizeM: number; center: Point; ring: Point[]; reference: string;
     routes: { id: string; kind: 'road' | 'path'; access: string }[] }
   landscape: LandscapeData
   driveRoads: DriveRoad[]
   /** Filled in when the generated world loads: extra structures and every tree trunk. */
   solid?: Polygon[]
+  /** Raised floors outside buildings that people can stand on. */
+  steps?: { height: number; polygons: Polygon[] }[]
   trunks?: Point[]
   dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; trees: Point[] }
 }

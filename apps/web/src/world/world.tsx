@@ -18,6 +18,7 @@ import * as landmarks from './landmarks'
 import { GrassField } from './grass'
 import type { CarShape } from '../vehicle-models'
 import { ParkedCars } from './parked'
+import { boardFace } from './boards'
 
 export type Quality = 'low' | 'balanced' | 'ultra'
 interface WorldData {
@@ -27,6 +28,7 @@ interface WorldData {
   lake: P2[]; highways: P2[][]; bypass: P2[]; saltPans: P2[]; plaza: P2[]
   theatre: { center: P2; radius: number; yaw: number }
   busBay: { from: P2; to: P2; count: number; yaw: number }
+  frontages: landmarks.Frontages
 }
 interface Assets { world: WorldData; forest: Int16Array; foliage: Texture; cover: Texture; light: Texture; detail: Texture; asphalt: Texture; paving: Texture; water: Texture }
 
@@ -85,7 +87,7 @@ function parkingBays(data: Pick<CampusData, 'landscape' | 'routes'>): Bay[] {
 }
 
 /** Everything the generated world adds that a visitor should not walk or drive through. */
-export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'routes'>): Promise<{ solid: Polygon[]; trunks: P2[] }> {
+export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'routes'>): Promise<{ solid: Polygon[]; trunks: P2[]; steps: { height: number; polygons: Polygon[] }[] }> {
   const { world, forest } = await loadWorld(compactAssets())
   const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n)))
   const trunks: P2[] = []
@@ -94,8 +96,9 @@ export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'route
     if (Math.abs(x) < 900 && Math.abs(z) < 460 && !bushes.has(forest[i + 5])) trunks.push([x, z])
   }
   const box = (x0: number, x1: number, z0: number, z1: number): Polygon => [[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]]
-  const { from, to } = world.busBay
-  return { trunks, solid: [...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
+  const { from, to } = world.busBay, fronts = landmarks.frontageFittings(world.frontages), theatre = landmarks.theatreFittings(world.theatre.center, world.theatre.yaw)
+  const columns = world.buildings.flatMap((b) => (b.shelter?.columns ?? []).flatMap(({ at, size }) => at.map(([x, z]) => box(x - size / 2, x + size / 2, z - size / 2, z + size / 2))))
+  return { trunks, steps: [...theatre.floors, ...fronts.floors], solid: [...theatre.solids.map((ring) => [ring]), ...columns, ...fronts.solids.map((ring) => [ring]), ...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
     ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2))] }
 }
 /** Phones get the 1K foliage atlas whatever the tier. */
@@ -277,7 +280,8 @@ export class CampusWorld extends Group {
       return districts.get(key) ?? districts.set(key, { ...pair(), near: pair(), far: pair() }).get(key)!
     }
     const signs: Sign[] = [], beds: landmarks.Bed[] = []
-    const access = data.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2] as P2)))
+    // Walks added by hand run past some buildings. They must not turn a building's entrance and name round to face them.
+    const access = data.routes.filter(({ id }) => !id.startsWith('estimate/') || id.startsWith('estimate/park-')).flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2] as P2)))
     for (const building of world.buildings) {
       const ring = building.polygons[0][0], cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
       const { near: close, far } = district(cx, cz)
@@ -294,10 +298,13 @@ export class CampusWorld extends Group {
     if (tower) landmarks.clockTower(tower.position, sinkAt(tower.position))
     if (fountain) landmarks.fountainGarden(fountain.position, sinkAt(fountain.position))
     if (gate) landmarks.mainGate(gate.position, gate.model.yaw, sinkAt(gate.position))
-    if (library) landmarks.centralLibrary(library.position, sinkAt(library.position))
+    if (library) landmarks.centralLibrary(library.position, sinkAt(library.position), library.parts!)
     for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt], [ashwins, landmarks.ashwinsStore]] as const) if (shop) landmarks.turned(shop.position, shop.model.yaw, sinkAt(shop.position), draw)
     if (temple) landmarks.vinayakarTemple(temple.position, sinkAt(temple.position))
-    landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
+    landmarks.turned(world.theatre.center, world.theatre.yaw, sinkAt(world.theatre.center), landmarks.openAirTheatre)
+    landmarks.frontages(world.frontages, sinkAt)
+    const admin = world.buildings.find(({ id }) => id === 'way/765612844')
+    if (admin) for (const [[x, z], height, crown] of landmarks.adminFlowers) beds.push({ species: 'bougainvillea', x, y: 4.4, z, height, crown })
     this.buildStreet(data, world, district, low)
     for (const { solid, glass, near, far } of districts.values()) {
       const place = (pair: { solid: Mesher; glass: Mesher }) => [
@@ -312,6 +319,14 @@ export class CampusWorld extends Group {
       const mesh = add(new PlaneGeometry(sign.width, sign.height), own(new MeshStandardMaterial({ map, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false })), { order: 2 })
       mesh.position.set(...sign.position)
       mesh.rotation.y = sign.yaw
+      mesh.updateMatrix()
+    }
+
+    for (const board of world.frontages.boards) {
+      const map = own(boardFace(board, { ring: data.boundary.ring, roads: world.roads, paths: world.paths, lake: world.lake, buildings: world.buildings, places: data.scenicSpots }, board.shows === 'map' ? low ? 1024 : 2048 : 512))
+      const mesh = add(new PlaneGeometry(board.width, board.height), own(new MeshStandardMaterial({ map, roughness: 0.6, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.16, polygonOffset: true, polygonOffsetFactor: -2 })))
+      mesh.position.set(board.at[0], 0.17 + board.low + 0.03 + board.height / 2, board.at[1])
+      mesh.rotation.y = board.yaw
       mesh.updateMatrix()
     }
 
@@ -423,7 +438,22 @@ export class CampusWorld extends Group {
       const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
       return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < w + extra
     })
-    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) landmarks.kerbs([[[ring[i - 1], ring[i]]]], (x, z) => near(x, z, avenue), district(ring[i][0], ring[i][1]).solid)
+    const kerb = (a: P2, b: P2) => landmarks.kerbs([[[a, b]]], (x, z) => near(x, z, avenue), district(b[0], b[1]).solid)
+    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) {
+      let a = ring[i - 1] as P2
+      const b = ring[i] as P2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, from = a
+      const along = (p: readonly number[]) => (p[0] - from[0]) * ux + (p[1] - from[1]) * uz, off = (p: readonly number[]) => Math.abs((p[0] - from[0]) * uz - (p[1] - from[1]) * ux)
+      const point = (t: number): P2 => [from[0] + ux * t, from[1] + uz * t]
+      // The kerb is dropped level with the ground where a walk opens onto the road.
+      const openings = (data.landscape.walkMouths ?? []).filter((mouth) => mouth.every((p) => off(p) < 0.5)).map((mouth) => mouth.map((p) => Math.max(0, Math.min(l, along(p)))).sort((p, q) => p - q)).filter(([start, end]) => end - start > 0.05).sort((p, q) => p[0] - q[0])
+      for (const [start, end] of openings) {
+        kerb(a, point(start))
+        const [x, z] = point((start + end) / 2)
+        district(x, z).solid.box(x, 0.14, z, end - start, 0.08, 0.17, [0.4, 0.38, 0.34], Surf.concrete, -Math.atan2(uz, ux))
+        a = point(end)
+      }
+      kerb(a, b)
+    }
     // Planted median down the main road.
     for (const polygon of data.dividedRoad?.median ?? []) {
       const ring = polygon[0] as P2[]
@@ -458,7 +488,7 @@ export class CampusWorld extends Group {
     }
     for (const b of data.landscape.corridorProps?.benches ?? []) landmarks.bench(district(...b.position).solid, ...b.position, b.yaw)
     const tower = data.scenicSpots.find((s) => s.id === 'clock-tower')?.position
-    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 29.8, z = tower[1] + Math.sin(a) * 29.8; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
+    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 34.2, z = tower[1] + Math.sin(a) * 34.2; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
     const bay = world.busBay
     for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
     // Staff cars on the paved forecourt between the park and Administration.
@@ -479,7 +509,7 @@ export class CampusWorld extends Group {
     const heads = lamps.length
     for (const [dx, dz] of [[13, 0], [-13, 0], [0, 13], [0, -13]]) if (tower) lamps.push({ x: tower[0] + dx, y: 6, z: tower[1] + dz, color: '#ffe6bf', power: 420, radius: 26, reach: 7 })
     // Floodlights at its foot wash the clock tower to the top.
-    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#ffe2b4', power: 470, radius: 11, reach: 40 })
+    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#eceaff', power: 640, radius: 11, reach: 40 })
     for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) if (fountain) lamps.push({ x: fountain[0] + dx, y: 6, z: fountain[1] + dz, color: '#f1f4ff', power: 300, radius: 26, reach: 7 })
     for (const [x, z] of shops) lamps.push({ x, y: 2.8, z, color: '#eef3ff', power: 26, radius: 9, reach: 4 })
     lampUniforms.uLamps.value = own(bakeLamps(lamps, extent))
