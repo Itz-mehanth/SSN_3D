@@ -60,6 +60,10 @@ Drawn from photographs supplied by the user. They are not stored in the reposito
 - **How it works**: `shelter` in a building's style (`data/campus/world-extras.json`) puts its roof, and any upper rooms, out over walls that are set back at the ground. The footprint then holds the walls (`outlines` in `data/campus/footprint-corrections.json`), so people can walk in under the roof. The columns are solid. Raised floors, planters and low walls are in `data/campus/frontages.json`.
 - **Administrative Block**: a flat white roof with a grey stripe on pairs of columns, three black steps to an arched glass door set back in the south-east corner behind an oval hedge, slabs laid in circles round it, and on the roof the vent boxes, glass pyramid, planted well, tank and bougainvillea. The west and north sides are not visible in the photographs, so their windows are guesses.
 
+## Front of the fountain garden
+
+Low pale walls with stone tops, hedges, a raised platform, a stone ball and a map board (`data/campus/fountain-garden.json`), read by eye from photographs supplied by the user. The board shows the campus map as the site draws it, and walking up to it opens the site's own map, once for each visit (`mapBoardReach` in `apps/web/src/campus.tsx`). Sizes are estimates.
+
 ## Vama Sundari Park
 
 The Clock Tower grounds have a denser inventory-guided canopy, a paved east promenade with two planted medians, and an estimated fork in the west paths. The Vama Sundari Park view frames the full layout. Browser geometry uses the mapped green area and east path centerlines. Plant positions and the supplementary path dimensions remain provisional. [Park placement provenance](DATA-PROVENANCE.md#vama-sundari-park)

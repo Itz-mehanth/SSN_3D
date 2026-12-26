@@ -24,6 +24,7 @@ const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting
 const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
 const footprintCorrections = JSON.parse(await readFile(join(source, 'footprint-corrections.json'), 'utf8'))
 const extraWalks = JSON.parse(await readFile(join(source, 'extra-walks.json'), 'utf8'))
+const fountainGarden = JSON.parse(await readFile(join(source, 'fountain-garden.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
   readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
@@ -485,6 +486,7 @@ landscape.routeIds = landscape.routeIds.filter((id) => !parkLayout.replacedRoute
     }
   }
 }
+const besideFountain = ([x, z]) => { const [fx, fz] = scenicSpots.find(({ id }) => id === 'water-fountain').position; return rounded([fx + x, fz + z]) }
 // Forecourt traced approximately from the user-marked December 19 landscape view.
 {
   const ring = [[80.19548,12.75243],[80.19570,12.75234],[80.19612,12.75220],[80.19612,12.751871],[80.1955378,12.751871],[80.19548,12.75198],[80.19548,12.75243]].map(p=>rounded(toLocal(p)))
@@ -492,7 +494,9 @@ landscape.routeIds = landscape.routeIds.filter((id) => !parkLayout.replacedRoute
   const road = landscape.surfaces.find(s=>s.kind==='asphalt')
   const paving = landscape.surfaces.find(s=>s.kind==='paving')
   const grass = landscape.surfaces.find(s=>s.kind==='lawn')
-  const forecourt = polygonClipping.difference(polygonClipping.intersection([[ring]], [boundaryRing]), ...protectedAreas, ...(road?.polygons?.length?[road.polygons]:[]))
+  // The car park runs into a rounded bay in front of the fountain garden.
+  const bay = fountainGarden.bay.map(besideFountain)
+  const forecourt = polygonClipping.difference(polygonClipping.intersection(polygonClipping.union([[ring]], [[...bay, bay[0]]]), [boundaryRing]), ...protectedAreas, ...(road?.polygons?.length?[road.polygons]:[]))
   if(forecourt.length && paving && grass){
     paving.polygons=polygonClipping.union(paving.polygons,forecourt)
     grass.polygons=polygonClipping.difference(grass.polygons,forecourt)
@@ -885,6 +889,7 @@ assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn 
   for (const key of ['vegetation','campusVegetation']) landscape[key] = landscape[key].filter((plant) => !paved.some((polygon) =>
     contains(plant.position, polygon) || polygon.some((ring) => distanceToLine(plant.position, ring) < (plant.kind === 'shrub' ? plant.crownM/2 : 1.4))))
 }
+landscape.mapBoard = besideFountain(fountainGarden.boards.find(({ shows }) => shows === 'map').at)
 // The park's walks are redrawn from an aerial view, so its three schematic mapped paths give way to them.
 // A road gains a point where an extra walk meets it, so that people can walk from one onto the other.
 const joined = (route) => extraWalks.walks.filter(({ joinsRoadId }) => joinsRoadId === route.id).reduce((road, { line }) => {

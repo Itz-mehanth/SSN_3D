@@ -44,6 +44,8 @@ export interface LandscapeData {
   pedestrianOnly?: Polygon[]
   /** Where a walk opens onto a road: the two ends of the dropped kerb. */
   walkMouths?: [number, number][][]
+  /** The board at the fountain garden that opens the map when someone walks up to it. */
+  mapBoard?: [number, number]
   routeIds: string[]
 }
 

@@ -18,6 +18,7 @@ import * as landmarks from './landmarks'
 import { GrassField } from './grass'
 import type { CarShape } from '../vehicle-models'
 import { ParkedCars } from './parked'
+import { boardFace } from './boards'
 
 export type Quality = 'low' | 'balanced' | 'ultra'
 interface WorldData {
@@ -318,6 +319,14 @@ export class CampusWorld extends Group {
       const mesh = add(new PlaneGeometry(sign.width, sign.height), own(new MeshStandardMaterial({ map, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false })), { order: 2 })
       mesh.position.set(...sign.position)
       mesh.rotation.y = sign.yaw
+      mesh.updateMatrix()
+    }
+
+    for (const board of world.frontages.boards) {
+      const map = own(boardFace(board, { ring: data.boundary.ring, roads: world.roads, paths: world.paths, lake: world.lake, buildings: world.buildings, places: data.scenicSpots }, board.shows === 'map' ? low ? 1024 : 2048 : 512))
+      const mesh = add(new PlaneGeometry(board.width, board.height), own(new MeshStandardMaterial({ map, roughness: 0.6, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.16, polygonOffset: true, polygonOffsetFactor: -2 })))
+      mesh.position.set(board.at[0], 0.17 + board.low + 0.03 + board.height / 2, board.at[1])
+      mesh.rotation.y = board.yaw
       mesh.updateMatrix()
     }
 

@@ -43,3 +43,15 @@ test('the entrance of the Administrative Block can be reached under the corner o
   assert.ok(way.at(-1) > 0.6, 'the black steps do not lead up to the door')
   way.slice(1).forEach((y, i) => assert.ok(y >= way[i] - 1e-9 && y - way[i] < 0.2, 'a step is missing or too high'))
 })
+
+test('low walls, hedges and boards stand round the front of the fountain garden, and the way in stays open', () => {
+  const [x, z] = campus.scenicSpots.find(({ id }) => id === 'water-fountain').position, at = (dx, dz) => [x + dx, z + dz]
+  assert.ok(clear([at(0, -25), at(0, -11), at(0, -8.5)]), 'the entry is blocked')
+  assert.ok(clear([at(-2, -25), at(-8, -20), at(0, -15)]), 'the platform is blocked')
+  for (const [dx, dz] of [[-20, -22.5], [20, -22.5], [10.4, -21], [2.35, -14.9], [-6.8, -16.9], [9.6, -20.8], [20, -21.7]]) assert.ok(!fits(...at(dx, dz)), `nothing stops people at ${dx}, ${dz}`)
+  const { boards, terraces } = world.frontages, map = boards.find(({ shows }) => shows === 'map')
+  assert.deepEqual(campus.landscape.mapBoard, map.at)
+  assert.ok(fits(map.at[0], map.at[1] - 2.7), 'nobody can stand in front of the map')
+  assert.ok(terraces.find(({ id }) => id === 'fountain-platform').rise < 0.3, 'the platform is too high to step onto')
+  for (const board of boards) assert.ok([-1, 1].every((k) => !fits(board.at[0] + k * Math.cos(board.yaw) * board.width * 0.3, board.at[1] - k * Math.sin(board.yaw) * board.width * 0.3)), `${board.id}: people walk through its posts`)
+})

@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '..')
 const read = async (file) => JSON.parse(await readFile(join(root, file), 'utf8'))
 const campus = await read('apps/web/public/world/phase-1/campus.json')
 const extras = await read('data/campus/world-extras.json')
-const frontages = await read('data/campus/frontages.json')
+const frontages = await read('data/campus/frontages.json'), gardenFront = await read('data/campus/fountain-garden.json')
 const osm = await read('data/campus/osm-snapshot.json')
 const out = join(root, 'apps/web/public/world/phase-1')
 await mkdir(out, { recursive: true })
@@ -108,6 +108,11 @@ function crowded(x, z, crown, factor) {
 const bySpecies = { 'Rain tree': 'rain', Tamarind: 'rain', 'Yanai Gundumoni': 'neem', Neem: 'neem', Othiyan: 'neem', Thespesia: 'pungan', Pungan: 'pungan', Lagerstroemia: 'bougainvillea', Plumeria: 'pungan', Tabebuia: 'peltophorum', Peltophorum: 'peltophorum', Gulmohar: 'gulmohar', Spathodea: 'pungan', Alstonia: 'alstonia', 'Areca palm': 'areca', 'Fishtail palm': 'coconut', 'Washingtonia palm': 'fan', 'Phoenix dactylifera': 'date', Cycas: 'cycad' }
 const scenic = (id) => campus.scenicSpots.find((s) => s.id === id)?.position
 const tower = scenic('clock-tower'), fountain = scenic('water-fountain'), temple = scenic('vinayakar-temple')
+// The front of the fountain garden is measured from the middle of the fountain.
+{
+  const from = ([x, z]) => [+(fountain[0] + x).toFixed(3), +(fountain[1] + z).toFixed(3)]
+  for (const key of ['terraces', 'lowWalls', 'hedges', 'spheres', 'boards']) frontages[key].push(...gardenFront[key].map((item) => ({ ...item, ...(item.at && { at: from(item.at) }), ...(item.line && { line: item.line.map(from) }), ...(item.ring && { ring: item.ring.map(from) }) })))
+}
 // Narrow footpath connecting main road north edge to the temple east entrance (2-person width, estimated).
 const templePath = temple ? [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]] : null
 const nearTemplePath = (x, z, pad) => templePath && templePath.slice(1).some((b, i) => segDistance([x, z], templePath[i], b) < pad)
@@ -122,6 +127,8 @@ for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...land
   if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 36.5) continue
   if (!p.id?.startsWith('median-') && templeBlocked(x, z, p.crownM)) continue
   if (allFootprints.some((poly) => inPoly([x, z], poly)) || extras.lawns.slice(1).some((r) => inRing([x, z], close(r))) || [extras.plaza, ...(extras.aprons ?? [])].some((r) => inRing([x, z], close(r)))) continue
+  // Nothing grows through a raised floor or a low wall, or in front of a board.
+  if (frontages.terraces.some(({ ring }) => inRing([x, z], close(ring))) || [...frontages.lowWalls, ...frontages.hedges].some(({ line }) => line.slice(1).some((b, i) => segDistance([x, z], line[i], b) < p.crownM / 2)) || frontages.boards.some(({ at }) => Math.hypot(x - at[0], z - at[1]) < p.crownM / 2 + 1.6)) continue
   // The fountain lawn keeps its date palms and hedges; canopy trees stay on its edge.
   if (p.kind === 'broadleaf' && Math.hypot(x - fountain[0], z - fountain[1]) < 30) continue
   let species = bySpecies[p.species]

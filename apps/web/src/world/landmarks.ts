@@ -1,3 +1,4 @@
+import type { Board } from './boards'
 import { ShapeUtils, Vector2 } from 'three'
 import { Mesher, Surf, rgb, type V3 } from './mesher'
 import { raise, type P2, type Polygon, type Sign } from './architecture'
@@ -688,20 +689,29 @@ void hedge
 export interface Frontages {
   terraces: { id: string; ring: P2[]; rise: number; tone: 'slab' | 'granite' | 'concrete' }[]
   planters: { id: string; center?: P2; radius?: P2; ring?: P2[]; rise: number; band: 'pale' | 'granite'; plants: 'hedge' | 'cycad' | 'croton'; plantHeightM?: number }[]
-  lowWalls: { id: string; line: P2[]; rise: number }[]
+  lowWalls: { id: string; line: P2[]; rise: number; blue?: boolean }[]
   /** Grass joints in circles and spokes round one point. */
   radialPaving: { center: P2; from: number; to: number; rings: number; spokes: number; within: P2[][] }[]
+  /** Clipped rows along a line. People cannot walk through them. */
+  hedges: { id: string; line: P2[]; heightM: number }[]
+  /** A stone ball on a dish and a foot. */
+  spheres: { id: string; at: P2; radius: number }[]
+  boards: Board[]
 }
+const dish = (radius: number) => radius * 2.6
 const planterRing = ({ center, radius, ring }: Frontages['planters'][number]): P2[] => ring ?? Array.from({ length: 24 }, (_, i): P2 => [center![0] + Math.cos(i * TAU / 24) * radius![0], center![1] + Math.sin(i * TAU / 24) * radius![1]])
 const halfWall = 0.2
 const closed = (ring: P2[]) => [...ring, ring[0]]
+const boardPosts = ({ at: [x, z], yaw, width }: Board): [P2, P2] => { const d = width * 0.3; return [[x - Math.cos(yaw) * d, z + Math.sin(yaw) * d], [x + Math.cos(yaw) * d, z - Math.sin(yaw) * d]] }
 /** Walk collisions and floor heights, from the same list the drawing uses. */
-export function frontageFittings({ terraces, planters, lowWalls }: Frontages) {
+export function frontageFittings({ terraces, planters, lowWalls, hedges, spheres, boards }: Frontages) {
   const solids = planters.map((p) => closed(planterRing(p)))
-  for (const { line } of lowWalls) for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l * halfWall, nz = (bx - ax) / l * halfWall
+  for (const [line, half] of [...lowWalls.map(({ line }) => [line, halfWall] as const), ...hedges.map(({ line }) => [line, 0.4] as const)]) for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l * half, nz = (bx - ax) / l * half
     solids.push(closed([[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]]))
   }
+  for (const { at: [x, z], radius } of spheres) solids.push(closed(Array.from({ length: 16 }, (_, i): P2 => [x + Math.cos(i * TAU / 16) * dish(radius), z + Math.sin(i * TAU / 16) * dish(radius)])))
+  for (const board of boards) { const [[ax, az], [bx, bz]] = boardPosts(board), [ux, uz] = [Math.cos(board.yaw) * 0.12, -Math.sin(board.yaw) * 0.12]; solids.push(closed([[ax - ux - uz, az - uz + ux], [bx + ux - uz, bz + uz + ux], [bx + ux + uz, bz + uz - ux], [ax - ux + uz, az - uz - ux]])) }
   return { solids, floors: terraces.map(({ ring, rise }) => ({ height: 0.17 + rise, polygons: [[ring]] as Polygon[] })) }
 }
 const flatTop = (solid: Mesher, ring: P2[], y: number, color: V3, surf: number) => solid.polygon(ring, ShapeUtils.triangulateShape(ring.map(([x, z]) => new Vector2(x, z)), []), y, color, surf as 0)
@@ -709,8 +719,8 @@ const sides = (solid: Mesher, ring: P2[], low: number, high: number, color: V3, 
   const area = ring.reduce((sum, [ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length]; return sum + ax * bz - bx * az }, 0)
   ring.forEach(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az) || 1, out = Math.sign(area); solid.quad([ax, low, az], [bx, low, bz], [bx, high, bz], [ax, high, az], color, surf as 0, [(bz - az) / l * out, 0, (ax - bx) / l * out], [0.85, 0.85, 1, 1]) })
 }
-const granite = rgb('#3b3c40'), coping = rgb('#cfc8b8')
-export function frontages({ terraces, planters, lowWalls, radialPaving }: Frontages, sinkAt: (p: P2) => Sink) {
+const wallBlue = rgb('#9db8d6'), granite = rgb('#3b3c40'), coping = rgb('#cfc8b8')
+export function frontages({ terraces, planters, lowWalls, radialPaving, hedges, spheres, boards }: Frontages, sinkAt: (p: P2) => Sink) {
   const g = 0.17
   for (const { ring, rise, tone } of terraces) {
     const { solid } = sinkAt(ring[0]), edge = ring.slice(0, -1), color = { granite, slab: stone, concrete: rgb('#aeaca5') }[tone]
@@ -733,9 +743,26 @@ export function frontages({ terraces, planters, lowWalls, radialPaving }: Fronta
     }
   }
   for (const paving of radialPaving) grassJoints(sinkAt(paving.center), paving)
-  for (const { line, rise } of lowWalls) for (let i = 1; i < line.length; i++) {
+  for (const { line, heightM } of hedges) for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.62)), { beds } = sinkAt([ax, az])
+    for (let k = 0; k <= n; k++) beds.push({ species: 'hedge', x: ax + (bx - ax) * k / n, y: 0.12, z: az + (bz - az) * k / n, height: heightM, crown: 1 })
+  }
+  for (const { at: [x, z], radius: r } of spheres) {
+    const { solid } = sinkAt([x, z]), wide = dish(r), sand = rgb('#a79b87')
+    solid.cylinder(x, g - 0.05, z, r * 1.5, r * 0.75, 0.42, 14, sand, Surf.concrete)
+    solid.cylinder(x, g + 0.35, z, r * 1.1, wide, 0.2, 22, sand, Surf.concrete, false)
+    solid.cylinder(x, g + 0.55, z, wide, wide, 0.07, 22, sand, Surf.concrete)
+    const cy = g + 0.6 + r * 0.9, at = (i: number, j: number): V3 => { const a = i * TAU / 24, b = j * Math.PI / 14; return [x + Math.cos(a) * Math.sin(b) * r, cy + Math.cos(b) * r, z + Math.sin(a) * Math.sin(b) * r] }
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 13; j++) { const a = (i + 0.5) * TAU / 24, b = (j + 0.5) * Math.PI / 14; solid.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), sand, Surf.concrete, [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)]) }
+  }
+  for (const board of boards) {
+    const { at: [x, z], yaw, width, height, low, shows } = board, { solid } = sinkAt([x, z]), thick = shows === 'map' ? 0.28 : 0.08, back = -thick / 2 - 0.012, body = shows === 'map' ? white : rgb('#1f62c0')
+    for (const [px, pz] of boardPosts(board)) solid.cylinder(px, 0.1, pz, shows === 'map' ? 0.085 : 0.05, shows === 'map' ? 0.085 : 0.05, g + low, 10, body, Surf.metal)
+    solid.box(x + Math.sin(yaw) * back, g + low, z + Math.cos(yaw) * back, width + 0.06, height + 0.06, thick, body, Surf.metal, yaw, { bottom: true })
+  }
+  for (const { line, rise, blue } of lowWalls) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), x = (ax + bx) / 2, z = (az + bz) / 2, { solid } = sinkAt([x, z])
-    solid.box(x, 0.1, z, l + halfWall * 1.2, g + rise - 0.17, halfWall * 2, white, Surf.plaster, yaw)
+    solid.box(x, 0.1, z, l + halfWall * 1.2, g + rise - 0.17, halfWall * 2, blue ? wallBlue : white, Surf.plaster, yaw)
     solid.box(x, g + rise - 0.07, z, l + halfWall * 1.6, 0.07, halfWall * 2 + 0.1, coping, Surf.concrete, yaw, { bottom: true })
   }
 }
