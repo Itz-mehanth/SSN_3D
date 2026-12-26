@@ -71,7 +71,7 @@
     "soil": [[[-103,88],[-92.4,88],[-92.4,110],[-103,110]],[[-122,111],[-117,111],[-109,119],[-101,126],[-101,130],[-110,130],[-114,123],[-121,116]],[[-137,107],[-127,108],[-125,113],[-130,116],[-137,113]],[[-176,91],[-155,89],[-157,97],[-162,102],[-175,102]],[[-160,130],[-137,130],[-135,142],[-146,147],[-160,149]],[[-214,114],[-203,116],[-201,130],[-203,146],[-213,143]]]
   },
   "forecourts": [
-    {"at":"orbit/south-block","note":"The tiled walk from the gate down the west side of Gents Hostel 9 and round its hall, as far as the animal house, from the picture of 2026-06-30; the owner of the project says it is neat tiles.","ring":[[235.9,284],[246,284.2],[256,284.6],[262.8,287.5],[254.7,295.4],[247,294],[243.2,300],[242.9,312],[242.9,369],[247.7,374.5],[256.8,383.5],[257.4,391.2],[302.3,391.4],[310,383.2],[312.2,381],[313,389.8],[302.2,396.3],[282.6,397.3],[265.2,395],[253.2,386.5],[242.3,376.7],[238,365.8],[235.9,356]]},
+    {"at":"orbit/south-block","note":"The tiled walk from the gate down the west side of Gents Hostel 9 and round its hall, as far as the service block, from the picture of 2026-06-30; the owner of the project says it is neat tiles.","ring":[[235.9,284],[246,284.2],[256,284.6],[262.8,287.5],[254.7,295.4],[247,294],[243.2,300],[242.9,312],[242.9,369],[247.7,374.5],[256.8,383.5],[257.4,391.2],[302.3,391.4],[310,383.2],[312.2,381],[313,389.8],[302.2,396.3],[282.6,397.3],[265.2,395],[253.2,386.5],[242.3,376.7],[238,365.8],[235.9,356]]},
     {"at":"orbit/south-block","note":"The paved strip east of Gents Hostel 9.","ring":[[311.6,299],[316,302],[317.3,318],[315.7,332],[313.2,330],[312.4,318]]},
     { "at": "way/765612856", "note": "The auditorium. Read from the 2026 picture, whose frame was set 49 m east by the guest house beside it.", "ring": [[455,-112],[465.5,-112],[466.5,-77],[472,-71],[472,-60],[462,-59],[460,-54],[455,-51.5],[450,-54],[448,-59.5],[420,-59.5],[420,-68.5],[455,-68.5]] },
     {"at":"water-fountain","note":"The south edge of the big lot curves out to meet the fountain, seen in every picture from 2022 to 2026.","ring":[[-43.6,34.6],[-20.5,34.6],[-22.5,37],[-25.2,39.4],[-28.2,40.8],[-27.6,46],[-27.8,51],[-35.2,51],[-35.4,46],[-35.8,40.8],[-38.8,39.4],[-41.5,37]]},
@@ -101,7 +101,7 @@
   ],
   "offPaths": [{"place":"way/525641243/annexe","evidence":"Trees stand all round the southern annexe of ECE in the picture of 2026-06-30, and no walk to its door can be made out."},
     {"place":"way/765619670","evidence":"The drivers' shed stands on the bare red earth of the coach yard, which is no paving; picture of 2026-06-30."},
-    {"place":"way/765612854","evidence":"OpenStreetMap maps no path to the Animal House, and how people reach it has not been settled from a picture."},
+    {"place":"way/765612854","evidence":"OpenStreetMap maps no path to the service block, and how people reach it has not been settled from a picture."},
     {"place":"way/765619674","evidence":"Picture of 2026-06-30: a pale strip runs along its south side, but where it joins a road lies under trees."},
     {"place":"detected/9311d0e8-b5dc","evidence":"Ashwin's stands among the hostel's own ways, so none of the campus paths runs to it."},
     {"place":"stall/chai-truck","evidence":"A student: the shops stand on open ground, and no paved walk crosses it."},

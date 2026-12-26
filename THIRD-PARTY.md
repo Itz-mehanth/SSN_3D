@@ -39,7 +39,7 @@ Floors, heights and the campus edge were read from papers the college submitted 
 
 ## Outlines read from satellite pictures
 
-Some outlines in `data/campus/` were traced from Esri World Imagery Wayback. The right to publish them is not confirmed. See [docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md).
+Some outlines in `data/campus/` were traced from [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), including older pictures in its Wayback archive. Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community. No picture is stored here. Esri's terms for shapes traced from older pictures, and for commercial use, have not been confirmed, so check them before reusing these outlines. See [docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md).
 
 ## Source not confirmed
 

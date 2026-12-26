@@ -1,4 +1,4 @@
-// The owner, who knows the hostels, 2026-12-26: no way from Gents 9 to Biomedical, a tiled walk from the gate towards the animal house, benches where the T of paving is,
+// The owner, who knows the hostels, 2026-12-26: no way from Gents 9 to Biomedical, a tiled walk from the gate towards the service block, benches where the T of paving is,
 // plants and four benches under the open dome.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -19,7 +19,7 @@ test('there_is_no_way_from_the_boys_hostels_to_biomedical', () => {
   assert.ok(!fences.some((l) => l.gateNames?.some((n) => /biomedical/i.test(n)))); assert.ok(fences.every((l) => l.gates.every(([x, z]) => !(x < 260 && z > 300))))
 })
 const tiles = campus.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons)
-test('a_tiled_walk_leads_from_the_gate_past_the_hostel_towards_the_animal_house', () => {
+test('a_tiled_walk_leads_from_the_gate_past_the_hostel_towards_the_service_block', () => {
   for (const p of [[239.5, 294], [239.5, 300], [239.5, 330], [239.5, 355], [243, 373], [252, 382.5], [262, 391.8], [285, 394.5], [306, 392]]) assert.ok(over(p, tiles), `no paving at ${p}`)
 })
 test('benches_stand_by_the_T_of_paving, solid, to sit on, and clear of the walk', () => {

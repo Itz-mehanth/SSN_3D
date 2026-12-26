@@ -15,7 +15,7 @@
     "way/1435780745": { "name": "Boys' postgraduate dining, the UG mess of today", "floors": 2, "heightM": 8.06, "from": "plan2009, tables2023" },
     "way/765619673": { "name": "Guest House", "floors": 2, "heightM": 6.65, "from": "plan2009, tables2023" },
     "way/765619663": { "name": "Dining hall of Boys' Hostel 1", "floors": 1, "heightM": 4.16, "from": "plan2009" },
-    "way/765612854": { "name": "Animal House", "floors": 2, "from": "tables2023, 2009 building" },
+    "way/765612854": { "name": "Service block", "floors": 2, "from": "tables2023, 2009 building" },
     "way/1435782883": { "name": "Service block", "floors": 1, "heightM": 6.05, "from": "plan2009, tables2023" },
     "way/765619666": { "name": "Service block", "floors": 1, "heightM": 5.25, "from": "plan2009, tables2023" },
     "way/765619665": { "name": "Cloth drying building, boys", "floors": 1, "from": "tables2023" },

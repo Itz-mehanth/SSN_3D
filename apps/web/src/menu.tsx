@@ -93,6 +93,7 @@ export function Menu({ tab, onTab, onClose, keys, onKeys, looking, onLooking, da
           <h3>Credits</h3>
           <p>Characters by Kenney (CC0), with outfits redrawn for this project. Voices are computer-generated with Kokoro (Apache 2.0), and the people are fictional. Music and sound effects are made in your browser as you play.</p>
           <p>The race car is {link('https://vinish.dev/free-3d-models/low-poly-cars/', 'Race Car 01 by vinish.dev')}, used under {link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')} with moving wheels added. {link(`${repoUrl}/blob/main/THIRD-PARTY.md`, 'All credits')}</p>
+          <p>Some paths, outlines and roofs were traced from {link('https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9', 'Esri World Imagery')}. Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community.</p>
           {data && <p><a href={data.source.licenseUrl}>{data.source.attribution}</a></p>}
         </div>}
       </div>
