@@ -24,6 +24,7 @@ const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting
 const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
 const survey = JSON.parse(await readFile(join(source, 'orbit-survey.json'), 'utf8')), amenities = JSON.parse(await readFile(join(source, 'amenities.json'), 'utf8')), { channels: drains } = JSON.parse(await readFile(join(source, 'utilities.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
+const { slabRoads } = JSON.parse(await readFile(join(source, 'orbit-survey.json'), 'utf8'))
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
   readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
   readFile(join(evidenceDirectory, 'vegetation-zones.json'), 'utf8').then(JSON.parse),
@@ -722,9 +723,19 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     const halfWidth = libraryLanding.approachWidth/2
     const turnout = [[[turnoutX-halfWidth,libraryFront],[turnoutX+halfWidth,libraryFront],
       [turnoutX+halfWidth,junctionZ],[turnoutX-halfWidth,junctionZ],[turnoutX-halfWidth,libraryFront]].map(rounded)]
+    // An end of the walk that lies on a road stops at the kerb. Where it lies on a slab walk of the same height it runs into it, but not out on the far side.
+    const half = route.widthM/2+0.5, endRoads = []
+    for (const line of route.lines) for (const [end,next] of [[line[0],line[1]],[line.at(-1),line.at(-2)]]) {
+      const along = Math.hypot(next[0]-end[0],next[1]-end[1]), ux = (next[0]-end[0])/along, uz = (next[1]-end[1])/along
+      const at = (t,side) => rounded([end[0]+ux*t-uz*side,end[1]+uz*t+ux*side]), block = (from,to) => [[[at(from,-half),at(to,-half),at(to,half),at(from,half),at(from,-half)]]]
+      for (const { id, lines, widthM } of routes.filter(({kind,lines,widthM}) => kind === 'road' && lines.some(l => distanceToLine(end,l) < widthM/2))) {
+        const slab = slabRoads.ids.includes(id)
+        endRoads.push(slab ? block(-12,-slabRoads.widthM/2) : polygonClipping.intersection(bufferLines(lines,widthM/2+(widthM <= 4 ? 0.75 : 0)),block(-12,12)))
+      }
+    }
     const walk = roundPolygons(polygonClipping.difference(
       polygonClipping.intersection(merge([corridor,[turnout]]),boundary),
-      ...buildings.map(({ polygons }) => polygons),
+      ...buildings.map(({ polygons }) => polygons), ...endRoads,
     ))
     const pavingPolys=landscape.surfaces.find(s=>s.kind==='paving')?.polygons??[]
     const inAny=(pos,polys)=>polys.some(([outer,...holes])=>pointInRing(pos,outer)&&!holes.some(h=>pointInRing(pos,h)))
@@ -752,7 +763,8 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
         landscape.campusVegetation.push({id:'cse-walk-tree-'+i+'-'+t.toFixed(1)+'-'+side,kind:'broadleaf',area:'cse-walk',position:rounded(pos),heightM:9.5+(Math.floor(t*3+side)%4),crownM:7.2+(Math.floor(t+side)%3)*.9,yaw:(Math.round(t*37+side*90)%360+360)%360,confidence:'aerial-pattern-estimate'})
       }
     }
-    for(const surface of landscape.surfaces) surface.polygons=polygonClipping.difference(surface.polygons,walk)
+    // Older paving under the ends of the walk stops in the same places.
+    for(const surface of landscape.surfaces) surface.polygons=polygonClipping.difference(surface.polygons,walk,...(surface.kind==='paving'?endRoads:[]))
     landscape.surfaces.push({kind:'grooved',polygons:walk})
     const roadCrossings = merge(routes.filter(({kind}) => kind === 'road')
       .map(({lines,widthM}) => bufferLines(lines,widthM/2)))

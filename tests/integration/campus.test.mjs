@@ -129,11 +129,16 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
       const steps = Math.ceil(Math.hypot(bx-ax,bz-az))
       for (let j=1; j<steps; j++) {
         const point = [ax + (bx-ax)*j/steps, az + (bz-az)*j/steps]
+        // The east end lies on a road, so the walk stops at its kerb, 2.75 m from the middle.
+        if (Math.max(ax,bx) - point[0] < 3) { assert.ok(Math.max(ax,bx) - point[0] > 2.6 || !grooved.some(polygon => contains(point,polygon)), `Walk left on the road at ${point}`); continue }
         assert.ok(grooved.some(polygon => contains(point,polygon)), `Corridor gap at ${point}`)
         assert.ok(!landscape.grassPolygons.some(polygon => contains(point,polygon)), `Grass on corridor at ${point}`)
       }
     }
   }
+  // At the west end it runs into the slab lane and not out on the far side of it.
+  const paved = [...grooved, ...landscape.surfaces.find(({ kind }) => kind === 'paving').polygons]
+  assert.ok(grooved.some(polygon => contains([-89.6,134],polygon)) && !paved.some(polygon => contains([-92,134],polygon)), 'a stub is left beyond the lane')
   const libraryLanding = landscape.walkLandings.find(({ id }) => id === 'central-library-entry')
   const library = data.scenicSpots.find(({ id }) => id === 'central-library')
   const [west,east] = libraryLanding.polygons[0][0].slice(0,2)
