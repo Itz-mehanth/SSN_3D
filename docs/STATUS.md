@@ -53,6 +53,21 @@ The server side described here was replaced on 23 December 2026 by `20261223_peo
 - **Central Library & Metro Cafe**: Modeled in Sculta (`scripts/campus-buildings.mjs`) from the May 2018 entrance photo, ground-level Metro Cafe photo, and satellite pin/roof references, compiled in `--strict --scene` mode, and validated with `gltf-validator`.
 - **CSE, IT, CSE Annexure & Campus Blocks**: Reconstructed 15 buildings (`way/1435780741`, `way/1435780742`, `way/1435780743`, `relation/19682650`, `relation/19682651`, `relation/19682652`, `way/765619680`, and hostel/mess blocks) directly from their verified OSM footprints and courtyard holes in Sculta, with parapets, window bands, raised longitudinal roof spines, individual solar panel arrays, and exact polygon/hole collision.
 
+## Fronts of buildings
+
+Drawn from photographs supplied by the user. They are not stored in the repository, nothing was measured on site, and all sizes are estimates by eye.
+
+- **How it works**: `shelter` in a building's style (`data/campus/world-extras.json`) puts its roof, and any upper rooms, out over walls that are set back at the ground. The footprint then holds the walls (`outlines` in `data/campus/footprint-corrections.json`), so people can walk in under the roof. The columns are solid. Raised floors, planters and low walls are in `data/campus/frontages.json`.
+- **Administrative Block**: a flat white roof with a grey stripe on pairs of columns, three black steps to an arched glass door set back in the south-east corner behind an oval hedge, slabs laid in circles round it, and on the roof the vent boxes, glass pyramid, planted well, tank and bougainvillea. The west and north sides are not visible in the photographs, so their windows are guesses.
+
+## Front of the fountain garden
+
+Low pale walls with stone tops, hedges, a raised platform, a stone ball and a map board (`data/campus/fountain-garden.json`), read by eye from photographs supplied by the user. The board shows the campus map as the site draws it, and walking up to it opens the site's own map, once for each visit (`mapBoardReach` in `apps/web/src/campus.tsx`). Sizes are estimates.
+
+## Walk from the Administrative Block to Rishabhs
+
+Follows two photographs supplied by the user: a concrete walk, three steps with a ramp and a handrail beside them, a landing, and a slope down to the road (`terraces`, `ramps`, `bins` and `boards` in `data/campus/frontages.json`). The photographs do not show how the walk goes on to the road, so the slope is a guess, and so are the names on its blue board, which cannot be read.
+
 ## Vama Sundari Park
 
 The Clock Tower grounds have a denser inventory-guided canopy, a paved east promenade with two planted medians, and an estimated fork in the west paths. The Vama Sundari Park view frames the full layout. Browser geometry uses the mapped green area and east path centerlines. Plant positions and the supplementary path dimensions remain provisional. [Park placement provenance](DATA-PROVENANCE.md#vama-sundari-park)
@@ -156,7 +171,6 @@ Playwright tested Google Chrome 159.0.8154.58 on Windows x64. The checks cover W
 
 Confirm the 100 m Career Development Centre square and its pedestrian approach, then capture usable references and dimensions for the pilot building and its immediate surroundings.
 
-
 ## Reference-first expansion gate
 
 New named facilities must not receive invented exterior geometry. Require identifiable exterior imagery and independently grounded placement before modelling. Interior-only evidence is insufficient. Do not duplicate existing footprints.
@@ -173,12 +187,9 @@ New named facilities must not receive invented exterior geometry. Require identi
 
 [2023 campus brochure, p.44](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=44) provides campus context, not sufficient identification of individual missing structures.
 
-
 ## SSN Capture (field survey PWA)
 
 Standalone `/capture/` app with local IndexedDB photos and measurements, permission-based GPS/attitude, map outlines derived from the pinned OSM snapshot, optional Mapbox satellite, view checklist, and private ZIP/JSON/GeoJSON export. No uploads. Unit checks (3/3) and JavaScript syntax passed. Mobile Playwright test authored; local execution blocked by absent Chromium executable, so actual browser/hardware and deployment validation remain pending. [Capture instructions](CAPTURE.md).
-
-
 
 ### Capture field guide and UI refresh
 
@@ -242,3 +253,20 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a contributor's photo; the size and height are estimates. People walk under it.
 - For anyone whose device asks for less motion, the whole message stands still.
 - The script lettering uses whichever script font the device has, so its shape differs a little between devices.
+
+## Clock tower and Vama Sundari Park (25 December 2026)
+
+- Rebuilt the clock tower after three pictures the user supplied: a daylight close-up, a night photo and an aerial view. It is four slabs around an open core, each curving out into a leg in the pool, with a clock on every face, slots at the corners and concrete ties across them. The clocks do not run.
+- The steps and the two rings of flower beds are the ones that were there before. The red walk now fills the mapped plaza around them (36.7 m radius, the same as the aerial view shows).
+- The promenade is one wide walk with two planted strips and clipped trees on both sides, ending in a paved forecourt. Six garden walks are new or moved. They replace three schematic paths from OpenStreetMap, listed in `data/campus/park-landscape.json`.
+- Not checked: nothing was measured on site. The height (17 m, judged from a fourth picture of the whole plaza), slab sizes and step layout are estimates. That picture also shows three wide flights of steps, hooked planters and palm beds, and the aerial view shows the planting in three wedges; both were built, then left out because the earlier flower beds were preferred. The AR model and the app icon still show the earlier tower.
+- Loading picture (26 December 2026): the new tower was traced on its own with the picture's camera, sun and sky, brightened to the grey it has on the site, and set into the existing picture. Everything else in the picture is unchanged, including the tower's faint reflection in the lake. A full run of `scripts/art/splash/render.sh` would draw it all afresh from the built site.
+
+## The CSE walk's ends (25 December 2026)
+
+- The walk used to run on to the middle of the road and stop there in a rounded stub. Both ends now stop at the kerb, open out with rounded corners, and the kerb is dropped across them. The corner radius (1.8 m) is an estimate.
+
+## Walk from the fountain to Rishabhs (25 December 2026)
+
+- A paved walk now leaves the fountain garden's west entry, passes the south-east corner of the Administrative Block and joins the north end of the road that Rishabhs stands on. It is in `data/campus/extra-walks.json`, because OpenStreetMap does not have it.
+- Its line, widths and the paved corner are estimates from an aerial view the user supplied, fitted to the mapped building and road. In that view the fountain stands about 6 m further south than it does here, so the walk bends to meet the corner of the building.
