@@ -11,6 +11,7 @@ const root = resolve(import.meta.dirname, '..')
 const read = async (file) => JSON.parse(await readFile(join(root, file), 'utf8'))
 const campus = await read('apps/web/public/world/phase-1/campus.json')
 const extras = await read('data/campus/world-extras.json')
+const frontages = await read('data/campus/frontages.json')
 const osm = await read('data/campus/osm-snapshot.json')
 const out = join(root, 'apps/web/public/world/phase-1')
 await mkdir(out, { recursive: true })
@@ -61,7 +62,7 @@ const footprints = campus.buildings.flatMap((b) => b.polygons)
 let roads = polygonClipping.union(...roadParts)
 roads = polygonClipping.difference(roads, ...footprints)
 if (extras.aprons) roads = polygonClipping.union(roads, ...extras.aprons.map((r) => [close(r)]))
-const pathParts = campus.routes.filter((r) => r.kind === 'path' && r.id !== 'way/384463572').flatMap((r) => buffer(r.lines, r.widthM / 2 + 0.25))
+const pathParts = campus.routes.filter((r) => r.kind === 'path' && r.id !== 'way/384463572' && !r.id.startsWith('estimate/')).flatMap((r) => buffer(r.lines, r.widthM / 2 + 0.25))
 // Paths stop where paving begins. Both are drawn at the same height, so an overlap flickers.
 const pavedAreas = campus.landscape.surfaces.filter((s) => s.kind === 'paving').flatMap((s) => s.polygons)
 const paths = polygonClipping.difference(polygonClipping.union(...pathParts), roads, ...footprints, ...pavedAreas)
@@ -80,7 +81,8 @@ for (const { id, outer, holes = [], ...rest } of extras.buildings) {
   const largest = free.sort((a, b) => area(b) - area(a))[0]
   styled.push({ id, ...rest, estimated: true, polygons: roundPolys([largest]) })
 }
-const allFootprints = styled.flatMap((b) => b.polygons)
+// A roof on columns keeps plants away as far as its edge.
+const allFootprints = styled.flatMap((b) => b.shelter ? [[close(b.shelter.roof)]] : b.polygons)
 
 // ---------------------------------------------------------------- surroundings from OpenStreetMap
 const nodes = new Map(osm.elements.filter((e) => e.type === 'node').map((n) => [n.id, n]))
@@ -117,7 +119,7 @@ const templeBlocked = (x, z, crown) => {
 }
 for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...landscape.park.vegetation]) {
   const [x, z] = p.position
-  if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 31) continue
+  if (Math.hypot(x - fountain[0], z - fountain[1]) < 15.5 || Math.hypot(x - tower[0], z - tower[1]) < 36.5) continue
   if (!p.id?.startsWith('median-') && templeBlocked(x, z, p.crownM)) continue
   if (allFootprints.some((poly) => inPoly([x, z], poly)) || extras.lawns.slice(1).some((r) => inRing([x, z], close(r))) || [extras.plaza, ...(extras.aprons ?? [])].some((r) => inRing([x, z], close(r)))) continue
   // The fountain lawn keeps its date palms and hedges; canopy trees stay on its edge.
@@ -136,6 +138,7 @@ for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...land
 const kept = plants.length
 const roadSegments = campus.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [l[i], b, r.widthM / 2])))
 const open = [
+  ...frontages.terraces.map(({ ring }) => [close(ring)]),
   ...campus.areas.filter((a) => a.category !== 'green').flatMap((a) => a.polygons),
   ...extras.soil.map((r) => [close(r)]), [close(extras.plaza)], ...(extras.aprons ?? []).map((r) => [close(r)]), ...extras.lawns.map((r) => [close(r)]),
   ...landscape.surfaces.filter((s) => s.kind !== 'lawn').flatMap((s) => s.polygons),
@@ -143,9 +146,10 @@ const open = [
 ]
 const theatre = extras.openAirTheatre
 // Mown sightlines the photographs show clear of canopy: fountain lawn, park axis and gate forecourt.
-const clear = (x, z, crown = 0) => Math.hypot(x - tower[0], z - tower[1]) < 36 || Math.hypot(x - fountain[0], z - fountain[1]) < 24
+const clear = (x, z, crown = 0) => Math.hypot(x - tower[0], z - tower[1]) < 39 || Math.hypot(x - fountain[0], z - fountain[1]) < 24
   || templeBlocked(x, z, Math.max(crown, 4))
   || (x > tower[0] && x < 236 && Math.abs(z - (tower[1] + (x - tower[0]) * 0.115)) < 13 + (x - tower[0]) * 0.05)
+  || nearEdge(x, z, landscape.park.paths, 2.4)
   || Math.hypot(x - theatre.center[0], z - theatre.center[1]) < theatre.radius + 5
   || Math.hypot(x - 801, z - 53) < 44
 const segmentsNear = (x, z, pad) => roadSegments.some(([a, b, half]) => segDistance([x, z], a, b) < half + pad)
@@ -231,7 +235,7 @@ const cover = svg(`<defs><filter id="s"><feGaussianBlur stdDeviation="1.3"/></fi
   <path d="${pathOf([...roads, ...paths, ...landscape.surfaces.filter((s) => s.kind !== 'lawn' && s.kind !== 'kerb').flatMap((s) => s.polygons), ...landscape.park.paths, ...(campus.dividedRoad?.sidewalk ?? [])])}" fill="#000050"/>
   ${temple ? `<rect x="${(temple[0] - 7.4 - EXTENT.minX).toFixed(1)}" y="${(temple[1] - 5.3 - EXTENT.minZ).toFixed(1)}" width="16.6" height="10.6" fill="#000050"/>` : ''}
   ${templePath ? `<polyline points="${templePath.map(px).join(' ')}" fill="none" stroke="#000050" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
-  <circle cx="${tower[0] - EXTENT.minX}" cy="${tower[1] - EXTENT.minZ}" r="33" fill="#c00000"/>`)
+  <circle cx="${tower[0] - EXTENT.minX}" cy="${tower[1] - EXTENT.minZ}" r="37.1" fill="#000050"/>`)
 await sharp(cover).removeAlpha().webp({ quality: 88 }).toFile(join(out, 'ground-cover.webp'))
 // Light reaching the ground: canopy shade is dropped away from the morning sun, buildings add contact shadow.
 const sun = [0.62, 0.62]
@@ -255,6 +259,7 @@ await writeFile(join(out, 'world.json'), JSON.stringify({
   extent: EXTENT, species: SPECIES, plantCount: plants.length, campusPlantCount: inside,
   roads: roundPolys(roads), paths: roundPolys(paths), buildings: styled,
   lake, highways, bypass: extras.bypass, saltPans: extras.saltPans, plaza: close(extras.plaza), theatre, busBay: extras.busBay,
+  frontages: { ...frontages, note: undefined, terraces: frontages.terraces.map((t) => ({ ...t, ring: close(t.ring) })) },
 }))
 console.log(`World: ${styled.length} buildings (${extras.buildings.length} estimated), ${inside} campus plants (${kept} from the inventory layout), ${plants.length - inside} in the surroundings.`)
 void nearest

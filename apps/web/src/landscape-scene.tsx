@@ -42,6 +42,8 @@ export interface LandscapeData {
   grassPolygons: Polygon[]
   walkLandings?: { id: string; height: number; polygons: Polygon[] }[]
   pedestrianOnly?: Polygon[]
+  /** Where a walk opens onto a road: the two ends of the dropped kerb. */
+  walkMouths?: [number, number][][]
   routeIds: string[]
 }
 

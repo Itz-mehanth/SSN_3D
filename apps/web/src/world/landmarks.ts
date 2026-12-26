@@ -1,5 +1,6 @@
+import { ShapeUtils, Vector2 } from 'three'
 import { Mesher, Surf, rgb, type V3 } from './mesher'
-import { raise, type P2, type Sign } from './architecture'
+import { raise, type P2, type Polygon, type Sign } from './architecture'
 import { shops } from './shops'
 
 const stone = rgb('#b9b3a6'), pale = rgb('#d8d4c9'), concrete = rgb('#c4c1b8'), white = rgb('#f2f0ea'), red = rgb('#b0503f')
@@ -10,17 +11,24 @@ const TAU = Math.PI * 2
 export interface Bed { species: 'hedge' | 'bougainvillea' | 'flower' | 'croton' | 'cycad' | 'fan'; x: number; y: number; z: number; height: number; crown: number }
 export interface Sink { solid: Mesher; glass: Mesher; signs: Sign[]; beds: Bed[] }
 
-/** Terrace radii and rises must match `walkHeight` in drive-scene.tsx, so feet land on the steps. */
+/** Three flights of six steps up to the pool. `walkHeight` in drive-scene.tsx reads the same list, so feet land on the steps. */
 export const terraceRadii = [27, 26.35, 25.7, 25.05, 24.4, 23.75, 20.8, 20.15, 19.5, 18.85, 18.2, 17.55, 14.5, 13.85, 13.2, 12.55, 11.9, 11.25]
 export const terraceHeight = (i: number) => 0.17 + (i === 0 ? 0.18 : 0.34 + (i - 1) * 0.16)
+/** Outside of the pool and its floodlights: nobody walks closer to the tower than this. */
+export const poolEdge = 7.2
 
+/**
+ * The tower: four slabs around an open core, each curving out at the foot into a leg that stands in the pool.
+ * Proportions follow the user's photographs. The height and all sizes are estimates.
+ */
 export function clockTower([x, z]: P2, sink: Sink) {
   const { solid, beds } = sink
-  solid.ring(x, z, 0.215, 27, 31.4, 0, TAU, red, Surf.paving)
-  solid.ring(x, z, 0.24, 31.4, 31.75, 0, TAU, pale, Surf.concrete, 0.12)
-  terraceRadii.forEach((r, i) => solid.ring(x, z, terraceHeight(i), terraceRadii[i + 1] ?? 5.2, r, 0, TAU, i % 2 ? stone : pale, Surf.step, i ? 0.16 : 0.18))
+  // The red walk fills the mapped plaza, from the bottom step out to the promenade.
+  solid.ring(x, z, 0.215, 27, 36.7, 0, TAU, red, Surf.paving)
+  solid.ring(x, z, 0.24, 36.7, 37.05, 0, TAU, pale, Surf.concrete, 0.12)
+  terraceRadii.forEach((r, i) => solid.ring(x, z, terraceHeight(i), terraceRadii[i + 1] ?? 7.5, r, 0, TAU, i % 2 ? stone : pale, Surf.step, i ? 0.16 : 0.18))
   const top = terraceHeight(terraceRadii.length - 1)
-  // Three tiers of clipped hedge arcs, open on the four approaches.
+  // Two rings of clipped hedge arcs, open on the four approaches.
   for (const [inner, outer, level, gap] of [[21.05, 23.45, 5, 0.2], [14.75, 17.25, 11, 0.26]] as const) {
     const y = terraceHeight(level)
     for (let q = 0; q < 8; q++) {
@@ -33,36 +41,78 @@ export function clockTower([x, z]: P2, sink: Sink) {
       }
     }
   }
-  // Reflecting pool and the curved fins that cup the base of the shaft.
-  solid.ring(x, z, top + 0.42, 5.7, 6.2, 0, TAU, pale, Surf.concrete, 0.42)
+  // Pool: a dark band in the paving, a stone rim and still water.
+  solid.ring(x, z, top, 6.95, 7.5, 0, TAU, rgb('#77746e'), Surf.step)
+  solid.ring(x, z, top, 5.2, 6.95, 0, TAU, pale, Surf.step)
+  solid.ring(x, z, top + 0.36, 6.05, 6.55, 0, TAU, rgb('#8b8780'), Surf.concrete, 0.36)
   for (let i = 0; i < 48; i++) {
-    const a = i / 48 * TAU, b = (i + 1) / 48 * TAU, m = (a + b) / 2
-    solid.quad([x + Math.cos(a) * 5.7, top, z + Math.sin(a) * 5.7], [x + Math.cos(b) * 5.7, top, z + Math.sin(b) * 5.7], [x + Math.cos(b) * 5.7, top + 0.42, z + Math.sin(b) * 5.7], [x + Math.cos(a) * 5.7, top + 0.42, z + Math.sin(a) * 5.7], pale, Surf.concrete, [-Math.cos(m), 0, -Math.sin(m)])
+    const a = i / 48 * TAU, b = (i + 1) / 48 * TAU, m = (a + b) / 2, r = 6.05
+    solid.quad([x + Math.cos(a) * r, top, z + Math.sin(a) * r], [x + Math.cos(b) * r, top, z + Math.sin(b) * r], [x + Math.cos(b) * r, top + 0.36, z + Math.sin(b) * r], [x + Math.cos(a) * r, top + 0.36, z + Math.sin(a) * r], rgb('#4a4c4d'), Surf.concrete, [-Math.cos(m), 0, -Math.sin(m)])
   }
-  const shaft = 21, profile = (t: number) => 1 + 1.15 * Math.pow(1 - Math.min(1, t / 0.2), 2.2)
-  for (const s of [-1, 1]) {
-    // Two tall concrete blades cupped around a lit slot that looks straight down the promenade.
-    const rows = 20, outline: [number, number][] = [[-1.5, 0.24], [-1.62, 1.02], [-1.12, 1.34], [0, 1.44], [1.12, 1.34], [1.62, 1.02], [1.5, 0.24]]
-    const at = (t: number, k: number): V3 => { const f = profile(t); return [x + outline[k][0] * f, top + t * shaft, z + s * (0.24 + (outline[k][1] - 0.24) * f)] }
-    for (let i = 0; i < rows; i++) for (let k = 0; k < outline.length - 1; k++) {
-      const [ax, az] = outline[k], [bx, bz] = outline[k + 1], l = Math.hypot(bx - ax, bz - az), n: V3 = [-(bz - az) / l * 1, 0, (bx - ax) / l * s]
-      const t0 = i / rows, t1 = (i + 1) / rows, lean = t0 < 0.2 ? 0.3 : 0, q = Math.hypot(n[0], lean, n[2])
-      solid.quad(at(t0, k), at(t0, k + 1), at(t1, k + 1), at(t1, k), pale, Surf.plaster, [n[0] / q, lean / q, n[2] / q], t0 === 0 ? [0.7, 0.7, 1, 1] : undefined)
+  for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, b = (i + 1) / 48 * TAU, y = top + 0.08; solid.quad([x, y, z], [x + Math.cos(a) * 6.05, y, z + Math.sin(a) * 6.05], [x + Math.cos(b) * 6.05, y, z + Math.sin(b) * 6.05], [x, y, z], rgb('#5d7869'), Surf.metal, [0, 1, 0], undefined, [0, 0, 0, 0]) }
+  // Planter under the tower, with frangipani and red-leaved shrubs between the legs.
+  solid.cylinder(x, top, z, 2, 2, 0.5, 24, rgb('#3f4142'), Surf.brick)
+
+  const shaft = 17, half = 0.95, face = 1.56, back = 1.05, facing = 0.155, render = rgb('#87847d'), foot = rgb('#9b958a'), tile = rgb('#4b4d4e')
+  // Outside of a leg from the tip of the foot up to where the slab stands straight: distance from the axis, height.
+  const leg: P2[] = [[4.8, 0.62], [4.1, 0.8], [3.5, 1.02], [2.95, 1.33], [2.48, 1.78], [2.12, 2.36], [1.86, 3.02], [1.68, 3.7], [1.59, 4.3], [face, 4.8]]
+  const thick = leg.map((_, i) => 0.34 + (face - back - 0.34) * i / (leg.length - 1))
+  const under = leg.map((p, i): P2 => {
+    const a = leg[Math.max(0, i - 1)], b = leg[Math.min(leg.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1])
+    return [p[0] - (b[1] - a[1]) / l * thick[i], p[1] + (b[0] - a[0]) / l * thick[i]]
+  })
+  under[0] = [leg[0][0], leg[0][1] - 0.34]; under[under.length - 1] = [back, 4.8]
+  for (let side = 0; side < 4; side++) {
+    const turn = facing + side * Math.PI / 2, nx = Math.cos(turn), nz = Math.sin(turn)
+    /** Out from the axis, up from the paving, and to the right of someone looking at this face. */
+    const at = (out: number, up: number, right: number): V3 => [x + nx * out + nz * right, top + up, z + nz * out - nx * right]
+    const dir = (out: number, up: number, right: number): V3 => [nx * out + nz * right, up, nz * out - nx * right]
+    const slope = (a: P2, b: P2, sign: number, color: V3) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); solid.quad(at(a[0], a[1], -half), at(a[0], a[1], half), at(b[0], b[1], half), at(b[0], b[1], -half), color, Surf.concrete, dir((b[1] - a[1]) / l * sign, (a[0] - b[0]) / l * sign, 0)) }
+    for (let i = 1; i < leg.length; i++) {
+      slope(leg[i - 1], leg[i], 1, i < 8 ? foot : render)
+      slope(under[i - 1], under[i], -1, render)
+      for (const e of [-half, half]) solid.quad(at(leg[i - 1][0], leg[i - 1][1], e), at(leg[i][0], leg[i][1], e), at(under[i][0], under[i][1], e), at(under[i - 1][0], under[i - 1][1], e), render, Surf.concrete, dir(0, 0, Math.sign(e)))
     }
-    const f0 = profile(0)
-    solid.quad([x - 1.5 * f0, top, z + s * 0.24], [x + 1.5 * f0, top, z + s * 0.24], [x + 1.5, top + shaft, z + s * 0.24], [x - 1.5, top + shaft, z + s * 0.24], concrete, Surf.plaster, [0, 0, -s], [0.5, 0.5, 0.75, 0.75])
-    for (let k = 0; k < outline.length - 1; k++) solid.tri([x, top + shaft, z + s * 0.24], at(1, k), at(1, k + 1), pale, Surf.concrete, true)
+    solid.quad(at(4.8, 0.28, -half), at(4.8, 0.28, half), at(4.8, 0.62, half), at(4.8, 0.62, -half), render, Surf.concrete, dir(1, 0, 0))
+    // The dark tiled block each foot rests on.
+    const [bx, , bz] = at(4.42, 0, 0)
+    solid.box(bx, top, bz, 0.72, 0.34, half * 2 - 0.06, tile, Surf.brick, -turn)
+    // The straight part, in lifts so the light grades up it.
+    for (let k = 0; k < 8; k++) {
+      const y0 = 4.8 + (shaft - 4.8) * k / 8, y1 = 4.8 + (shaft - 4.8) * (k + 1) / 8
+      slope([face, y0], [face, y1], 1, render); slope([back, y0], [back, y1], -1, render)
+      for (const e of [-half, half]) solid.quad(at(back, y0, e), at(face, y0, e), at(face, y1, e), at(back, y1, e), render, Surf.concrete, dir(0, 0, Math.sign(e)))
+    }
+    solid.quad(at(back, shaft, -half), at(face, shaft, -half), at(face, shaft, half), at(back, shaft, half), render, Surf.concrete, [0, 1, 0])
+    // Concrete ties close the corner slot in three places and just under the top. The rest is open.
+    const corner = (y: number, h: number, w: number, color: V3, surf: typeof Surf.concrete | typeof Surf.glow | typeof Surf.metal) => { const [cx, , cz] = at(1, 0, 1); solid.box(cx, top + y, cz, w, h, w, color, surf, -turn, { bottom: true }) }
+    for (const y of [3.7, 7.9, 12.6]) corner(y, 0.55, 0.13, render, Surf.concrete)
+    corner(shaft - 0.6, 0.55, 0.11, render, Surf.concrete)
+    // Lights in the slots: bright at the top, as seen at night, and softer all the way down. By day the long ones look like shadow.
+    corner(shaft - 3, 2.4, 0.09, rgb('#2f6fe0'), Surf.glow)
+    for (const [low, high] of [[2.6, 3.7], [4.25, 7.9], [8.45, 12.6], [13.15, shaft - 3]]) corner(low, high - low, 0.075, rgb('#12337c'), Surf.glow)
+    // Clock: four bars and two open hands straight on the concrete, as they stand in the close-up.
+    const bar = (x0: number, y0: number, angle: number, long0: number, wide0: number, depth: number) => {
+      const big = 1.18, cx = x0 * big, cy = y0 * big, length = long0 * big, width = wide0 * big
+      const s = Math.sin(angle), c = Math.cos(angle), y = shaft - 1.4
+      const q = (l: number, w: number, o: number) => at(face + o, y + cy + l * c - w * s, cx + l * s + w * c)
+      const l = length / 2, w = width / 2, ends: P2[] = [[-l, -w], [l, -w], [l, w], [-l, w]]
+      solid.quad(q(-l, -w, depth), q(l, -w, depth), q(l, w, depth), q(-l, w, depth), black, Surf.metal, dir(1, 0, 0))
+      ends.forEach((a, i) => { const b = ends[(i + 1) % 4], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = Math.hypot(...m); solid.quad(q(...a, 0), q(...b, 0), q(...b, depth), q(...a, depth), black, Surf.metal, dir(0, (m[0] * c - m[1] * s) / n, (m[0] * s + m[1] * c) / n)) })
+    }
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; bar(Math.sin(a) * 0.57, Math.cos(a) * 0.57, a, 0.3, k % 2 ? 0.11 : 0.08, 0.07) }
+    for (const [angle, long, short, gap] of [[-0.6, 0.52, 0.34, 0.075], [1.0, 0.36, 0.2, 0.09]]) for (const e of [-0.5, 0.5]) {
+      const mid = (long - short) / 2
+      bar(Math.sin(angle) * mid + Math.cos(angle) * gap * e, Math.cos(angle) * mid - Math.sin(angle) * gap * e, angle, long + short, 0.035, e > 0 ? 0.09 : 0.1)
+    }
+    // Planting between the legs, and a pair of floodlights in front of each foot.
+    const between = turn + Math.PI / 4
+    beds.push({ species: 'flower', x: x + Math.cos(between) * 1.55, y: top + 0.45, z: z + Math.sin(between) * 1.55, height: 1.9, crown: 1.7 }, { species: 'croton', x: x + Math.cos(between + 0.5) * 1.6, y: top + 0.45, z: z + Math.sin(between + 0.5) * 1.6, height: 1, crown: 1 })
+    for (const e of [-0.22, 0.22]) { const [fx, , fz] = at(6.85, 0, e); solid.cylinder(fx, top, fz, 0.07, 0.07, 0.1, 6, black, Surf.metal, false); solid.cylinder(fx, top + 0.1, fz, 0.13, 0.15, 0.34, 10, rgb('#7f8b8b'), Surf.metal) }
   }
-  solid.box(x, top, z, 0.16, shaft - 0.4, 0.16, rgb('#ffe3a6'), Surf.glow)
-  solid.box(x, top + shaft * 0.8, z, 1.9, 3, 0.5, rgb('#3a3d42'), Surf.metal)
-  // Clock faces near the crown.
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const cx = x + dx * 1.64, cz = z + dz * 1.5, y = top + shaft * 0.87, n: V3 = [dx, 0, dz], u: V3 = [-dz, 0, dx]
-    const disc = (r: number, d: number, color: V3, surf: typeof Surf.metal | typeof Surf.glow) => { for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, b = (i + 1) / 20 * TAU; const p = (t: number): V3 => [cx + dx * d + u[0] * Math.cos(t) * r, y + Math.sin(t) * r, cz + dz * d + u[2] * Math.cos(t) * r]; const o: V3 = [cx + dx * d, y, cz + dz * d]; solid.quad(o, p(a), p(b), o, color, surf, n) } }
-    disc(0.92, 0, black, Surf.metal); disc(0.82, 0.02, rgb('#f7f3e4'), Surf.glow)
-    const hand = (angle: number, l: number, w: number) => { const c = Math.cos(angle), s = Math.sin(angle), p = (a: number, b: number): V3 => [cx + dx * 0.04 + u[0] * (c * a - s * b), y + s * a + c * b, cz + dz * 0.04 + u[2] * (c * a - s * b)]; solid.quad(p(-0.08, -w), p(l, -w), p(l, w), p(-0.08, w), black, Surf.metal, n) }
-    hand(0.95, 0.42, 0.045); hand(-0.42, 0.66, 0.03)
-  }
+  // The maintenance ladder inside, seen through the slots.
+  for (const e of [-0.2, 0.2]) solid.box(x + e, top + 0.5, z, 0.04, shaft - 1.2, 0.04, rgb('#3a3c3e'), Surf.metal)
+  for (let y = 1; y < shaft - 1; y += 0.6) solid.box(x, top + y, z, 0.4, 0.035, 0.035, rgb('#3a3c3e'), Surf.metal, 0, { bottom: true })
 }
 
 /** The lit board over the fountain garden's north entry, facing the car park. `out` is its face, from the middle of the fountain. */
@@ -633,3 +683,73 @@ function wheel(solid: Mesher, [x, y, z]: V3, yaw: number, r: number, w: number, 
   for (let i = 0; i < sides; i++) { const a = i / sides * TAU, b = (i + 1) / sides * TAU; solid.quad(at(a, -w / 2), at(b, -w / 2), at(b, w / 2), at(a, w / 2), black, Surf.concrete); for (const d of [-1, 1]) { solid.quad(at(a, d * w / 2, r * 0.55), at(a, d * w / 2), at(b, d * w / 2), at(b, d * w / 2, r * 0.55), black, Surf.concrete, [s * d, 0, c * d]); solid.quad(at(a, d * w / 2, 0), at(a, d * w / 2, r * 0.55), at(b, d * w / 2, r * 0.55), at(b, d * w / 2, 0), steel, Surf.metal, [s * d, 0, c * d]) } }
 }
 void hedge
+
+/** What stands on the ground at the front of buildings: raised floors, planters and low garden walls. */
+export interface Frontages {
+  terraces: { id: string; ring: P2[]; rise: number; tone: 'slab' | 'granite' | 'concrete' }[]
+  planters: { id: string; center?: P2; radius?: P2; ring?: P2[]; rise: number; band: 'pale' | 'granite'; plants: 'hedge' | 'cycad' | 'croton'; plantHeightM?: number }[]
+  lowWalls: { id: string; line: P2[]; rise: number }[]
+  /** Grass joints in circles and spokes round one point. */
+  radialPaving: { center: P2; from: number; to: number; rings: number; spokes: number; within: P2[][] }[]
+}
+const planterRing = ({ center, radius, ring }: Frontages['planters'][number]): P2[] => ring ?? Array.from({ length: 24 }, (_, i): P2 => [center![0] + Math.cos(i * TAU / 24) * radius![0], center![1] + Math.sin(i * TAU / 24) * radius![1]])
+const halfWall = 0.2
+const closed = (ring: P2[]) => [...ring, ring[0]]
+/** Walk collisions and floor heights, from the same list the drawing uses. */
+export function frontageFittings({ terraces, planters, lowWalls }: Frontages) {
+  const solids = planters.map((p) => closed(planterRing(p)))
+  for (const { line } of lowWalls) for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l * halfWall, nz = (bx - ax) / l * halfWall
+    solids.push(closed([[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]]))
+  }
+  return { solids, floors: terraces.map(({ ring, rise }) => ({ height: 0.17 + rise, polygons: [[ring]] as Polygon[] })) }
+}
+const flatTop = (solid: Mesher, ring: P2[], y: number, color: V3, surf: number) => solid.polygon(ring, ShapeUtils.triangulateShape(ring.map(([x, z]) => new Vector2(x, z)), []), y, color, surf as 0)
+const sides = (solid: Mesher, ring: P2[], low: number, high: number, color: V3, surf: number) => {
+  const area = ring.reduce((sum, [ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length]; return sum + ax * bz - bx * az }, 0)
+  ring.forEach(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az) || 1, out = Math.sign(area); solid.quad([ax, low, az], [bx, low, bz], [bx, high, bz], [ax, high, az], color, surf as 0, [(bz - az) / l * out, 0, (ax - bx) / l * out], [0.85, 0.85, 1, 1]) })
+}
+const granite = rgb('#3b3c40'), coping = rgb('#cfc8b8')
+export function frontages({ terraces, planters, lowWalls, radialPaving }: Frontages, sinkAt: (p: P2) => Sink) {
+  const g = 0.17
+  for (const { ring, rise, tone } of terraces) {
+    const { solid } = sinkAt(ring[0]), edge = ring.slice(0, -1), color = { granite, slab: stone, concrete: rgb('#aeaca5') }[tone]
+    flatTop(solid, edge, g + rise, color, tone === 'slab' ? Surf.paving : Surf.concrete)
+    sides(solid, edge, g - 0.1, g + rise, color, Surf.concrete)
+  }
+  for (const planter of planters) {
+    const ring = planterRing(planter), [cx, cz] = [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length), { solid, beds } = sinkAt([cx, cz])
+    const top = g + planter.rise, inner = ring.map(([x, z]): P2 => { const l = Math.hypot(x - cx, z - cz); return [x - (x - cx) / l * 0.24, z - (z - cz) / l * 0.24] }), stoneTone = planter.band === 'pale' ? coping : granite
+    sides(solid, ring, g - 0.1, top, planter.band === 'pale' ? white : granite, Surf.concrete)
+    ring.forEach((a, i) => { const k = (i + 1) % ring.length; solid.quad([a[0], top, a[1]], [ring[k][0], top, ring[k][1]], [inner[k][0], top, inner[k][1]], [inner[i][0], top, inner[i][1]], stoneTone, Surf.concrete, [0, 1, 0]) })
+    flatTop(solid, inner, top - 0.05, soil, Surf.step)
+    const xs = inner.map(([x]) => x), zs = inner.map(([, z]) => z), within = (x: number, z: number) => inner.reduce((hit, [bx, bz], i) => { const [ax, az] = inner[(i + inner.length - 1) % inner.length]; return (az > z) !== (bz > z) && x < ax + (z - az) * (bx - ax) / (bz - az) ? !hit : hit }, false)
+    const gap = planter.plants === 'cycad' ? 1.15 : 0.62
+    let n = 0
+    for (let x = Math.min(...xs) + gap / 2; x < Math.max(...xs); x += gap) for (let z = Math.min(...zs) + gap / 2; z < Math.max(...zs); z += gap) if (within(x, z)) {
+      n++
+      const tall = planter.plantHeightM ?? 0.55
+      beds.push(planter.plants === 'croton' ? { species: 'croton', x, y: top - 0.1, z, height: tall, crown: 1.05 } : planter.plants === 'cycad' ? { species: n % 3 ? 'cycad' : 'croton', x, y: top - 0.1, z, height: n % 3 ? 1 : 0.8, crown: n % 3 ? 1.5 : 1 } : { species: 'hedge', x, y: top - 0.1, z, height: tall, crown: 0.95 })
+    }
+  }
+  for (const paving of radialPaving) grassJoints(sinkAt(paving.center), paving)
+  for (const { line, rise } of lowWalls) for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), x = (ax + bx) / 2, z = (az + bz) / 2, { solid } = sinkAt([x, z])
+    solid.box(x, 0.1, z, l + halfWall * 1.2, g + rise - 0.17, halfWall * 2, white, Surf.plaster, yaw)
+    solid.box(x, g + rise - 0.07, z, l + halfWall * 1.6, 0.07, halfWall * 2 + 0.1, coping, Surf.concrete, yaw, { bottom: true })
+  }
+}
+/** Thin green lines a hair above the paving, broken off at its edge. */
+function grassJoints({ solid }: Sink, { center: [cx, cz], from, to, rings, spokes, within }: Frontages['radialPaving'][number]) {
+  const inside = (x: number, z: number) => within.some((ring) => ring.reduce((hit, [bx, bz], i) => { const [ax, az] = ring[(i + ring.length - 1) % ring.length]; return (az > z) !== (bz > z) && x < ax + (z - az) * (bx - ax) / (bz - az) ? !hit : hit }, false))
+  const y = 0.235, half = 0.045, grass = rgb('#6d7a45')
+  const piece = (ax: number, az: number, bx: number, bz: number) => {
+    if (!inside(ax, az) || !inside(bx, bz)) return
+    const l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l * half, nz = (bx - ax) / l * half
+    solid.quad([ax + nx, y, az + nz], [bx + nx, y, bz + nz], [bx - nx, y, bz - nz], [ax - nx, y, az - nz], grass, Surf.concrete, [0, 1, 0])
+  }
+  for (let r = from; r <= to; r += rings) { const n = Math.ceil(r * 7); for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; piece(cx + Math.cos(a) * r, cz + Math.sin(a) * r, cx + Math.cos(b) * r, cz + Math.sin(b) * r) } }
+  for (let k = 0; k < spokes; k++) { const c = Math.cos(k / spokes * TAU), s = Math.sin(k / spokes * TAU); for (let r = from; r < to; r += 0.5) piece(cx + c * r, cz + s * r, cx + c * (r + 0.5), cz + s * (r + 0.5)) }
+}
+/** Bougainvillea spilling over the edge of the Administrative Block's roof and out of its open well. */
+export const adminFlowers: [P2, number, number][] = [[[-66.6, 28], 1.5, 2.6], [[-66.5, 31], 1.7, 3], [[-66.4, 34.2], 1.3, 2.4], [[-99.5, 66.4], 1.5, 2.8], [[-97.2, 66.4], 1.2, 2.3], [[-79, 45], 2.2, 4], [[-81.5, 47.6], 1.8, 3.4], [[-85.6, 46.8], 1.7, 3], [[-83.5, 45], 1.4, 2.6], [[-79.2, 48], 1.6, 3]]
