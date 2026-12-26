@@ -12,10 +12,13 @@ const shot = (x: number, y: number, z: number, distance: number, azimuth: number
 })
 /** Hand-composed views; anything else gets a sensible three-quarter orbit. */
 const shots: Record<string, Shot> = {
-  home: shot(6, 4, -34, 262, 1.86, 0.34),
+  home: shot(6, 16, -34, 262, 1.86, 0.27),
   'clock-tower': shot(34, 10, -60, 82, 1.35, 0.3),
   'water-fountain': shot(-24, 3, 58, 46, -0.9, 0.46),
   'main-entrance': shot(792, 5, 50, 62, 1.35, 0.17),
+  // Outside the wall: the front of the cinema from above the road, and the whole park rather than one ride.
+  'rakki-cinemas': shot(1090, 9, -170, 110, -1.7, 0.2),
+  wonderla: shot(-2360, 32, 1050, 380, 1.15, 0.2),
   'vinayakar-temple': shot(746.5, 2.1, -11.5, 17.5, 0.88, 0.2),
   'central-library': shot(18, 4, 104, 74, 0.15, 0.36),
 }

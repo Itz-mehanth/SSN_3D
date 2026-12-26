@@ -46,7 +46,7 @@ async function main() {
       if (response.ok() && response.url().includes('/node_modules/')) modules.add(response.url())
     })
     const dataset = page.waitForResponse(response => response.ok() && response.url().endsWith('/phase-1/campus.json'))
-    await page.goto(`${url}/?view=drive`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await page.goto(`${url}/?view=drive&light=day`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     const snapshot = await (await dataset).json()
     await page.locator('.map-stage[data-ready=true] canvas').first().waitFor({ timeout: 90_000 })
     await page.locator('#splash').waitFor({ state: 'detached', timeout: 30_000 })
@@ -89,7 +89,7 @@ async function main() {
           const clocks = []
           state.scene.traverse(node => {
             const uniforms = node.material?.uniforms
-            if (uniforms?.waterTint || (node.isPoints && uniforms?.pixelRatio && uniforms?.tint)) clocks.push(uniforms.time)
+            if (/^fountain-(water|drops)$/.test(node.name)) clocks.push(uniforms.time)
           })
           if (clocks.length !== 2) throw new Error('Fountain water and spray shaders did not load')
           const start = clocks.map(clock => clock.value)

@@ -229,7 +229,7 @@ export function buildPilotLandscape({ data, layout }) {
   const vegetation = layout.planting.flatMap(({ id, area, kind, points }) => {
     const green = mappedGreens.find(({ id }) => id === area)
     assert.ok(green, `Missing mapped planting area ${area}`)
-    return points.map(([x, z, heightM, crownM, yaw], index) => {
+    return points.flatMap(([x, z, heightM, crownM, yaw], index) => {
       const position = [x, z]
       const tree = { id: `${id}-${index + 1}`, kind, area, position, heightM, crownM, yaw }
       const radius = crownM / 2
@@ -238,12 +238,14 @@ export function buildPilotLandscape({ data, layout }) {
         assert.ok(!contains(position, rings) && rings.every((ring) => distanceToLine(position, ring) > radius),
           `${tree.id} crown overlaps a building footprint`)
       }
+      // These plants were placed by estimate, so one in the way of a walk seen from orbit gives way to it.
+      if (corridors.some((route) => route.id.startsWith('orbit/') && route.lines.some((line) => distanceToLine(position, line) < route.widthM / 2 + radius))) return []
       for (const route of corridors) {
         const clearance = route.widthM / 2 + (route.kind === 'road' ? 0.24 : 0) + radius
         assert.ok(route.lines.every((line) => distanceToLine(position, line) > clearance),
           `${tree.id} crown overlaps ${route.id}`)
       }
-      return tree
+      return [tree]
     })
   })
   return {

@@ -2,11 +2,12 @@ import type { InputKind } from '../input'
 import { commands } from './campus-life'
 import { rank, rupees, useGame } from './game'
 import { clock } from './jobs'
+import { keyName, type Bindings } from '../play-model'
 
 const Key = ({ children }: { children: string }) => <kbd>{children}</kbd>
 
 /** Money, warning stars, the current job, subtitles and the cards that open and close a job. */
-export function LifeHud({ input, angle, distance }: { input: InputKind; angle: number; distance: number | null }) {
+export function LifeHud({ keys, input, angle, distance }: { keys: Bindings; input: InputKind; angle: number; distance: number | null }) {
   const g = useGame(), touch = input === 'touch', jobs = Object.values(g.done).reduce((a, b) => a + b, 0)
   return <>
     <div className="life-purse" title={rank(jobs)}>
@@ -24,10 +25,10 @@ export function LifeHud({ input, angle, distance }: { input: InputKind; angle: n
       <button type="button" aria-label="Stop this job" title="Stop this job (J)" onClick={() => commands.current?.quit()}>×</button>
     </div>}
     {!g.job && (g.offer || g.talk) && <div className="life-offers">
-      {g.offer && <button type="button" onClick={() => commands.current?.job()}>{!touch && <Key>J</Key>}Start {g.offer.title}</button>}
-      {g.talk && <button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>T</Key>}{g.talk.staff ? 'Say Hi to' : 'Talk to'} {g.talk.name}</button>}
+      {g.offer && <button type="button" onClick={() => commands.current?.job()}>{!touch && <Key>{keyName(keys.job)}</Key>}Start {g.offer.title}</button>}
+      {g.talk && <button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>{keyName(keys.talk)}</Key>}{g.talk.staff ? 'Say Hi to' : 'Talk to'} {g.talk.name}</button>}
     </div>}
-    {g.job && g.talk && <div className="life-offers"><button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>T</Key>}{g.talk.staff ? 'Say Hi to' : 'Talk to'} {g.talk.name}</button></div>}
+    {g.job && g.talk && <div className="life-offers"><button type="button" onClick={() => commands.current?.talk()}>{!touch && <Key>{keyName(keys.talk)}</Key>}{g.talk.staff ? 'Say Hi to' : 'Talk to'} {g.talk.name}</button></div>}
     {g.radio && <p className="life-radio" role="status">{g.radio}</p>}
     {g.subtitle && <p className="life-subtitle"><strong>{g.subtitle.who}</strong> {g.subtitle.text}</p>}
     {g.card && <div className="life-card" data-kind={g.card.kind} role="status" key={g.card.title + g.card.detail}>

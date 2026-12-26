@@ -24,14 +24,13 @@ If an item suggests an action that does not exist yet (buy, read, open), tell th
 
 ## 2. Put it in the shared list
 
-`apps/web/src/world/shops.ts` holds what stands at each place, in metres from its centre before it is turned. Drawing, collisions, seats, floors and staff all read it.
+`apps/web/src/world/seating.ts` gathers seats, solid furniture, raised floors and shopkeepers. It reads their positions from the drawing code, so never type a position a second time.
 
-- **Existing kind of table or a post:** add its position to `tables` or `posts`. It is drawn, solid and sittable with no other change.
-- **New kind of furniture:** add the kind to `Table`, its solid shape to `outlines`, and its seats to `chairs` (position, seat height `y`, and the `yaw` a sitter faces). Then draw it in `landmarks.ts` by looping over the list. Never type positions a second time in the drawing code.
-- **Other solid object:** add a rectangle to `blocks`.
-- **Raised floor:** set `floor` to its top height and area.
-- **Person:** add to `staff`. Write at least two short greetings under the same `voice` name in `apps/web/src/life/voice.ts`. They are subtitles until recorded. Use a friendly name the user gave, and claim nothing about a real person.
-- **New place:** add its id to `shops`, and to `draw` in `tests/integration/shops.test.mjs`. The id must be one of `scenicSpots` in `scripts/normalize-campus.mjs`, whose `collisions` cover the building's walls only. If they reach over the tables, nobody can get to the seats.
+- **Table, chair or rail at the cafe or food court:** add it to `cafeTables`, `cafeSeats`, `cafeRails` or `courtTables` in `food-places.ts`. It is then drawn, solid and sittable.
+- **New kind of furniture or a new place:** export one list of positions from the file that draws it, loop over that list to draw, and add its solids and seats (position, seat height `y`, and the `yaw` a sitter faces) in `furnish`.
+- **Raised floor:** add its top height and outline to `floors` in `furnish`.
+- **Person:** add to `staff` in `furnish`. Write at least two short greetings under the same `voice` name in `apps/web/src/life/voice.ts`. They are subtitles until recorded. Use a friendly name the user gave, and claim nothing about a real person.
+- Add a new place to `drawn` in `tests/integration/shops.test.mjs`. A building's `collisions` cover its walls only; if they reach over the tables, nobody can get to the seats.
 
 Things that are not at one of these places are made solid through the `walkFits` and `fits` lists in `apps/web/src/drive-scene.tsx`. Low furniture belongs in `walkFits` but not in `wallFits`, or the camera jumps forward when it passes behind a table.
 
@@ -39,7 +38,7 @@ Things that are not at one of these places are made solid through the `walkFits`
 
 - Keep stacked floors at least 2 cm apart. Two surfaces at the same height flicker.
 - Pass the outward direction as the normal when calling `solid.quad` for a sloping face. Otherwise it may face inwards and never be drawn, which looks like an open roof.
-- Keep trees off the front: add the place to `floors` in `scripts/build-world.mjs`.
+- Keep trees off the front: add the place to `indoors` in `scripts/build-world.mjs`.
 
 ## 4. Check it
 

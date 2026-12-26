@@ -3,7 +3,7 @@ import type { CampusData } from './campus-scene'
 import type { DriveReport } from './drive-scene'
 
 export type Sound = 'tap' | 'horn' | 'jump' | 'land' | 'punch' | 'hit' | 'door' | 'mount' | 'dismount' | 'collision' | 'discover' | 'bell' | 'start' | 'win' | 'lose' | 'gate'
-type Engine = 'hatch' | 'auto' | 'bus' | 'racer' | 'motorcycle'
+type Engine = 'drone' | 'hatch' | 'auto' | 'bus' | 'racer' | 'motorcycle'
 const TAU = Math.PI * 2
 /** Firing pulses per loop, loop pitch at idle, resonances (Hz, decay, level) and tone of each engine. */
 const engines: Record<Engine, { cylinders: number; idle: number; top: number; gears: number[]; body: [number, number, number][]; rough: number; level: number; bright: number }> = {
@@ -11,6 +11,7 @@ const engines: Record<Engine, { cylinders: number; idle: number; top: number; ge
   auto: { cylinders: 1, idle: 22, top: 74, gears: [3.5, 7, 11], body: [[118, 46, 1], [310, 70, 0.7], [720, 120, 0.34]], rough: 0.32, level: 0.34, bright: 1300 },
   bus: { cylinders: 6, idle: 9, top: 32, gears: [3, 6, 9, 11.5], body: [[52, 18, 1.1], [104, 24, 0.7], [860, 150, 0.2]], rough: 0.24, level: 0.42, bright: 430 },
   racer: { cylinders: 6, idle: 17, top: 98, gears: [5, 10, 15, 20], body: [[96, 30, 1], [240, 44, 0.7], [620, 80, 0.32]], rough: 0.12, level: 0.34, bright: 1100 },
+  drone: { cylinders: 4, idle: 46, top: 96, gears: [24], body: [[184, 60, 0.7], [368, 60, 0.8], [740, 90, 0.5]], rough: 0.06, level: 0.12, bright: 1900 },
   motorcycle: { cylinders: 1, idle: 9.5, top: 44, gears: [4, 8, 11.5, 14], body: [[62, 22, 1.2], [128, 34, 0.7], [380, 80, 0.26]], rough: 0.2, level: 0.42, bright: 620 },
 }
 
@@ -119,7 +120,7 @@ export class CampusSound {
     filter.type = 'lowpass'; filter.Q.value = 0.8; gain.gain.value = 0
     const source = this.loop(this.engineLoop(kind), filter); filter.connect(gain); gain.connect(this.dry)
     this.engine = { kind, source, filter, gain }
-    if (this.previous) this.burst(160, 0.45, 0.22) // starter
+    if (this.previous && kind !== 'drone') this.burst(160, 0.45, 0.22) // starter
   }
 
   duck(seconds: number) { const g = this.ducked.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.38, t, 0.08); g.setTargetAtTime(1, t + seconds, 0.35) }
@@ -212,7 +213,7 @@ export class CampusSound {
     const last = this.previous, t = this.ctx.currentTime, walking = r.mode === 'walk', speed = r.speed / 3.6
     if (data && data !== this.data) { this.data = data; this.trees = (data.trunks ?? []).map(([x, z]) => ({ x, z })) }
     const load = Math.max(0, Math.min(1, r.throttle ?? 0)), bicycle = r.vehicle === 'bicycle'
-    const kind: Engine | undefined = walking || !r.position || bicycle || r.ignition === false || r.doorMoving ? undefined : r.vehicle === 'motorcycle' ? 'motorcycle' : r.body ?? 'hatch'
+    const kind: Engine | undefined = r.drone !== undefined ? 'drone' : walking || !r.position || bicycle || r.ignition === false || r.doorMoving ? undefined : r.vehicle === 'motorcycle' ? 'motorcycle' : r.body ?? 'hatch'
     this.setEngine(kind)
     this.previous = r
     if (this.engine) {
@@ -249,7 +250,7 @@ export class CampusSound {
     }
     if (t > this.nextBird) { if (this.nextBird) this.bird((0.018 + canopy * 0.045) * (speed > 6 ? 0.6 : 1), night); this.nextBird = t + (night ? 9 : 3.5) + Math.random() * (night ? 14 : 7) }
 
-    if (walking && !r.airborne && !r.doorMoving && last?.position && r.position && speed > 0.3) {
+    if (walking && r.drone === undefined && !r.airborne && !r.doorMoving && last?.position && r.position && speed > 0.3) {
       this.stepLeft -= Math.min(2, Math.hypot(r.position[0] - last.position[0], r.position[1] - last.position[1]))
       if (this.stepLeft <= 0) { this.step(r.surface, speed > 2.8); this.stepLeft = speed > 2.8 ? 1.25 : 0.72 }
     } else this.stepLeft = 0.2

@@ -33,6 +33,14 @@ If you publish something made with this data, credit OpenStreetMap contributors.
 - [Instrument Sans](https://github.com/Instrument/instrument-sans) is under the SIL Open Font License 1.1.
 - Packages installed by npm keep the licenses listed in `package-lock.json`.
 
+## Official papers
+
+`references/official-papers/` holds papers the college and its consultants submitted to public authorities. They belong to their authors and are not under the MIT License.
+
+## Outlines read from satellite pictures
+
+Some outlines in `data/campus/` were traced from Esri World Imagery Wayback. The right to publish them is not confirmed. See [docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md).
+
 ## Source not confirmed
 
 Nobody has recorded where these files came from or on what terms. They are not offered under the MIT License. Do not reuse them outside this project.

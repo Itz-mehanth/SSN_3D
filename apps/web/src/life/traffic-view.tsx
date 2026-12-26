@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import {
-  AnimationMixer, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion,
+  AnimationMixer, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion,
   SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, type Material,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -38,7 +38,7 @@ export function TrafficView({ height, night, shadows }: { height: (x: number, z:
   const driver = useDriver(), group = useRef<Group>(null), blink = useRef(0)
   const fleet = useMemo(() => {
     const materials: Record<Bucket, Material> = {
-      paint: litByLamps(new MeshStandardMaterial({ roughness: 0.32, metalness: 0.15 })), gloss: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.4 })), matte: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })),
+      paint: litByLamps(new MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 })), gloss: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.4 })), matte: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })),
       brake: new MeshBasicMaterial({ color: '#ff2a22' }), head: new MeshBasicMaterial({ color: '#fff6dc' }), wheel: litByLamps(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 })),
     }
     const kinds = (['hatch', 'auto', 'bus'] as RideId[]).flatMap((ride) => {

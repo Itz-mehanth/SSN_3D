@@ -3,7 +3,7 @@ import { bufferLines, buildPilotLandscape, clearLandmarkPlanting, contains, dist
 import { buildParkLandscape } from './park-landscape.mjs'
 import { buildCampusModels, publishCampusMesh, validateCampusMesh } from './campus-models.mjs'
 import { compileScenicModel } from './campus-fountain.mjs'
-import { compileScultaBuilding, compileScultaLandmark, generateAshwinsStoreSculta, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, generateRishabhFoodCourtSculta, libraryLanding } from './campus-buildings.mjs'
+import { compileScultaBuilding, compileScultaLandmark, generateCentralLibrarySculta, generateMetroCafeSculta, generateOsmBuildingSculta, libraryLanding } from './campus-buildings.mjs'
 import { Box3 } from 'three'
 import polygonClipping from 'polygon-clipping'
 import { createHash, randomUUID } from 'node:crypto'
@@ -22,6 +22,7 @@ const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
 const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting.json'), 'utf8'))
 const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
+const survey = JSON.parse(await readFile(join(source, 'orbit-survey.json'), 'utf8')), amenities = JSON.parse(await readFile(join(source, 'amenities.json'), 'utf8')), { channels: drains } = JSON.parse(await readFile(join(source, 'utilities.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
   readFile(join(evidenceDirectory, 'reference-points.geojson'), 'utf8').then(JSON.parse),
@@ -62,10 +63,16 @@ const wayGeometry = (way) => wayCoordinates(way).map(toLocal)
 
 const campus = elements.get('way/128920944')
 assert.equal(campus.tags.wikidata, 'Q7586280')
-const boundaryRing = wayGeometry(campus).map(rounded)
+/** The mapped outline, which places everything that was planted by rule; the campus itself ends where the college's own plan says. */
+const mappedRing = wayGeometry(campus).map(rounded)
+const official = JSON.parse(await readFile(join(root, 'data/campus/official-boundary.json'), 'utf8'))
+const boundaryRing = [...official.ring, official.ring[0]].map(rounded)
+assertSimpleRing(mappedRing)
 assertSimpleRing(boundaryRing)
 assert.ok(pointInRing(toLocal(originWgs84), boundaryRing), 'Origin lies inside the candidate boundary')
 const boundary = [boundaryRing]
+/** Roads are kept as far as the highway before the main gate, a few metres past the wall. */
+const roadLand = polygonClipping.union(boundary, [[[796, 40], [829, 53], [862, 68], [869.37, 67.21], [834.57, 100.14], [828, 96], [800, 82], [796, 40]]])[0]
 const geographicRing = wayCoordinates(campus)
 if (signedArea(geographicRing) < 0) geographicRing.reverse()
 
@@ -127,14 +134,14 @@ for (const [id, element] of elements) {
   const tags = element.tags ?? {}
   if (id === 'way/128920944' || element.type === 'node') continue
   if (element.type === 'way' && tags.highway) {
-    const lines = clipLine(wayGeometry(element), boundary)
+    const lines = clipLine(wayGeometry(element), roadLand)
     if (lines.length) {
       const pedestrianCorridor = id === 'way/384463572'
       const footway = pedestrianCorridor || ['footway', 'path', 'steps', 'pedestrian', 'cycleway'].includes(tags.highway)
       routes.push({
         id, lines, kind: footway ? 'path' : 'road', highway: tags.highway,
         // Main campus avenue: two-way carriageway, provisional width from campus feedback.
-        widthM: id === 'way/1220469457' ? 16 : pedestrianCorridor ? 4 : footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
+        widthM: id === 'way/1220469457' ? 16 : pedestrianCorridor ? 6 : footway ? 1.7 : ['way/384463571', 'way/1220469457', 'way/1220469458'].includes(id) ? 8 : tags.highway === 'primary' ? 8 : 4,
         widthConfidence: 'estimated', access: pedestrianCorridor ? 'foot' : (tags.access ?? 'unknown'),
       })
     } else outside.push(id)
@@ -160,10 +167,23 @@ for (const [id, element] of elements) {
     outside.push(id)
     continue
   }
+  if (amenities.removed?.[id]) continue
   const footprint = { id, polygons: clipped, confidence: 'osm-mapped' }
+  // A mapped outline that no longer matches the roof seen from orbit is drawn again from the picture.
+  const redrawn = amenities.redrawn[id]
+  // One ring, or a list of them for a building in several parts.
+  if (redrawn) Object.assign(footprint, { polygons: (Array.isArray(redrawn[0][0]) ? redrawn : [redrawn]).map((ring) => [[...ring, ring[0]]]), confidence: 'orbit-estimate' })
+  // A good outline in the wrong place is moved whole, courts and all.
+  const shift = amenities.shifted?.[id]?.by
+  if (shift) Object.assign(footprint, { polygons: footprint.polygons.map((rings) => rings.map((ring) => ring.map(([x, z]) => [Math.round((x + shift[0]) * 1000) / 1000, Math.round((z + shift[1]) * 1000) / 1000]))), confidence: 'orbit-estimate' })
   if (category === 'building') buildings.push({ ...footprint, height: heightFor(tags) })
   else areas.push({ ...footprint, category })
 }
+
+for (const [id, ring] of Object.entries(amenities.areas)) areas.push({ id, polygons: [[[...ring, ring[0]]]], confidence: 'orbit-estimate', category: 'pitch' })
+for (const route of routes) if (amenities.rerouted[route.id]) Object.assign(route, { lines: [amenities.rerouted[route.id]], widthConfidence: 'orbit-estimate' })
+// Lanes the map calls footpaths, as wide as the pictures show them.
+for (const route of routes) if (amenities.widths?.[route.id]) Object.assign(route, { widthM: amenities.widths[route.id], widthConfidence: 'orbit-estimate' })
 
 const landmarks = sources.anchors.map(({ id, name, reference }) => {
   const node = elements.get(id)
@@ -205,6 +225,24 @@ const pilot = {
     .map(({ id, kind, access }) => ({ id, kind, access })),
 }
 
+// Walks seen from orbit that OpenStreetMap does not have yet. An end that stops short under the trees is carried on to the road it points at.
+{
+  const segments = routes.filter(({ kind }) => kind === 'road').flatMap(({ lines }) => lines.flatMap((line) => line.slice(1).map((b, i) => [line[i], b])))
+  const meet = (point) => {
+    let best = null
+    for (const [a, b] of segments) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+      const on = rounded([a[0] + dx * t, a[1] + dz * t]), far = Math.hypot(on[0] - point[0], on[1] - point[1])
+      if (far > 0.5 && far < 15 && (!best || far < best.far)) best = { on, far }
+    }
+    return best ? [best.on] : []
+  }
+  for (const { id, widthM, line, park, free } of survey.walks) routes.push({
+    id, lines: [free ? line : [...meet(line[0]), ...line, ...meet(line.at(-1))]], kind: 'path', highway: 'footway', widthM, widthConfidence: 'orbit-estimate', access: 'foot', ...(park && { park }),
+  })
+  for (const { id, widthM, line } of survey.roads) routes.push({ id, lines: [line], kind: 'road', highway: 'service', widthM, widthConfidence: 'orbit-estimate', access: 'unknown' })
+}
+
 const gridNorthOffsetM = [0, -100]
 const trueNorth = toLocal([originWgs84[0], originWgs84[1] + 0.001])
 const trueNorthClockwiseDeg = Math.atan2(trueNorth[0], -trueNorth[1]) * 180 / Math.PI
@@ -220,7 +258,8 @@ const metadata = {
   coordinates: { source: 'EPSG:4326', metric: metricCrs, units: 'm', originWgs84, originENH: [...originEN, 0],
     axes: { east: '+X', up: '+Y', gridNorth: '-Z' }, trueNorthClockwiseDeg },
   boundary: { status: 'candidate', sourceId: 'way/128920944', sourceVersion: campus.version,
-    areaM2: Math.round(areaOf(boundary)), bounds: extents(boundaryRing), ring: boundaryRing },
+    officialSource: 'data/campus/official-boundary.json',
+    areaM2: Math.round(areaOf(boundary)), bounds: extents(boundaryRing), ring: boundaryRing, mapped: mappedRing },
   terrain: { status: 'flat-placeholder', elevationM: 0 },
   buildings, routes, areas, landmarks, pilot, geoEvidence,
   inventory: { outside: [...new Set(outside)].sort(), omitted, anchorChecks,
@@ -231,7 +270,7 @@ const boundaryGeoJSON = {
   type: 'Feature',
   id: 'way/128920944',
   properties: { status: 'candidate', version: campus.version, attribution: sources.osm.attribution,
-    license: sources.osm.license, capturedAt: snapshot.capturedAt, areaM2: metadata.boundary.areaM2 },
+    license: sources.osm.license, capturedAt: snapshot.capturedAt, areaM2: Math.round(areaOf([mappedRing])) },
   geometry: { type: 'Polygon', coordinates: [geographicRing] },
 }
 const landscape = buildPilotLandscape({ data: metadata, layout: landscapeLayout })
@@ -269,7 +308,7 @@ for (const spec of [
 const placements = JSON.parse(await readFile(join(source, 'landmark-placements.json'), 'utf8'))
 const scenicSpots = []
 const scenicAssets = []
-for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, reference } of placements) {
+for (const { id, name, anchor, outline, approachId, approachSetbackM, position, radiusM, reference } of placements) {
   const anchorIndex = buildings.findIndex(({ id }) => id === (outline ?? anchor))
   assert.ok(anchorIndex >= 0, `Missing map anchor for ${name}`)
   const feature = buildings[anchorIndex]
@@ -284,7 +323,7 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
       ? line.slice(-2) : [line[1], line[0]]
     const length = Math.hypot(end[0] - previous[0], end[1] - previous[1])
     assert.ok(length > 0 && approachSetbackM > 0)
-    center = rounded(end.map((coordinate, axis) => coordinate + (coordinate - previous[axis]) * approachSetbackM / length))
+    center = position ?? rounded(end.map((coordinate, axis) => coordinate + (coordinate - previous[axis]) * approachSetbackM / length))
     const inGreenSpace = areas.filter(({ category }) => category === 'green').some(({ polygons }) =>
       polygons.some(([outer, ...holes]) => pointInRing(center, outer) && !holes.some((hole) => pointInRing(center, hole))))
     assert.ok(inGreenSpace, `Approach extension misses mapped green space for ${name}`)
@@ -366,41 +405,29 @@ for (const { id, name, anchor, outline, approachId, approachSetbackM, radiusM, r
     },
   })
 }
-// The cafe and two shops that OpenStreetMap does not map. Positions start from public map pins, sizes from the roofs seen
-// from above, and character from public photos. No photo or tile is stored here, and nothing was measured on site.
-// Which way each one faces, and the cafe lining up with the CSE walk, come from a student who knows the campus.
-// Boxes are written for a front facing south; a quarter turn anticlockwise makes that front face east.
-for (const { id, name, center, envelope, collisions, sculta, reference, sourceId } of [
-  {
-    id: 'metro-cafe', name: 'Metro Cafe', center: [-106, 134.1], sculta: generateMetroCafeSculta(),
-    envelope: [-5.8, -5.5, 5.8, 3.8], collisions: [[-5.6, -3.5, 5.6, 1.2]],
-    reference: 'Q52W+92F ground-level photo & satellite pin', sourceId: 'way/384463572',
-  },
-  {
-    id: 'rishabh-food-court', name: 'Rishabh Food Court', center: [-108.4, 107], sculta: generateRishabhFoodCourtSculta(),
-    envelope: [-6.9, -4.7, 6.9, 4.7], collisions: [[-6.6, -4.5, 6.6, 0.5]],
-    reference: 'https://www.google.com/maps/search/?api=1&query=12.7512534%2C80.1950824', sourceId: null,
-  },
-  {
-    id: 'ashwins-store', name: 'Ashwins Store', center: [60.7, -137.6], sculta: generateAshwinsStoreSculta(),
-    envelope: [-6.1, -3.1, 6.1, 3.1], collisions: [[-1.9, -3, 6, 3]],
-    reference: 'https://www.google.com/maps/search/?api=1&query=12.753456%2C80.1967001', sourceId: null,
-  },
-]) {
-  const rect = ([x1, z1, x2, z2]) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + z, center[1] - x]))
-  const { file, sha256, artifact } = await compileScultaBuilding(id, sculta)
+// Metro Cafe / Brew Lounge (modeled from ground-level photo and satellite pin Q52W+92F).
+{
+  // The pale roof at the end of the straight walk, first seen in 2023. A map listing puts Rishabh under the blue roof north of it.
+  const center = [-104, 134.5]
+  const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
+  // Turned a quarter: its front looks east, at the road where the straight walk begins.
+  const envelope = rect(-8, -3.7, 5.6, 4.8)
+  const collisions = [rect(-7.9, -3.65, 0.45, 4.75)]
+  const { file, sha256, artifact } = await compileScultaBuilding('metro-cafe', generateMetroCafeSculta())
   scenicAssets.push(artifact)
   scenicSpots.push({
-    id, name, position: center, reference, sourceId, confidence: 'provisional-placement', outline: [[rect(envelope)]],
+    id: 'metro-cafe', name: 'Metro Cafe', position: center,
+    reference: 'Q52W+92F ground-level photo & satellite pin', sourceId: 'way/384463572',
+    confidence: 'provisional-placement', outline: [[envelope]],
     model: {
-      label: name, file, sha256, center, yaw: Math.PI / 2, pivot: [0, 0, 0],
-      scale: [1, 1, 1], envelope: rect(envelope), collisions: collisions.map(rect), omit: [], engine: 'Sculta 0.4.7',
+      label: 'Metro Cafe', file, sha256, center, yaw: Math.PI / 2, pivot: [0, 0, 0],
+      scale: [1, 1, 1], envelope, collisions, omit: [], engine: 'Sculta 0.4.7',
     },
   })
 }
 // Shiva Gnana Valampuri Vinayakar Temple (near Main Gate, east-facing; provisional placement & estimated dimensions).
 const templeCenter = [745, -12]
-const templePath = [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]]
+const templePath = [[753.9, 12.1], [755.0, 2.0], [754.9, -12.0], [753.6, -12.0]]
 {
   const center = templeCenter
   const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => rounded([center[0] + x, center[1] + z]))
@@ -432,7 +459,7 @@ const templePath = [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]]
 }
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
-landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })
+landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, survey, species })
 // Align the CDC frontage with the fountain's existing cardinal approach.
 {
   const cdc=buildings.find(b=>b.id==='way/1435780748')?.model
@@ -452,8 +479,8 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
     const point=(t,o)=>axis===0?[t,fz+o]:[fx+o,t]
     const rect=(a,b,l,r)=>{const ring=[point(a,l),point(b,l),point(b,r),point(a,r)];return [[...ring,ring[0]]]}
     if((end-start)*direction>1){
-      const path=rect(start,end,-1.2,1.2)
-      landscape.cdcPergola={start:point(start,0),end:point(end,0),widthM:2.4}
+      const path=rect(start,end,-2.1,2.1)
+      landscape.cdcPergola={start:point(start,0),end:point(end,0),widthM:4.2}
       fountain.walkEntry = {
         position: rounded(point(start + direction * 5, 0)),
         yaw: axis === 0 ? -direction * Math.PI / 2 : direction > 0 ? Math.PI : 0,
@@ -470,7 +497,7 @@ landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, la
       const grass=landscape.surfaces.find(s=>s.kind==='lawn')
       const left=direction*(axis===0?-1:1)
       grass.polygons=polygonClipping.difference(polygonClipping.union(grass.polygons,rect(start,end,Math.min(-1.2,left*13),Math.max(1.2,left*13))),paving.polygons,...buildings.map(b=>b.polygons))
-      for(let t=2;t<Math.abs(end-start)-radius;t+=.7)for(const o of [-1.75,1.75]){
+      for(let t=2;t<Math.abs(end-start)-radius;t+=.7)for(const o of [-2.6,2.6]){
         landscape.vegetation.push({id:'cdc-approach-'+t+'-'+o,kind:'shrub',area:'cdc-approach',position:point(start+direction*t,o),heightM:.65,crownM:.8,yaw:0})
       }
     }
@@ -612,6 +639,14 @@ for (const route of routes.filter(r=>mainIds.has(r.id))) for (const line of rout
     }
   }
 }
+// Where the drain beside the avenue has a lid, the lid is the pavement.
+const lids=drains.filter(c=>c.lid),lidded=lids.map(({line,half})=>bufferLines([line],half))
+if(lids.length){
+  const from=lids[0].line[1][0],east=[[[from,-80],[900,-80],[900,120],[from,120],[from,-80]]]
+  const over=routes.filter(r=>r.kind==='road'&&!mainIds.has(r.id)).map(r=>bufferLines(r.lines,r.widthM/2+.6))
+  dividedRoad.brick=polygonClipping.difference(polygonClipping.union(...dividedRoad.sidewalk),[east],...lidded)
+  dividedRoad.sidewalk=polygonClipping.union(dividedRoad.brick,polygonClipping.difference(polygonClipping.union(...lidded),...over))
+}
 for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key].length?polygonClipping.union(...dividedRoad[key]):[]
 // Aerial-photo-inspired mature canopy infill near existing roadside planting.
 // Conservative estimates: preserve mapped areas, the CDC pilot and all corridors.
@@ -630,7 +665,7 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     for(let j=0;j<3;j++){
       const angle=random()*Math.PI*2,offset=7+random()*13,crownM=7+random()*4
       const p=rounded([seed.position[0]+Math.cos(angle)*offset,seed.position[1]+Math.sin(angle)*offset])
-      if(!inside(p,boundary)||pointInRing(p,landscape.contextRing))continue
+      if(!inside(p,[mappedRing])||pointInRing(p,landscape.contextRing))continue
       if(obstacles.some(poly=>inside(p,poly)||poly.some(r=>r.slice(1).some((b,i)=>distance(p,r[i],b)<crownM*.45))))continue
       if(segments.some(([a,b,w])=>distance(p,a,b)<w+crownM*.45))continue
       if([...existing,...added].some(t=>Math.hypot(t.position[0]-p[0],t.position[1]-p[1])<Math.max(4,(t.crownM+crownM)*.32)))continue
@@ -643,12 +678,12 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
   const key=(x,z)=>x+','+z
   const insert=p=>{const k=key(Math.floor(p.position[0]/cell),Math.floor(p.position[1]/cell));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
   for(const p of [...existing,...added])insert(p)
-  const bounds=metadata.boundary.bounds
+  const bounds=extents(mappedRing)
   const infill=[]
   for(let z=bounds[0][1];z<bounds[1][1]&&infill.length<2400;z+=7.5)for(let x=bounds[0][0];x<bounds[1][0]&&infill.length<2400;x+=7.5){
     const p=rounded([x+(random()-.5)*5,z+(random()-.5)*5])
     const crownM=9+random()*5
-    if(!inside(p,boundary)||pointInRing(p,landscape.contextRing))continue
+    if(!inside(p,[mappedRing])||pointInRing(p,landscape.contextRing))continue
     if(protectedPolys.some(poly=>inside(p,poly)||poly.some(r=>r.slice(1).some((b,i)=>distance(p,r[i],b)<2.5))))continue
     if(segments.some(([a,b,w])=>distance(p,a,b)<w+2.2))continue
     const gx=Math.floor(p[0]/cell),gz=Math.floor(p[1]/cell)
@@ -698,15 +733,17 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
       const p=line[i-1],q=line[i],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
       if(len<.01)continue
       const point=(t,o)=>[p[0]+dx*t/len-dz*o/len,p[1]+dz*t/len+dx*o/len]
-      for(let t=4;t<len-4;t+=.65)for(const side of [-1,1]){
-        const pos=point(t,side*2.65)
+      // Open at both ends, where it meets the roads, and every 30 m, where the benches are.
+      for(let t=11;t<len-11;t+=.65)for(const side of [-1,1]){
+        if((t+(side>0?15:0))%30<2.6)continue
+        const pos=point(t,side*(route.widthM/2+.65))
         if(!pointInRing(pos,boundaryRing)||buildings.some(b=>inAny(pos,b.polygons))||scenicSpots.some(s=>inAny(pos,s.outline)))continue
         if(inAny(pos,pavingPolys)||nearOtherRoute(pos,1.5))continue
         if(landscape.campusVegetation.some(v=>Math.hypot(v.position[0]-pos[0],v.position[1]-pos[1])<.55))continue
         landscape.campusVegetation.push({id:'cse-walk-hedge-'+i+'-'+t.toFixed(2)+'-'+side,kind:'shrub',area:'cse-walk',position:rounded(pos),heightM:.46,crownM:.82,yaw:0})
       }
       for(let t=8;t<len-8;t+=6.8)for(const side of [-1,1]){
-        const offset=4.4+((Math.floor(t)+side)&1)*.7
+        const offset=5.6+((Math.floor(t)+side)&1)*.7
         const pos=point(t,side*offset)
         if(!pointInRing(pos,boundaryRing)||buildings.some(b=>inAny(pos,b.polygons))||scenicSpots.some(s=>inAny(pos,s.outline)))continue
         if(inAny(pos,pavingPolys)||nearOtherRoute(pos,2.8))continue
@@ -749,6 +786,18 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
       ],
     }
   }
+}
+// Paving seen from orbit in front of a building.
+for (const { ring } of survey.forecourts) {
+  const paving = landscape.surfaces.find(({ kind }) => kind === 'paving')
+  paving.polygons = roundPolygons(polygonClipping.union(paving.polygons, polygonClipping.difference([[...ring, ring[0]]], ...buildings.map(({ polygons }) => polygons))))
+}
+// The planted island in the forecourt: lawn, with a dark line of trees along the road.
+{
+  const islands = survey.islands.map((ring) => [[...ring, ring[0]]]), paving = landscape.surfaces.find(({ kind }) => kind === 'paving'), grass = landscape.surfaces.find(({ kind }) => kind === 'lawn')
+  paving.polygons = roundPolygons(polygonClipping.difference(paving.polygons, ...islands)); grass.polygons = roundPolygons(polygonClipping.union(grass.polygons, ...islands))
+  landscape.islands = islands
+  for (const [i, x] of [-52, -45, -38, -31].entries()) landscape.campusVegetation.push({ id: `forecourt-island-${i}`, area: 'forecourt-island', kind: 'broadleaf', species: 'Pungan', position: [x, -10.5 + i % 2 * 1.4], heightM: 6 + i % 2, crownM: 6.4, yaw: i * 80, confidence: 'orbit-estimate' })
 }
 // Vinayakar Temple walkable terrace, 3 east steps, 360-deg pradakshina loop, and narrow road-to-temple footpath.
 {
@@ -829,17 +878,30 @@ if (landscape.cdcPergola) {
     })
   }
 }
-const roadGround = polygonClipping.difference(boundary, ...buildings.map(({ polygons }) => polygons))
+const roadGround = polygonClipping.difference([roadLand], ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines, widthM }) => ({
   id, widthM, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 
+// Places to pick: a landmark, a scenic spot, a mapped outline, an outline seen from orbit, or a stated point.
+const catalogue = JSON.parse(await readFile(join(source, 'places.json'), 'utf8')), seen = JSON.parse(await readFile(join(source, 'mapped-around.json'), 'utf8')).inside
+const centre = (ring) => { const [[x0, x1], [z0, z1]] = extents(ring); return rounded([(x0 + x1) / 2, (z0 + z1) / 2]) }
+const places = catalogue.groups.flatMap(({ id: group, places }) => places.map(({ id, short, name, at }) => {
+  const known = [...metadata.landmarks, ...scenicSpots].find((p) => p.id === id), shape = [...buildings, ...metadata.areas].find((b) => b.id === id)
+  const ring = shape?.polygons[0][0] ?? survey.outlines[id] ?? survey.buildings.find((b) => b.id === id)?.outer ?? seen.find((b) => b.id === id)?.outer
+  const position = known?.position ?? at ?? (ring && centre(ring))
+  assert.ok(position && (name ?? known?.name), `${id} is not on the map`)
+  const reference = known?.reference ?? (/^(way|relation|node)\//.test(id) ? `https://www.openstreetmap.org/${id}` : 'Seen from orbit; see docs/DATA-PROVENANCE.md')
+  return { id, group, short, name: name ?? known.name, position, reference, ...(known?.walkEntry && { walkEntry: known.walkEntry }) }
+}))
+const placeGroups = catalogue.groups.map(({ id, name }) => ({ id, name }))
+
 const outputs = [
   ...campusModels,
   ...scenicAssets,
   [join(root, 'data/normalized/campus-boundary.geojson'), `${JSON.stringify(boundaryGeoJSON)}\n`],
-  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots, dividedRoad })}\n`],
+  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots, dividedRoad, places, placeGroups })}\n`],
 ]
 const check = process.argv[2] === '--check'
 assert.ok(process.argv.length === 2 || (process.argv.length === 3 && check), 'Usage: node scripts/normalize-campus.mjs [--check]')

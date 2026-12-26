@@ -2,6 +2,36 @@
 
 The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
 
+
+## 2026-12-26: photos compared with the model
+
+Done: the low circular slab to sit on round the red walk at the clock tower, open at five paths; red tiles now reach it. Guard: `tower-ring-seat.test.mjs`. Its height and width are estimates.
+
+Done after that, all guarded by `five-photos.test.mjs`:
+
+- Fountain: slab walk with grass joints, white kerb blocks and clipped hedges to the Career Development Centre; golden hedge arcs; slimmer, paler pillars; higher basin wall; date palms on the lawn. Estimates: stone sizes, and the palms' places (about 3 m).
+- Career Development Centre: the whole projecting corner is glass. Central Library: flat white edge on groups of columns, with palms growing through the open corner. Estimates: width of that edge and spacing of the columns.
+- Main gate: the college names on a black wall on the left, English and Tamil on the island wall, white `ssn` boards on the barriers. Before this the left wall wrongly repeated the university's name. Estimate: its exact spot on the verge.
+- Generators: mustard housings, tin roof, silver exhausts, green fence. Estimates: that the photographed sets are the ones seen from above, the roof's size and where the duct rises.
+- Sewage plant: sand and carbon filters on a plinth. Estimates: their spot in the yard, heights and pipe runs.
+
+Seen in real pictures or papers, and still wrong or missing here:
+
+- Walks with grey tiles and red edge bands (one photographed; which walk is unknown).
+- Solid waste yard: blue tin roof, black posts, block wall. Place unknown.
+- A third sewage treatment plant, named in the papers, place unknown.
+- About 418 rainwater pits: only counted in the papers.
+- Overhead water tank, water treatment plant, girls' drying yard, second transformer yard, culvert at the entrance: named in the papers, place unknown.
+- Rear road, missing service roads, court shapes and tree counts by zone from the college's plan.
+
+## 2026-12-26: owner's corrections
+
+- Power towers, lake waves and reflections, dawn and opening at the visitor's own hour: `towers-water-ar.test.mjs`, `time-of-day.test.mjs`. Tower heights, waves and wind are estimates.
+- Gents 9: no way to Biomedical, tiled walk, benches by the T, planted dome court, office shed with finger readers: `gents-nine.test.mjs`. Estimates: number and spots of benches, the shed's walls and readers, that the shed in the satellite picture is the one meant.
+- 9A faces west and 9B faces Gents 7 and 8. The fence stands a foot from Gents 2 with greenery along it, and the small PG mess gate lies 12 m in from the road. Which stretch of wall has each door, and the line of the T of paving north of the block, are guesses.
+- Administration Block: the way in is at the round tiles, set in under the roof: `admin-entrance.test.mjs`. Its depth, pillar and doors are estimates.
+- Table model: 1:1700 with heights drawn 2.2 times. Not yet tried on a phone.
+
 ## Local browser baseline
 
 `npm.cmd run dev -- --port 5173 --strictPort` rebuilt the local assets and served the campus. The rebuild reported 52 mapped footprints, 21 fitted exteriors, and 3,534 inventory-guided estimated trees. The first 1440 × 900 Chrome capture hit Playwright's screenshot timeout under SwiftShader. Follow-up captures used the Low graphics preset, so this review does not measure hardware rendering performance. `npm.cmd test` passed 15 of 16 checks. The campus integration test's `normalize-campus.mjs --check` subprocess exceeded its 120-second limit during the concurrent rebuild.
@@ -213,32 +243,56 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - Passed on the live site, reading only: private files, source maps and repository files answer 404; rooms refuse listeners who are not signed in; a signed-in visitor is refused the sending key, the phone list and other players' cards.
 - Known limits: the free database plan allows 200 live connections and 100 messages a second. Someone could use those up. The campus then carries on in Solo mode.
 
-## Flicker and open roofs (24 December 2026)
+## origin/main joined (26 December 2026)
 
-- Fixed: the clock tower's red ring and the fountain's paving flickered from the air. The aerial camera's near plane sat at 1 m, too coarse for paving 4 to 5 cm above the lawn; it now rises with the camera.
-- Fixed: all 13 tiled roofs (hostel blocks, guest house, PG mess, villas, School of Management) looked open from the air. Their slopes were built facing indoors, so they were never drawn. The School's courtyard edge was missing too.
-- Lettering on academic blocks sits 40 cm higher, because the first-floor ledge hid its lower half from the ground.
+- Kept from this branch where both sides had drawn the same thing: Metro Cafe, Rishabh, Ashwin's, the fountain, the clock tower, the controls and the ground plan. The other versions of Rishabh and Ashwin's are not drawn, and their Sculta sources stay in `assets/source/sculta/buildings`.
+- Taken from origin/main: sitting on chairs (`E`), the two shopkeepers called Anna (`T`), arriving outside the main gate, map names that do not cover each other, the running welcome board at the fountain, the closed roofs round courtyards, the steadier aerial camera, and the Vinayakar Temple. The small guessed shrine is gone.
+- The cafe's 24 chairs and the marble benches before the clock tower can be sat on. The cafe's tables, chairs, railings and bin, and Rishabh's standing tables, are now solid. `world/seating.ts` lists them from the positions the drawing uses.
+- Fixed while joining: flickering slabs on the temple's path, a gap between that path and the paving, bushes drawn as cubes beside it, and a sewer chamber that could stand in a plant.
+- The temple's place (within about 5 m of the white roof seen from orbit), its size, colours and path are estimates; see `references/catalog/vinayakar-temple.md`.
+- Guarded by `shops.test.mjs`, `closed-roofs.test.mjs`, `drive.test.mjs`, `campus.test.mjs` and `furniture.test.mjs`.
 
-## Rishabh Food Court (24 December 2026)
+## Buildings against evidence (26 December 2026)
 
-- Added Rishabh Food Court, with a name pin on the opening view. Sources and guesses are listed in [World](WORLD.md).
-- Tables, chairs, benches, posts and the basin at Metro Cafe and Rishabh are solid, and their 24 seats can be sat on (`E`). They are listed once, in `apps/web/src/world/shops.ts`.
-- Not checked: nothing was measured on site, and how sitting looks to a second online player. A current photo of each side is needed. The AR model has not been rebuilt, so it does not show the food court yet.
+- `docs/building-evidence.md` lists all 118 campus buildings by how well each is known. It is written by `scripts/write-building-evidence.mjs`; `building-evidence.test.mjs` fails when a building has no dated evidence or the list is stale.
+- Redrawn from satellite pictures: School of Management (also from the school's photographs), ECE as three wings and a south block, every roof except the hostels', three wells, and the abandoned building beside the laundry.
+- The laundry shows only what was seen. Its heights, plain walls and doorway are estimates.
+- Sewer covers and hostel chambers follow a student's description. Their exact places are estimates.
+- Tamilnad Mercantile Bank in the Management block rests on one student's word; no public source was found, so it is only a pin.
+- Outlines still wrong: `orbit/law-main` (up to 5 m) and `orbit/staff-slab` (slits between its wings missing).
+- Outlines and roofs traced from Esri pictures are part of the project by the owner's decision of 2026-12-26. The right to publish them is still not confirmed.
+- `campus.test.mjs` rewrites the campus map while it runs, so it must not run beside the other integration tests.
 
-## Ashwins Store (24 December 2026)
+## Walls, the covered drain and other corrections (26 December 2026, later)
 
-- Added Ashwins Store, with a name pin on the opening view. Its furniture is solid and its 8 seats can be sat on. Sources and guesses are listed in [World](WORLD.md).
-- Two shopkeepers can be greeted (`T`). Both are simply called Anna, and no real person is named. Their looks and words are invented, and their replies are subtitles without a recorded voice.
-- The white floor inside lies 3 cm above the paving that runs under it. At the same height the two flickered.
-- Not checked: nothing was measured on site, and the only photos found are from 2017. The AR model has not been rebuilt, so it does not show the store yet.
+From a student, checked against the pictures of 30 June 2026 and the 2017 site map where they show anything:
 
-## Shop positions (24 December 2026)
+- One wall goes round the whole campus and the main gate is the only way out. About 725 m of 4.4 km is seen in the picture; the rest follows the mapped edge, the site map, or the student's word. Every stretch is labelled in `data/campus/boundaries.json`.
+- The ladies' hostels have their own wall, 8 or 9 feet, with one gate. "Glass cubicles on top" is read as broken glass set in the mortar. Ways seen in pictures from the road to the dining hall and to Ashwin's were removed to keep the one gate.
+- The gents' hostels have no wall towards the campus (corrected by the student the same day): a steel fence of square wire, with about three gates. Six openings are drawn, because mapped roads pass there; the avenue road and the north road by Gents 2 are guesses, and so are the fence's height, posts and line.
+- Nothing stands between the hostels of either group. The campus wall is "huge"; it is drawn 3.6 m high, an estimate.
+- At the far west a mapped road reaches the campus edge. It is walled; it may be a real back gate.
+- The drain beside the avenue has a lid, which is the pavement from the main gate to the park. The picture shows its slabs in pieces. The mouth at the pond outside the gate, and which pond, are guesses.
+- The path east of CSE was a guess and is gone. The clinic is pinned in Biomedical on a student's word; the 2017 report confirms a two-bed clinic but not where. Its place inside the block is a guess.
+- Benches before the clock tower are bars of three blocks with a black marble top, from a student's words. Size, number, block colour and places are guesses.
+- The drone flies along the middle of the screen; an untouched camera flies level.
+- People: the sculpted figures, the strollers of the opening view and the Humanoit trial were taken out at the owner's request on 26 December 2026. Everyone is again one of the people in the origin repository. Guarded by `origin-people.test.mjs`.
+- Gents 9: 9A and 9B have one entrance each, face to face across the court, and floors 0 to 7 with the terrace above, from a student. Which arm is 9A (drawn north) and which court the doors open on are guesses. Guarded by `hostels.test.mjs`.
+- State authority minutes, 641st meeting (27 and 28 July 2023), read: the trust applied for a second, larger plan. They name Academic Block 2 and the Law School as already started, and EEE and Chemical/Biomedical as ground plus 3 floors with more floors proposed (the 2021 filing proposes ground plus 7 for new EEE and Chemical/Biomedical blocks; a student confirms four floors today, as drawn). They hold no drawing and do not mention hostels. The drawings would be in the conceptual plan and the impact report filed on the Parivesh portal; neither has been found. The expert committee minutes of 13 July 2023 (391st) were read too: no drawing. They give the proposals as SIA/TN/INFRA2/429590/2023 and SIA/TN/INFRA2/429313/2023, and pages 44 and 45 of the conceptual plan as the EEE and Chemical/Biomedical pages.
+- Tests on 26 December 2026: every integration test passes. Walking on the drain lid is proven with the game's walking rule (`covered-drain.test.mjs`), not by a walk in the browser. Not checked: night, phone, end-to-end tests, `world:verify`, `build:demo`.
 
-- Metro Cafe moved 8 m south and turned to face the CSE walk; Rishabh moved with it and faces the road; Ashwins opens towards the hostel road. The directions come from a student and were not measured on site.
-- On the campus map, a name with no room above its dot goes beside or below it, so neighbouring names all show.
+## Corrections from a student, and two official documents (26 December 2026)
 
-## Welcome display at the fountain (25 December 2026)
-
-- A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a contributor's photo; the size and height are estimates. People walk under it.
-- For anyone whose device asks for less motion, the whole message stands still.
-- The script lettering uses whichever script font the device has, so its shape differs a little between devices.
+- Sources added: the college's Self Study Report of 2017 (its site map, page 163, read for names, numbers and the way between the hostels) and the 2021 environmental clearance filing (floors and years of each building). Both were read only; the map itself is not in the repository.
+- Hostels are now Gents 1 to 9; none is called PG. Site map and student agree on 1 to 6. Which half of the next building is 7 and which is 8 is not known.
+- Gents 9: the grey oval on the roof had been misread as glass. It is an opening: a white dome cut off at the top over an inner court. Height, court size and drain are estimates.
+- Park before Gents 5: a lamp in the middle of a round lawn, a taller pole, red seats and trees, from the picture of 2026-06-30, good to about 3 m. The small lamps and the second lightning rod stand at guessed spots.
+- Hostel basketball court: colours from the picture, fence from the student and dots along its edge. Fence height, way in and benches are estimates.
+- Gate: the biometric entry moved to the car park (spot and look estimated), the long shed is plain, bus stops follow street photographs, and water, a grey wall and thick scrub are drawn beside the highway. The checkpost's true place is still not known.
+- The way from the departments follows the CDC to the flagpole; the L-shaped road is gone. The bank pin is in the left wing of Management.
+- What stands outside the UG mess, and the exact spot of the gate from Gents 9 to Biomedical, are guesses.
+- `student-corrections.test.mjs` guards all of this.
+- Ladies' hostels: the lane south of the long block, the back path, the ways between the red blocks, the west track, the walls on the north and round the empty plot, the low entrance hall and the red courts are read from the picture of 2026-06-30. Where crowns hide a way, its course is a guess and says so in the data. `ladies-hostels.test.mjs` guards them.
+- Ladies' hostels and Gents 2 now have four floors, as the 2021 filing lists them.
+- Seats, small lamps, bins, washing lines, notice boards and the guard's cabin between the hostels are guesses; none is seen in a picture.
+- Filing and model still differ, and need a look before changing: ECE (filing 2 floors, drawn 3), PG mess (2, drawn 1), CSE building of 2018 (4, the annexe is drawn with 3).

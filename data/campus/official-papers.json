@@ -1,0 +1,42 @@
+{
+  "note": "What the college's own papers say about its buildings, and what we do with it. The project owner's rule, 2026-12-26: the submitted papers are the source of truth. `plan2009` is the approved site plan, `tables2023` the building tables filed for the environmental clearance in 2023. Where a picture from 2026 shows more than the papers, the picture is named. No person's name, number or signature from the papers is kept here.",
+  "buildings": {
+    "way/525641243": { "name": "ECE, main building", "floors": 2, "heightM": 7.85, "from": "plan2009, tables2023", "wing": { "polygon": 1, "id": "way/525641243/annexe", "floors": 3 } },
+    "way/1435780741": { "name": "CSE", "floors": 2, "heightM": 7.76, "from": "plan2009, tables2023" },
+    "way/1435780742": { "name": "IT", "floors": 2, "heightM": 7.76, "from": "plan2009, tables2023" },
+    "way/1435780743": { "name": "CSE Annexe", "floors": 4, "from": "tables2023" },
+    "way/765612839": { "name": "Mechanical, one of three parts", "floors": 1, "heightM": 4.2, "from": "plan2009, tables2023" },
+    "way/765612840": { "name": "Mechanical, one of three parts", "floors": 1, "heightM": 4.2, "from": "plan2009, tables2023" },
+    "way/765612841": { "name": "Mechanical, one of three parts", "floors": 1, "heightM": 4.2, "from": "plan2009, tables2023" },
+    "way/765612844": { "name": "Administration", "floors": 1, "heightM": 4.2, "from": "plan2009, tables2023" },
+    "way/1435785701": { "name": "Humanities", "floors": 3, "heightM": 11.36, "from": "plan2009, tables2023" },
+    "way/765612857": { "name": "SASE", "floors": 2, "heightM": 8.06, "from": "plan2009, tables2023" },
+    "way/765619686": { "name": "Main canteen", "floors": 2, "heightM": 7.76, "from": "plan2009, tables2023" },
+    "way/1435780745": { "name": "Boys' postgraduate dining, the UG mess of today", "floors": 2, "heightM": 8.06, "from": "plan2009, tables2023" },
+    "way/765619673": { "name": "Guest House", "floors": 2, "heightM": 6.65, "from": "plan2009, tables2023" },
+    "way/765619663": { "name": "Dining hall of Boys' Hostel 1", "floors": 1, "heightM": 4.16, "from": "plan2009" },
+    "way/765612854": { "name": "Animal House", "floors": 2, "from": "tables2023, 2009 building" },
+    "way/1435782883": { "name": "Primary substation", "floors": 1, "heightM": 6.05, "from": "plan2009, tables2023" },
+    "way/765619666": { "name": "Secondary substation", "floors": 1, "heightM": 5.25, "from": "plan2009, tables2023" },
+    "way/765619665": { "name": "Cloth drying building, boys", "floors": 1, "from": "tables2023" },
+    "detected/b5977c39-476c": { "name": "Sports store with toilets", "floors": 1, "heightM": 3.75, "from": "plan2009" },
+    "detected/ef6760d5-a303": { "name": "Parents' waiting hall", "floors": 1, "from": "tables2023; which building it is, is likely and not certain" },
+    "way/765619670": { "name": "Drivers' shed with toilet", "floors": 1, "heightM": 3.6, "from": "plan2009, tables2023; the picture of 2026-06-30 shows its white roof" },
+    "way/765619674": { "name": "Ladies' Hostel 6", "floors": 4, "from": "tables2023; its floor area agrees with this outline" },
+    "relation/19682652": { "name": "Postgraduate girls' hostel, block A", "floors": 4, "from": "tables2023" },
+    "way/1435782881": { "name": "Football stadium", "floors": 2, "from": "tables2023" },
+    "way/1441886124": { "name": "Staff Block A", "floors": 9, "stilt": true, "from": "tables2023: open pillars and eight floors" },
+    "orbit/staff-slab": { "name": "Staff housing, block B", "floors": 9, "stilt": true, "from": "tables2023: open pillars and eight floors" },
+    "orbit/staff-block-c": { "name": "Staff Block C", "floors": 10, "stilt": true, "from": "tables2023: open pillars and nine floors" }
+  },
+  "beingBuilt": [
+    { "id": "site/girls-hostels", "what": "Two hostels of eight floors for girls", "papers": "only planned in 2023", "picture": "2026-06-30: two concrete frames, a crane and site sheds" },
+    { "id": "site/guest-house", "what": "Guest house of six floors", "papers": "only planned in 2023", "picture": "2026-06-30: a grey frame on the planned spot" }
+  ],
+  "onlyPlanned": [
+    { "what": "University Block", "ring": [[-123.9, -33], [-118.8, -38], [-99.3, -37], [-94.1, -26.4], [-81.7, -19.5], [-80.8, -3.7], [-71.6, -1.8], [-71.1, 21.6], [-73.2, 24.5], [-120.5, 24.6]], "today": ["way/765612830"] },
+    { "what": "Bus parking of 36 bays beside the Auditorium; trees stand there in June 2026", "ring": [[481, -95], [499, -95], [499, -3], [481, -3]] },
+    { "what": "Extra floors on EEE and Chemical/Biomedical", "keepFloors": { "relation/19682650": 4, "relation/19682649": 4 } }
+  ],
+  "unplaced": ["overhead water tank", "water treatment plant", "third sewage plant", "waste yard with composting machine: the label stands among trees in the picture of 2026", "transformer yard near (509, -163)", "cloth drying yard of the girls", "research laboratory", "about 418 rainwater pits: counted per building, not placed", "culvert at the entrance: its place is not given"]
+}
