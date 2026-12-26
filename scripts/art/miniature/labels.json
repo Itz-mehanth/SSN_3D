@@ -1,0 +1,14 @@
+[
+  { "id": "main-entrance", "text": "Main gate" },
+  { "id": "clock-tower", "text": "Clock tower" },
+  { "id": "central-library", "text": "Library" },
+  { "id": "way/1435782882", "text": "SNU" },
+  { "id": "node/5147015167", "text": "Auditorium" },
+  { "id": "detected/839d9c63-9773", "text": "Management" },
+  { "id": "way/765619660", "text": "Hostels" },
+  { "id": "water-fountain", "text": "Fountain" },
+  { "id": "way/1435780741", "text": "CSE" },
+  { "id": "way/525641243", "text": "ECE" },
+  { "id": "metro-cafe", "text": "Metro Cafe" },
+  { "id": "way/765612827", "text": "Cricket ground" }
+]

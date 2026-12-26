@@ -134,3 +134,14 @@ The initial bicycle and motorcycle are original gameplay props. Their estimated 
 | `motorcycle` | −43.49, −14.04 |
 
 Players can move either vehicle during a session. These positions describe deterministic gameplay starts. The presence of real campus racks, parking bays, and vehicles remains unverified.
+
+## Added in December 2026
+
+| Source | Used for | Terms |
+| --- | --- | --- |
+| The college's own papers filed for environmental clearance (site plan of 2009, building tables and plans of 2023), and its NAAC self study report of 2017 | Floors, heights, names, what was being built, the official boundary: `official-papers.json`, `official-boundary.json` | Facts are used and named as such. The papers are in `references/official-papers/`. They belong to their authors, and some hold people's names, numbers and signatures. |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Roads, footprints and the neighbourhood: `osm-snapshot.json`, `mapped-around.json`, `locality.json` | ODbL, credited |
+| Esri World Imagery Wayback, pictures of 2022 to 2026 | Outlines and places read by eye: `orbit-survey.json`, `amenities.json`, `utilities.json`, `boundaries.json`, `roofs.json`, parts of `locality.json` and `surroundings` | **Rights to publish shapes traced from these pictures are not confirmed.** No picture is stored in the repo. |
+| Students and the project's owner, in their own words | Entrances, gates, fences, shops, corrections: marked in each file | Told directly, no names kept |
+
+Every item says what was seen, what was told and what is a guess, in `docs/building-evidence.md` and in the `guess` and `estimated` fields of the data.

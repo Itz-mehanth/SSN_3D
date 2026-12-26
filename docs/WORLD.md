@@ -12,11 +12,17 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | File | Responsibility |
 | --- | --- |
 | `world.tsx` | Loads the data, builds the scene, moves the shadow map, applies the time of day |
-| `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, solar rows, porch and sign |
-| `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, Rishabh Food Court, Ashwins Store, open-air theatre, kerbs, lamps, benches, coaches |
+| `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, doors and sign |
+| `roofs.ts` | What stands on a flat roof: rooms, tanks, panels, sheets and courts, only from `data/campus/roofs.json` |
+| `fountain-flow.ts`, `fountain-stone.ts`, `fountain.tsx` | Fountain: how its water moves (plain numbers, tested), its carved stone, and the five water draws |
+| `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, open-air theatre, kerbs, lamps, benches, coaches |
+| `vinayakar-temple.ts` | The temple near the main gate, its paving, steps and path; all sizes are estimates |
+| `seating.ts` | Where people can sit, what furniture is solid and where shopkeepers stand, read from the drawing code |
+| `shops.ts`, `food-places.ts` | The shops by the flagpole and Ashwin's; the cafe, Rishabh and the stalls |
 | `night.ts` | Every lamp painted into one light map that ground, walls, plants, people and vehicles read, plus the visitor's headlights. There are no live lamps, so night costs the same as day |
 | `tree-models.ts`, `forest.ts` | Species geometry at two detail levels, plus impostors baked once on load |
-| `grass.ts` | Grass blades that wrap around the camera, coloured by the ground maps and kept off anything paved |
+| `grass.ts` | Grass blades ahead of the camera in two layers (one on phones), standing exactly where the ground shader paints lawn, pressed down by shoes and wheels, long beside kerbs and trunks |
+| `footing.ts` | What shoes and wheels stand on: never below the lawn at 0.17 m, and on whatever is really drawn (kerbs, plinths, steps). Also the map of where grass cannot grow |
 | `parked.ts` | Hatchbacks, saloons and SUVs in the marked bays, in near and far detail |
 | `materials.ts`, `sky.ts` | Ground, asphalt, paving, plaster, glass and water shaders; morning, sunset and night rigs |
 | `drone.tsx` | The orbit camera and its composed views |
@@ -47,9 +53,24 @@ Voices are generated offline with `scripts/art/make-voices.py` from `scripts/art
 | Other Android browsers | Google's viewer with `campus-android.glb` |
 | Computers | The model to turn on screen, and a QR code for a phone |
 
-The model is made from the generated world, not drawn separately. `scripts/art/miniature/render.sh` photographs the built site from above, takes its building geometry and trees, traces daylight into the textures, and writes `apps/web/public/ar/`. Run it again after changing buildings, roads or trees, then commit the result: the site build does not do this by itself.
+The model is made from the generated world, not drawn separately. After changing buildings, roads or trees (and after `npm run data:normalize`), rebuild it with one command, from PowerShell, Git Bash or Linux, and commit the result. The site build does not do this by itself, and `tests/integration/miniature.test.mjs` fails while the model is older than `world.json`, `campus.json` or `forest.bin`.
 
-The phone is also running its camera and tracking, so the model is kept near 75,000 triangles and a dozen draw calls, most of them trees. If frames still come late it first draws fewer pixels, then leaves out the smaller trees and the cars; buildings never change. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. If frames still come late, `session.ts` draws fewer pixels, down to half resolution.
+```powershell
+npm run art:miniature                      # everything, about a minute and a half
+npm run art:miniature -- build life pack   # only some steps, while working on the look
+```
+
+| Step (`scripts/art/miniature/`) | What it does |
+| --- | --- |
+| `capture` | Copies the world files, opens the live campus in Chrome, and takes its geometry and a flat picture from above. The ground outside the wall is the site's own land map; nothing is invented |
+| `build` | `build.py` picks and prunes the trees, paints the smaller ones as a canopy on the ground, traces daylight, and bakes walls, roofs, water, soil and walnut into pictures |
+| `life` | Car loops, lamps and names. Names are chosen in `labels.json` by the ids of the places list, most useful first |
+| `pack` | Writes `campus.glb`, `campus-android.glb` and `campus.usdz`, pressing the pictures harder until each fits its size limit |
+| `stills` | `still.webp`, `still-tall.webp` (shown while the model loads) and `poster.jpg` |
+
+It needs Chrome and Python 3.13. The first run makes a virtual environment and installs the packages pinned in `requirements.txt` from PyPI: numpy 2.5.5, scipy 1.18.1, opencv-python-headless 5.1.0.95, pillow 13.0.0, embreex 4.4.0.post1, fonttools 4.69.1, brotli 1.2.1, usd-core 26.11. That and the working files live in `C:\tmp\ssn-mini` (`/tmp/ssn-mini` on Linux), never in the repository. `MINI_WORK`, `MINI_VENV`, `PYTHON` and `MINI_SITE` change the folders, the Python and the site that is photographed; without a dev server on port 5199 it starts its own and stops it again.
+
+The phone is also running its camera and tracking, so the model is kept under 85,000 triangles and a dozen draw calls, most of them trees. If frames still come late, `session.ts` first draws fewer pixels, down to half resolution, then leaves out the smaller trees and the cars; buildings never change. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. `names.ts` finds room for the names: none covers another or the top of another named building, and the least useful step aside.
 
 Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 
@@ -96,7 +117,12 @@ The picture people see when the link is shared (`apps/web/public/brand/preview.j
 Edit its entry in `data/campus/world-extras.json`, then run `npm run data:normalize`.
 
 - `style`: `academic`, `hostel`, `tile` (clay roof), `hall`, `auditorium`, `sports`, `admin`, `pavilion`, `cdc` or `plain`
-- `floors`, `solar` and `name` (lettering on the front)
+- `floors` and `name` (lettering on the front)
+- `roofwork`, copied from `data/campus/roofs.json`: what dated satellite pictures show on that roof. No entry, or an empty one, leaves the roof bare; nothing is placed by chance. Plan positions are read from the picture, heights are estimates. Hostels keep their roofs in `hostels.ts`, long roof lights in `amenities.json`. Guarded by `tests/integration/roofs.test.mjs`
+
+## Walls, fences and hedges beside buildings
+
+`data/campus/boundaries.json` lists each one with the dated picture or photograph that shows it and what was guessed. `apps/web/src/world/boundaries.ts` draws them all and says what they block. Add a wall only where a picture shows one. `npm test` fails when an entry has no evidence, when a road or walk runs into a wall, or when a tree stands in one.
 
 ## What is measured and what is estimated
 

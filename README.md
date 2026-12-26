@@ -27,14 +27,18 @@ We want students, alumni and prospective students to explore the campus virtuall
 
 | Feature | Status |
 | --- | --- |
-| Geographic foundation | Pinned OpenStreetMap snapshot, projected local-metre coordinates, candidate boundary, building footprints, roads, paths and open areas |
+| Geographic foundation | Pinned OpenStreetMap snapshot, the college's submitted site plans, dated satellite pictures and students' corrections, in local metres. Each item says what was seen, told or guessed |
 | Campus viewer | Aerial, plan, landscape and driving modes; landmark selection and mobile controls |
-| Architecture | 61 buildings raised in the browser from mapped footprints, nine of them placed by eye |
+| Architecture | 123 buildings raised in the browser from their footprints. 45 were found in satellite pictures and one is an estimate. Floors follow the college's papers where they give them |
+| Hostels | Gents 1 to 9 (with 9A and 9B) and the girls' hostels, with messes, gates, fences, walks and courts |
+| Places | 96 places to visit: departments, 13 food spots, 22 hostels and homes, 13 sports places, and landmarks |
+| Neighbourhood | The wall round the campus, the road outside, houses, power lines and the lake |
 | Landmarks | Clock Tower, Water Fountain garden, main gate, library, cafe and open-air theatre |
 | Landscaping | CDC pilot, Vama Sundari Park, procedural palms, broadleaf trees, shrubs, grass and textured surfaces |
 | Vegetation expansion | Main Road depth bands, CSE/IT planting, cricket/football margins and thirteen supplementary internal road corridors; estimated placement |
 | Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
 | AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://campus.ssncc.in/ar/) |
+| Time of day | Dawn, morning, dusk and night. The site opens at the visitor's own hour |
 | Multiplayer | Live rooms of about 12 people, text chat, friends, gestures, shared rides, friendly fights that can be turned off, and blocking and reporting: [docs/SAFETY.md](docs/SAFETY.md) |
 | Invites and sharing | Invite links that work for a day or two, video clips and photos made in the browser |
 | Opening | The campus draws itself as a blueprint, then turns real. Add `?build` to the address to replay it |
@@ -45,18 +49,19 @@ We want students, alumni and prospective students to explore the campus virtuall
 
 ### Campus world
 
-![The promenade and clock tower from the opening view](reports/visual-qa/world-home.jpg)
+![The campus from the air, with the clock tower in the middle](reports/visual-qa/world-home.jpg)
 
-The campus is generated in the browser from the mapped footprints: window bays, parapets, roofs, solar rows, kerbs, lamps, lawns and about 15,000 plants. How it works, what is measured and what is estimated: [docs/WORLD.md](docs/WORLD.md).
+The campus is generated in the browser from the mapped footprints: window bays, parapets, roofs, solar rows, kerbs, lamps, lawns and about 28,000 plants. How it works, what is measured and what is estimated: [docs/WORLD.md](docs/WORLD.md).
 
 | Clock tower at night | Water Fountain garden |
 | --- | --- |
 | ![Clock tower at night](reports/visual-qa/world-night.jpg) | ![Water Fountain garden](reports/visual-qa/world-fountain.jpg) |
+| ![The main gate](reports/visual-qa/world-gate.jpg) | ![Clock tower at dawn](reports/visual-qa/world-dawn.jpg) |
 | ![Loading screen](reports/visual-qa/world-splash.jpg) | ![Driving in the rain](reports/visual-qa/world-drive.jpg) |
 
 ![Scale model of the campus for AR](apps/web/public/ar/poster.jpg)
 
-Useful URL parameters: `?place=clock-tower`, `?light=sunset` or `?light=night`, `?weather=rain` or `?weather=clear`, `?view=drive`, and `?cam=x,y,z,tx,ty,tz` for an exact camera.
+Useful URL parameters: `?place=clock-tower`, `?light=dawn`, `?light=day`, `?light=sunset` or `?light=night`, `?weather=rain` or `?weather=clear`, `?view=drive`, and `?cam=x,y,z,tx,ty,tz` for an exact camera.
 
 ## Quick start
 
@@ -106,7 +111,9 @@ Geographic evidence + licensed reference imagery
 | `scripts/park-landscape.mjs` | Park paths and planting |
 | `scripts/campus-models.mjs` | Exterior model intake and footprint fitting |
 | `scripts/build-assets.mjs` | Sculta compilation and asset checks |
+| `apps/web/src/world/` | The campus itself: buildings, hostels, water, light, plants and furniture |
 | `data/campus/` | Source map, planting configurations and geographic evidence |
+| `references/official-papers/` | The college's submitted papers behind the map |
 | `assets/source/sculta/` | Procedural 3D source assets |
 | `tests/` | Integration and browser validation |
 | `docs/` | Status, provenance and toolchain |
@@ -206,6 +213,8 @@ Browser tests use installed Google Chrome; set `SSN_BROWSER_CHANNEL=msedge` to u
 
 - [Detailed project status](docs/STATUS.md) — historical implementation and verification records.
 - [Data provenance](docs/DATA-PROVENANCE.md) — geographic sources and reference requirements.
+- [Building evidence](docs/building-evidence.md): what each building is based on.
+- [Official papers](references/official-papers/README.md): site plans, building tables and reports the college submitted. They keep their own terms.
 - [Pinned toolchain](docs/TOOLCHAIN.md).
 - [Original master plan](SSN-WORLD-CODEX-MASTER-PLAN.md).
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) — geographic data, ODbL.

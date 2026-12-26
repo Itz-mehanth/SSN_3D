@@ -62,8 +62,8 @@ kbd { display: inline-block; min-width: 1.65em; padding: 0.16em 0.42em 0.2em; bo
 .hud-speed span { margin-left: 6px; font-size: 14px; }
 .hud-speed i { display: block; height: 5px; margin-top: 9px; border-radius: 3px; background: var(--kerb); transform-origin: right; transition: transform 0.12s linear; }
 .hud-speed em { display: block; margin-top: 5px; font-style: normal; }
-.hud .hud-prompt { position: absolute; left: 50%; bottom: calc(var(--low) + 66px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; border: 0; border-radius: 11px; background: var(--blue); color: #fff; font: 620 16px/1.2 var(--face); }
-.hud-energy { position: absolute; left: 50%; bottom: calc(var(--low) + 116px); transform: translateX(-50%); width: 190px; height: 10px; padding: 2px; border-radius: 6px; background: #0a1a30a6; }
+.hud .hud-prompt { margin: 0; position: absolute; left: 50%; bottom: calc(var(--low) + 84px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; border: 0; border-radius: 11px; background: var(--blue); color: #fff; font: 620 16px/1.2 var(--face); }
+.hud-energy { position: absolute; left: 50%; bottom: calc(var(--low) + 136px); transform: translateX(-50%); width: 190px; height: 10px; padding: 2px; border-radius: 6px; background: #0a1a30a6; }
 .hud-energy i { display: block; height: 100%; border-radius: 4px; background: #fff; transform-origin: left; transition: transform 0.15s linear; } .hud-energy[data-low="true"] i { background: #ff6a55; }
 .hud[data-input="touch"] .hud-energy { bottom: auto; top: 58px; width: 120px; }
 .hud-company { position: absolute; left: var(--gap); top: calc(max(14px, env(safe-area-inset-top)) + 204px); width: max-content; max-width: 200px; margin: 0; padding: 7px 12px; border-radius: 10px; background: var(--blue); color: #fff; font: 600 13.5px/1.35 var(--face); }
@@ -71,6 +71,17 @@ kbd { display: inline-block; min-width: 1.65em; padding: 0.16em 0.42em 0.2em; bo
 @media (max-height: 460px) { .hud[data-input="touch"] .hud-company { top: 146px; } }
 .hud .hud-prompt:hover { background: var(--blue-2); }
 .hud-keys { position: absolute; left: var(--gap); bottom: var(--low); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; max-width: calc(100% - 200px); padding: 8px 12px; border-radius: 11px; background: #0a1a30a6; font-size: 13.5px; }
+/* The quick bar: one slot for each way of getting about. */
+.hud-modes { position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); display: flex; gap: 6px; }
+.hud .hud-modes button { position: relative; display: grid; justify-items: center; gap: 2px; width: 62px; padding: 9px 0 6px; border: 2px solid transparent; border-radius: 11px; background: #0a1a30a6; color: #fff; font: 600 12px/1.2 var(--face); }
+.hud-modes svg { width: 24px; height: 24px; } .hud .hud-modes kbd { position: absolute; left: 4px; top: 4px; min-width: 0; padding: 0 5px; font-size: 11px; line-height: 16px; }
+.hud .hud-modes button:hover { background: var(--blue); } .hud .hud-modes button[aria-pressed="true"] { border-color: var(--kerb); background: var(--kerb); color: var(--kerb-dark); }
+.hud[data-input="touch"] .hud-modes { bottom: auto; top: 50%; z-index: 2; padding: 8px; border-radius: 16px; background: #0a1a30d9; }
+.hud-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ffffffd9; box-shadow: 0 0 0 1px #0a1a3073; }
+.hud:not([data-input="touch"]) .hud-keys { max-width: calc(50% - 170px); }
+@media (max-width: 1100px) { .hud:not([data-input="touch"]) .hud-keys { bottom: calc(var(--low) + 78px); max-width: 300px; } }
+.menu .menu-key { min-width: 64px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--edge); border-radius: 8px; background: #edf3fb; color: inherit; font: 650 14px/1.2 var(--face); } .menu .menu-key:hover { border-color: var(--blue-2); } .menu .menu-key[data-asking="true"] { background: var(--kerb); border-color: var(--kerb); color: var(--kerb-dark); }
+.menu-controls em { display: block; font-style: normal; font-weight: 600; }
 .hud-keys kbd + kbd { margin-left: 3px; }
 .hud-keys button { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 .hud-touch { position: absolute; left: max(18px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; }

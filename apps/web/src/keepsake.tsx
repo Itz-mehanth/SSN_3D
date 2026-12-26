@@ -1,3 +1,4 @@
+import { drawFrame } from './world/finish'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addAfterEffect, useThree } from '@react-three/fiber'
 import { moment } from './analytics'
@@ -91,7 +92,7 @@ export function PhotoCapture({ request, place, onDone, onError }: { request: num
     const ratio = gl.getPixelRatio(), sharp = Math.max(ratio, Math.min(3, 2400 / Math.max(size.width, size.height)))
     try {
       if (sharp !== ratio) gl.setPixelRatio(sharp)
-      gl.render(scene, camera)
+      drawFrame(gl, scene, camera)
       const picture = document.createElement('canvas'), { width, height } = gl.domElement
       picture.width = width; picture.height = height
       const pen = picture.getContext('2d', { alpha: false })!, unit = Math.min(width, height)
@@ -102,7 +103,7 @@ export function PhotoCapture({ request, place, onDone, onError }: { request: num
         else onError('The photo could not be made.')
       }, 'image/jpeg', 0.93)
     } catch { onError('The photo could not be taken.') }
-    if (sharp !== ratio) { gl.setPixelRatio(ratio); gl.render(scene, camera) }
+    if (sharp !== ratio) { gl.setPixelRatio(ratio); drawFrame(gl, scene, camera) }
   }, [request, gl, scene, camera, size, place, onDone, onError])
   return null
 }

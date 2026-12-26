@@ -1,5 +1,5 @@
 import './ar.css'
-import { PerspectiveCamera, Scene, Timer, WebGLRenderer } from 'three'
+import { PerspectiveCamera, Scene, Timer, Vector3, WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { moment, startAnalytics } from '../analytics'
 import { CampusModel } from './model'
@@ -67,9 +67,17 @@ async function start() {
     const words_ = document.querySelector<HTMLElement>('.intro')!.getBoundingClientRect(), free = wide ? w - words_.right : words_.top
     camera.setViewOffset(w, h, wide ? -(w - free) / 2 : 0, wide ? 0 : (h - free) / 2 - 26, w, h)
     if (reset) {
-      const reach = Math.max(1.5, 0.94 / Math.tan(camera.fov * Math.PI / 360) / (wide ? Math.min(free / h, 1.9) : w / h) * (wide ? 0.5 : 0.52))
-      orbit.target.set(0, 0.012, 0.01); orbit.maxDistance = Math.max(3.2, reach * 1.2)
-      camera.position.setFromSphericalCoords(reach, wide ? 1.02 : 0.8, 0.34).add(orbit.target)
+      // As large as the free space allows. On a tall screen it is seen from the gate end, where its length runs up the screen.
+      const polar = wide ? 1.08 : 0.98, turn = wide ? 0.34 : 1.16, room = wide ? [free - 90, h - 190] : [w - 34, free - 130], { width, depth } = model.footprint
+      let reach = 1
+      orbit.target.set(0, 0.02, 0.015)
+      for (let i = 0; i < 12; i++) {
+        camera.position.setFromSphericalCoords(reach, polar, turn).add(orbit.target); camera.lookAt(orbit.target); camera.updateMatrixWorld(true)
+        const at = [-1, 1].flatMap((a) => [-1, 1].map((b) => new Vector3(a * width / 2, 0, b * depth / 2).applyMatrix4(camera.matrixWorldInverse))), tall = h / 2 / Math.tan(camera.fov * Math.PI / 360)
+        reach *= Math.max(...at.map((p) => Math.max(Math.abs(p.x) * 2 / room[0], Math.abs(p.y) * 2 / room[1]) * tall / -p.z))
+      }
+      orbit.maxDistance = Math.max(3.2, reach * 1.2)
+      camera.position.setFromSphericalCoords(reach, polar, turn).add(orbit.target)
     }
   }
   frame(true)

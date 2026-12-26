@@ -7,6 +7,7 @@ import polygonClipping from 'polygon-clipping'
 import { clipLine, clipPolygons, originWgs84, pointInRing, relationPolygons, signedArea, toLocal, toWgs84 } from '../../scripts/campus-geometry.mjs'
 import { requireSuccess, root, runCli } from '../../scripts/sculta.mjs'
 import { driveStarts, findDriveSpawn, makeDriveArea } from '../../apps/web/src/drive-model.ts'
+import { forecourt } from '../../apps/web/src/world/locality.ts'
 
 function geodesicApproximation([aLon, aLat], [bLon, bLat]) {
   const radians = Math.PI / 180
@@ -114,7 +115,7 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   const approach = data.routes.find(({ id }) => id === waterFountain.approachId)
   assert.equal(approach.kind, 'path')
   const approachEnd = approach.lines[0].at(-1)
-  assert.ok(Math.abs(waterFountain.position[0] - approachEnd[0]) < 1)
+  assert.ok(Math.abs(waterFountain.position[0] - approachEnd[0]) < 3) // Read from the 2026 picture; the mapped path is 2.5 m to one side.
   assert.ok(waterFountain.position[1] > approachEnd[1])
   assert.ok(waterFountain.position[0] < data.pilot.center[0] - 40)
   assert.ok(Math.abs(waterFountain.position[1] - data.pilot.center[1]) < 12)
@@ -151,16 +152,18 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   const { park } = landscape
   const parkOutline = data.areas.find(({ id }) => id === park.areaId).polygons
   assert.equal(park.zoneId, 45)
-  assert.equal(park.medians.length, 2)
+  assert.equal(park.medians.length, 3)
   assert.ok(park.paths.length >= 2 && park.estimatedPaths.length === 2)
-  assert.ok(park.vegetation.length >= 130 && park.vegetation.length <= 380)
+  // The clipped hedge along the promenade is one row of touching plants, so it is counted apart from the trees and beds.
+  const clipped = park.vegetation.filter(({ species }) => species === 'Clipped shrub').length, others = park.vegetation.length - clipped
+  assert.ok(others >= 130 && others <= 380 && clipped >= 100 && clipped <= 320, `${others} plants and ${clipped} in the hedge`)
   assert.ok(park.vegetation.some(({ kind }) => kind === 'shrub'))
   assert.equal(new Set(park.vegetation.map(({ id }) => id)).size, park.vegetation.length)
   for (const plant of park.vegetation) {
     assert.ok(parkOutline.some((polygon) => contains(plant.position, polygon)))
     assert.ok(!park.paths.some((polygon) => contains(plant.position, polygon)))
     assert.ok(!clockTower.outline.some((polygon) => contains(plant.position, polygon)))
-    if (plant.kind === 'shrub') assert.ok(park.medians.some((polygon) => contains(plant.position, polygon)))
+    if (plant.kind === 'shrub' && plant.species !== 'Clipped shrub') assert.ok(park.medians.some((polygon) => contains(plant.position, polygon)))
   }
   assert.ok(!landscape.grassPolygons.some((polygon) => contains(waterFountain.position, polygon)))
   assert.ok(!landscape.vegetation.some(({ position }) => contains(position, waterFountain.outline[0])))
@@ -192,32 +195,13 @@ test('footpaths stop at paved areas, so the two never flicker at the same height
   assert.ok(largest < 1, `${largest.toFixed(1)} m2 of footpath lies on paving`)
 })
 
-test('Metro Cafe, Rishabh and Ashwins stand on free ground and face the right way', async () => {
-  const read = async (file) => JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1', file), 'utf8'))
-  const [campus, world] = [await read('campus.json'), await read('world.json')]
-  for (const id of ['metro-cafe', 'rishabh-food-court', 'ashwins-store']) {
-    const spot = campus.scenicSpots.find((s) => s.id === id)
-    assert.equal(spot.confidence, 'provisional-placement')
-    assert.ok(pointInRing(spot.position, campus.boundary.ring))
-    const others = campus.scenicSpots.filter((s) => s.id !== id).flatMap((s) => s.outline)
-    for (const taken of [world.roads, world.paths, world.buildings.flatMap((b) => b.polygons), others]) {
-      assert.equal(polygonClipping.intersection(spot.outline, taken).length, 0, `${id} overlaps something`)
-    }
-  }
-  // Metro Cafe faces straight down the CSE walk, and the other two face their roads.
-  const spot = (id) => campus.scenicSpots.find((s) => s.id === id)
-  const walk = campus.routes.find(({ id }) => id === 'way/384463572').lines[0]
-  assert.ok(Math.abs(spot('metro-cafe').position[1] - walk[0][1]) < 0.2)
-  for (const id of ['metro-cafe', 'rishabh-food-court', 'ashwins-store']) assert.equal(spot(id).model.yaw, Math.PI / 2)
-})
-
 test('choosing the main gate starts people outside it, facing in, with room to drive', async () => {
   const data = JSON.parse(await readFile(join(root, 'apps/web/public/world/phase-1/campus.json'), 'utf8'))
   const gate = data.scenicSpots.find(({ id }) => id === 'main-entrance')
   const fits = makeDriveArea(data.boundary.ring, [
     ...data.buildings.flatMap(({ polygons }) => polygons),
     ...data.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map((ring) => [ring])),
-  ])
+  ], [], [forecourt])
   const starts = driveStarts(data.driveRoads, findDriveSpawn(data.driveRoads, gate.driveEntry ?? gate.position, fits), fits)
   assert.ok(starts.length >= 3)
   const outward = [Math.sin(gate.model.yaw), Math.cos(gate.model.yaw)]

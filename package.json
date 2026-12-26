@@ -15,7 +15,7 @@
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
     "data:fetch": "node scripts/fetch-campus.mjs",
-    "data:normalize": "node scripts/normalize-campus.mjs && node scripts/build-world.mjs",
+    "data:normalize": "node scripts/normalize-campus.mjs && node scripts/build-world.mjs && node scripts/write-building-evidence.mjs",
     "world:verify": "node scripts/normalize-campus.mjs --check",
     "assets:build": "node scripts/build-assets.mjs && node scripts/build-rideables.mjs",
     "assets:validate": "node scripts/build-assets.mjs --validate",
@@ -27,7 +27,8 @@
     "build": "node scripts/public-build.mjs",
     "prebuild:demo": "npm run data:normalize && npm run assets:build && npm run brand:build",
     "build:demo": "npm run build:demo --workspace @ssn-world/web",
-    "brand:build": "node scripts/build-brand.mjs"
+    "brand:build": "node scripts/build-brand.mjs",
+    "art:miniature": "node scripts/art/miniature/render.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",

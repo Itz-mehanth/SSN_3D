@@ -1,0 +1,872 @@
+{
+  "area": "Hostels: the gents' side in the south-east and the ladies' side north of the park",
+  "note": "Pictures from orbit, listings and photographs were looked at for study; none is stored here. No warden's office, gym or sick room was found on any map inside the hostels. The college's own hostel page refused automated reading, so only its photographs found by image search were seen. A name is null when nothing proves it.",
+  "buildings": [
+    {
+      "id": "relation/19682616",
+      "drawn": true,
+      "name": "Gents Hostel 1",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Both bars and the brown roof between them stand as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Gents Hostel-1 at (347,84) and (342,99)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "GH1",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "Two bars joined by a brown covered way at the north end."
+    },
+    {
+      "id": "way/765619662",
+      "drawn": true,
+      "name": "Gents Hostel 2",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Double cross plan stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Gents Hostel-2 at (283,98)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "GH2",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Board reading GENTS HOSTEL - II over a gated way through",
+          "source": "shiksha.com gallery photograph",
+          "date": "2018"
+        },
+        {
+          "what": "Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II",
+          "source": "Environmental clearance filing of the SSN Trust",
+          "date": "2021"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "A photograph shows the board GENTS HOSTEL - II over a gate through the middle; which side it faces is not known."
+    },
+    {
+      "id": "way/765619661",
+      "drawn": true,
+      "name": "Gents Hostel 3",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Named Gents Hostel 3; there is no hostel called PG",
+          "source": "a student who lives there",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Number 42 in the row of gents hostels on the site map",
+          "source": "College Self Study Report, page 163",
+          "date": "2017"
+        },
+        {
+          "what": "Long single bar stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "PG Hostel 1, 3 levels",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Pg Hostel Block-1 at (380,181); Gents Hostel-3 at (434,280), on the UG mess",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "rename",
+      "note": "Number settled by a student and by the site map in the college's report of 2017."
+    },
+    {
+      "id": "way/765619660",
+      "drawn": true,
+      "name": "Gents Hostel 4",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Two bars and the link between stand as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "GH4",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Gents Hostel-6 at (320,185)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "Number settled by a student and by the site map in the college's report of 2017."
+    },
+    {
+      "id": "relation/19682615",
+      "drawn": true,
+      "name": "Gents Hostel 6",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Named Gents Hostel 6; there is no hostel called PG",
+          "source": "a student who lives there",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Number 45 in the row of gents hostels on the site map",
+          "source": "College Self Study Report, page 163",
+          "date": "2017"
+        },
+        {
+          "what": "Many-winged block stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "GH5",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Gents Hostel-5 at (445,222)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": ""
+    },
+    {
+      "id": "relation/19682648",
+      "drawn": true,
+      "name": "Gents Hostel 5",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Named Gents Hostel 5; there is no hostel called PG",
+          "source": "a student who lives there",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Number 44 in the row of gents hostels on the site map",
+          "source": "College Self Study Report, page 163",
+          "date": "2017"
+        },
+        {
+          "what": "Block with two courts stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "GH6, 5 levels",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "GENTS HOSTEL-7 at (363,267)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "7 is proven on the east half by a listing. That 6 is the west half follows from OpenStreetMap naming the whole block GH6."
+    },
+    {
+      "id": "way/1435780747",
+      "drawn": true,
+      "name": "Gents Hostel 7 and 8 (International Hostel)",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Named Gents Hostel 7 and 8; there is no hostel called PG",
+          "source": "a student who lives there",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Plan with north court stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2026-12-17"
+        },
+        {
+          "what": "International Hostel",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Doorways lettered INTERNATIONAL HOSTEL and GENTS HOSTEL-8",
+          "source": "College hostel page photographs",
+          "date": "2025"
+        },
+        {
+          "what": "International Hostel at (372,344)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "Both boards are photographed: INTERNATIONAL HOSTEL and GENTS HOSTEL-8."
+    },
+    {
+      "id": "orbit/south-block",
+      "drawn": true,
+      "name": "Gents Hostel 9 (9A and 9B)",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Finished building, paved drive on the west and south",
+          "source": "Esri World Imagery Wayback",
+          "date": "2026-12-17"
+        },
+        {
+          "what": "Gents Hostel-9 at (282,329)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "redraw",
+      "note": "Finished since the older picture: arms on both sides, a court open to the west, and a white dome open at the top over an inner court (a student, 2026-12-26; the picture looks straight down through it). Floors 0 to 7 and then the terrace, one entrance for 9A, facing west, and one for 9B, facing Gents Hostels 7 and 8 (the project's owner, 2026-12-26). Which stretch of those fronts has the door is a guess."
+    },
+    {
+      "id": "orbit/south-block-hall",
+      "drawn": true,
+      "name": null,
+      "kind": "hall beside Gents Hostel 9",
+      "evidence": [
+        {
+          "what": "Low roof about 50 m by 16 m",
+          "source": "Esri World Imagery Wayback",
+          "date": "2026-12-17"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "add",
+      "note": "A low flat-roofed block with one cut corner, joined to Gents Hostel 9 by a short link. Ask: is the low block behind GH9 its mess?"
+    },
+    {
+      "id": "way/1435780745",
+      "drawn": true,
+      "name": "UG Mess",
+      "kind": "mess",
+      "evidence": [
+        {
+          "what": "Long flat roof stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "UG Mess",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Gents Hostel Mess at (432,272)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "Listed as Gents Hostel Mess too."
+    },
+    {
+      "id": "way/1435780749",
+      "drawn": true,
+      "name": "PG Mess",
+      "kind": "mess",
+      "evidence": [
+        {
+          "what": "Y-shaped roof stands as drawn",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "PG Mess, 2 levels",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Ramadevi Caterers at (276,146)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The caterer Ramadevi is listed on it."
+    },
+    {
+      "id": "way/765619665",
+      "drawn": true,
+      "name": "Hostel Laundry",
+      "kind": "hostel and laundry",
+      "evidence": [
+        {
+          "what": "White roof 14 m by 15 m and a line of white marks 10 m east of it",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "2 levels",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Pg Hostel Block-3 at (384,145)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Venkatesh Launderers and Dry Cleaning at (379,143), with a photograph of washing dated January 2026",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "likely",
+      "action": "redraw",
+      "note": "Two listings stand inside the one roof. White sheet roof in two slopes, with a row of posts for drying lines to the east. Ask: is the laundry on the ground floor of PG Hostel Block 3?"
+    },
+    {
+      "id": "way/765619663",
+      "drawn": true,
+      "name": "Old Building (abandoned)",
+      "kind": "ruin",
+      "evidence": [
+        {
+          "what": "Red tiled part to the north with broken ridges, a sunken part to the south with three dark holes in it, half a grey slab still flat",
+          "source": "Esri World Imagery Wayback",
+          "date": "2026-06-30"
+        },
+        {
+          "what": "PG Hostel Block 2 at (357,135)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "likely",
+      "action": "redraw",
+      "note": "Students: an abandoned small building stands next to the laundry. A map listing puts PG Hostel Block 2 within a few metres, but nobody could live under this roof, so the hostel name is left off. Ask: where is PG Hostel Block 2?"
+    },
+    {
+      "id": "way/765619664",
+      "drawn": true,
+      "name": null,
+      "kind": "small red-roofed building",
+      "evidence": [
+        {
+          "what": "Red roof 14 m square",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "keep",
+      "note": "Ask: what is the red-roofed hut between GH1 and the laundry (west one)?"
+    },
+    {
+      "id": "way/765619666",
+      "drawn": true,
+      "name": "Secondary Substation",
+      "kind": "long shed",
+      "evidence": [
+        {
+          "what": "Dark roof 33 m by 12 m",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Secondary Substation, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "way/765612854",
+      "drawn": true,
+      "name": "Animal House",
+      "kind": "small red-roofed building, two floors",
+      "evidence": [
+        {
+          "what": "Red roof 9 m by 11 m",
+          "source": "Esri World Imagery Wayback",
+          "date": "2026-12-17"
+        },
+        {
+          "what": "Animal House, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "detected/95d383d4-eda1",
+      "drawn": true,
+      "name": null,
+      "kind": "long narrow shelter",
+      "evidence": [
+        {
+          "what": "White strip half under trees",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "keep",
+      "note": "A torn white roof 22 m by 4 m facing the brown court north of GH1. Ask: is it the cycle and two-wheeler stand?"
+    },
+    {
+      "id": "detected/f4a3bda6-5773",
+      "drawn": true,
+      "name": null,
+      "kind": "east end of the UG Mess",
+      "evidence": [
+        {
+          "what": "Small roofs joined to the mess",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "Joined to the mess roof; probably its kitchen. Ask: is the east end of the UG mess the kitchen?"
+    },
+    {
+      "id": "detected/284cde2b-691e",
+      "drawn": true,
+      "name": "Sewage Treatment Plant",
+      "kind": "tank",
+      "evidence": [
+        {
+          "what": "Open tanks",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Sewage Treatment Plant, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "detected/386b8315-c0b9",
+      "drawn": true,
+      "name": "Sewage Treatment Plant",
+      "kind": "tank",
+      "evidence": [
+        {
+          "what": "Open tanks",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Sewage Treatment Plant, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "detected/9a776b75-f4a7",
+      "drawn": true,
+      "name": "Sewage Treatment Plant",
+      "kind": "tank",
+      "evidence": [
+        {
+          "what": "Open tanks",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Sewage Treatment Plant, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "relation/19682651",
+      "drawn": true,
+      "name": "Ladies Hostel Block 1",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Two courts and pale roof stand as drawn; the map outline sat 3 to 7 m north-west of the picture, and has been moved 4 m east and 3.2 m south",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Ladies Hostel",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Ladies Hostel Block-1 at (-104,-192)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "rename",
+      "note": "The big block with two courts. The board on its gatehouse says only LADIES HOSTEL."
+    },
+    {
+      "id": "way/765619679",
+      "drawn": true,
+      "name": "Ladies Hostel Block 2",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Red terrace stands as drawn",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Ladies Hostel Block-2 at (-78,-142)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II",
+          "source": "Environmental clearance filing of the SSN Trust",
+          "date": "2021"
+        }
+      ],
+      "certainty": "proven",
+      "action": "name board",
+      "note": ""
+    },
+    {
+      "id": "way/765619678",
+      "drawn": true,
+      "name": "Ladies Hostel Block 3",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Red terrace stands as drawn",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Ladies Hostel Block-3 at (-48,-155) and Block 3 at (-38,-155)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II",
+          "source": "Environmental clearance filing of the SSN Trust",
+          "date": "2021"
+        }
+      ],
+      "certainty": "proven",
+      "action": "name",
+      "note": ""
+    },
+    {
+      "id": "way/765619675",
+      "drawn": true,
+      "name": "Ladies Hostel 4",
+      "kind": "hostel",
+      "evidence": [
+        {
+          "what": "Long red terrace stands as drawn",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "SSN Ladies Hostel 4 at (66,-146)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II",
+          "source": "Environmental clearance filing of the SSN Trust",
+          "date": "2021"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "The pin stands in front of this long block, by the shop. Google marks the listing closed."
+    },
+    {
+      "id": "detected/9311d0e8-b5dc",
+      "drawn": true,
+      "name": "Ashwin's",
+      "kind": "shop in Ladies Hostel 4",
+      "evidence": [
+        {
+          "what": "Pale roof 13 m by 8 m, bare ground to its west",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Ashwins Students Needs Store at (65,-139)",
+          "source": "Google Maps listing",
+          "date": "2026-12-26"
+        },
+        {
+          "what": "White wall under a grey ribbed roof on blue steel trusses, red boards VISHVAA CAMPUS STORE & FOOD COURT, wide store opening on the left, glass door on the right",
+          "source": "Google Maps listing photograph",
+          "date": "2017-07-14"
+        },
+        {
+          "what": "Ashwin's is a part of the hostel building",
+          "source": "Student, in conversation",
+          "date": "2026-12-26"
+        }
+      ],
+      "certainty": "proven",
+      "action": "join to the hostel",
+      "note": "A student says it is part of the hostel. From orbit its roof stands 20 m south of the long block with trees between, so it is drawn as a low wing with a covered way; the covered way is an estimate. Ask: do you walk under a roof from the hostel to Ashwin's?"
+    },
+    {
+      "id": "way/765619676",
+      "drawn": true,
+      "name": null,
+      "kind": "hostel block",
+      "evidence": [
+        {
+          "what": "Stands as drawn",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II",
+          "source": "Environmental clearance filing of the SSN Trust",
+          "date": "2021"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "keep",
+      "note": "Cross-shaped, red terrace, between the grey-roofed hall and Ladies Hostel 4. Ask: which ladies' hostel is this?"
+    },
+    {
+      "id": "way/765619677",
+      "drawn": true,
+      "name": null,
+      "kind": "block with a ribbed roof",
+      "evidence": [
+        {
+          "what": "Ribbed grey roof, ridge running north to south, no tanks on it",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "4 levels",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "restyle",
+      "note": "One wide grey sheet roof with a ridge and rooms round a service yard. OpenStreetMap gives four floors. Ask: is this a ladies' hostel or their mess?"
+    },
+    {
+      "id": "detected/17542236-0254",
+      "drawn": true,
+      "name": null,
+      "kind": "service rooms south of the grey-roofed hall",
+      "evidence": [
+        {
+          "what": "Flat grey roofs joined to the hall",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "keep",
+      "note": "Ask: is this the ladies' mess kitchen?"
+    },
+    {
+      "id": "detected/9a6d1a46-89da",
+      "drawn": false,
+      "name": null,
+      "kind": "open brown court",
+      "evidence": [
+        {
+          "what": "Red-brown paving",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "The same court, open",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        }
+      ],
+      "certainty": "likely",
+      "action": "remove",
+      "note": "The outline lies on a paved court under a tree, not on a roof."
+    },
+    {
+      "id": "orbit/ladies-store",
+      "drawn": true,
+      "name": null,
+      "kind": "small flat-roofed room",
+      "evidence": [
+        {
+          "what": "Pale flat roof 11 m by 6 m",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "add",
+      "note": "Beside the brown court, joined to the hall. Ask: what is the small room west of the grey-roofed hall?"
+    },
+    {
+      "id": "detected/ef6760d5-a303",
+      "drawn": true,
+      "name": "Parents' Waiting Hall",
+      "kind": "small flat-roofed room",
+      "evidence": [
+        {
+          "what": "Flat roof 9 m by 7 m",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Parents' Waiting Hall, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "way/765619680",
+      "drawn": true,
+      "name": null,
+      "kind": "hostel block",
+      "evidence": [
+        {
+          "what": "Stands as drawn",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II",
+          "source": "Environmental clearance filing of the SSN Trust",
+          "date": "2021"
+        }
+      ],
+      "certainty": "unknown",
+      "action": "keep",
+      "note": "Pale terrace with raised middle roofs. Ask: which ladies' hostel stands just west of Block 2?"
+    },
+    {
+      "id": "relation/19682652",
+      "drawn": true,
+      "name": "Postgraduate Ladies Hostel, Block A",
+      "kind": "hostel block",
+      "evidence": [
+        {
+          "what": "Stands as drawn",
+          "source": "Esri World Imagery, newest at capture",
+          "date": "2026"
+        },
+        {
+          "what": "Square court and a sheet-roofed east wing",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "Postgraduate Ladies Hostel, Block A, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "way/765619674",
+      "drawn": true,
+      "name": "Ladies Hostel 6",
+      "kind": "hostel-like block",
+      "evidence": [
+        {
+          "what": "Red terrace with rows of solar water heaters round two courts",
+          "source": "Esri World Imagery Wayback",
+          "date": "2025-07-31"
+        },
+        {
+          "what": "4 levels, no name",
+          "source": "OpenStreetMap",
+          "date": "2026-12-16"
+        },
+        {
+          "what": "Ladies Hostel 6, on the plan or in the tables",
+          "source": "Site plan and building tables filed by the college for environmental clearance",
+          "date": "2023"
+        }
+      ],
+      "certainty": "proven",
+      "action": "keep",
+      "note": "The name comes from the papers the college filed."
+    },
+    {
+      "id": "orbit/ladies-porch",
+      "drawn": true,
+      "name": null,
+      "kind": "low entrance hall",
+      "evidence": [
+        {
+          "what": "A lower grey roof filling the notch in the south side of the long ladies' block",
+          "source": "Esri World Imagery Wayback",
+          "date": "2026-06-30"
+        }
+      ],
+      "certainty": "likely",
+      "action": "added",
+      "note": "Drawn as one low storey. Ask: is the low part on the south side of the long ladies' hostel its main entrance?"
+    }
+  ]
+}
