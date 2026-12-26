@@ -70,6 +70,8 @@ function PerformanceMonitor({continuous,onReport}:{continuous:boolean;onReport:(
   return null
 }
 
+/** Metres from the map board at which it opens the map: the front of the low wall is about 2.5 m away. */
+const mapBoardReach = 4
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
 const driveKeys: Partial<Record<string, DriveAction>> = {
   KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', ArrowUp: 'forward', ArrowDown: 'reverse', ArrowLeft: 'left', ArrowRight: 'right', Space: 'brake', KeyX: 'handbrake',
@@ -338,6 +340,15 @@ export function CampusApp() {
     if(!nearby)return
     moment(`/place/${nearby.p.id.replace(/\W+/g,'-')}`,'/place/[place]');setDiscovered(old=>old.includes(nearby.p.id)?old:[...old,nearby.p.id]);setDiscoveryToast(nearby.p.name)
   },[driving,drive.position,discoverable,discovered])
+  // Walking up to the map board at the fountain garden opens the map, once for each visit.
+  const readMapBoard=useRef(false)
+  useEffect(()=>{
+    const at=data?.landscape.mapBoard
+    if(!driving||!at||!drive.position)return
+    const away=Math.hypot(at[0]-drive.position[0],at[1]-drive.position[1])
+    if(away>mapBoardReach+1.5)readMapBoard.current=false
+    else if(away<mapBoardReach&&drive.mode==='walk'&&!readMapBoard.current){readMapBoard.current=true;if(!settingsOpen&&!photoMode){calm();setMapOpen(true)}}
+  },[driving,drive.position,drive.mode,data,settingsOpen,photoMode])
   useEffect(()=>{if(!discoveryToast)return;const timer=window.setTimeout(()=>setDiscoveryToast(null),3500);return()=>window.clearTimeout(timer)},[discoveryToast])
   // Time and weather move only while someone is exploring. Showers build and clear over about half a minute.
   const remember=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{/* Storage is optional. */}}

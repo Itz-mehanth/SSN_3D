@@ -1,0 +1,10 @@
+{
+  "note": "Walks that OpenStreetMap does not have. Estimated by eye from aerial views the user supplied on 25 and 26 December 2026, fitted to the mapped fountain, Administrative Block and road. Not measured on site.",
+  "walks": [
+    { "id": "fountain-west-walk", "widthM": 3.4, "line": [[-41.6, 58.925], [-44.5, 59.6], [-50.5, 64.1], [-53, 64.9], [-61.6, 64.9]] },
+    { "id": "rishabhs-walk", "widthM": 2.6, "line": [[-61.6, 64.9], [-66.3, 70.4], [-68.9, 76.2], [-75.5, 80.6], [-80, 81.8], [-90.245, 82.2]], "joinsRoadId": "way/765619655" }
+  ],
+  "pads": [
+    { "id": "administration-corner", "ring": [[-65.3, 58], [-62.1, 59], [-60.2, 61.4], [-58.6, 62.7], [-58.6, 67.1], [-60.3, 67.6], [-61.2, 69], [-61.8, 70.6], [-63.6, 72.2], [-65.8, 73.2], [-66.9, 74.8], [-67.6, 77.6], [-71.5, 79.9], [-71, 76], [-70.6, 71], [-70.4, 66.4], [-65.3, 66.4], [-65.3, 58]] }
+  ]
+}
