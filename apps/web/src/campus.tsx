@@ -1,3 +1,4 @@
+import walkFittings from '../../../data/campus/walk-fittings.json'
 import { firstLight, nextLight, type Lighting } from './world/clock'
 import type { ReactNode } from "react"
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -72,6 +73,8 @@ function PerformanceMonitor({continuous,onReport}:{continuous:boolean;onReport:(
   return null
 }
 
+/** The board that opens the map, and from how near: the low wall in front of it is about 1.8 m away. */
+const mapBoard = walkFittings.boards.find(({ shows }) => shows === 'map')!.at, mapBoardReach = 4
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
 const arrows: Partial<Record<string, DriveAction>> = { ArrowUp: 'forward', ArrowDown: 'reverse', ArrowLeft: 'left', ArrowRight: 'right' }
 const saved = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
@@ -348,6 +351,14 @@ export function CampusApp() {
     if(!nearby)return
     moment(`/place/${nearby.p.id.replace(/\W+/g,'-')}`,'/place/[place]');setDiscovered(old=>old.includes(nearby.p.id)?old:[...old,nearby.p.id]);setDiscoveryToast(nearby.p.name)
   },[driving,drive.position,discoverable,discovered])
+  // Walking up to the map board beside the fountain garden opens the map, once for each visit.
+  const readMapBoard=useRef(false)
+  useEffect(()=>{
+    if(!driving||!drive.position)return
+    const away=Math.hypot(mapBoard[0]-drive.position[0],mapBoard[1]-drive.position[1])
+    if(away>mapBoardReach+1.5)readMapBoard.current=false
+    else if(away<mapBoardReach&&drive.mode==='walk'&&!readMapBoard.current){readMapBoard.current=true;if(!settingsOpen&&!photoMode){calm();setMapOpen(true)}}
+  },[driving,drive.position,drive.mode,settingsOpen,photoMode])
   useEffect(()=>{if(!discoveryToast)return;const timer=window.setTimeout(()=>setDiscoveryToast(null),3500);return()=>window.clearTimeout(timer)},[discoveryToast])
   // Time and weather move only while someone is exploring. Showers build and clear over about half a minute.
   const remember=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{/* Storage is optional. */}}

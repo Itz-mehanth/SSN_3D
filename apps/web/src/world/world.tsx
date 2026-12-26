@@ -32,6 +32,9 @@ import { footing, Treads } from './footing'
 import type { CarShape } from '../vehicle-models'
 import { ParkedCars } from './parked'
 import * as amenities from './amenities'
+import { boardFace } from './boards'
+import { walkFittings, walkSolids, type WalkFittings } from './walk-fittings'
+import walkData from '../../../../data/campus/walk-fittings.json'
 import * as management from './management.ts'
 import * as boundaries from './boundaries'
 import * as gateWorks from './gate-works'
@@ -145,6 +148,8 @@ export async function worldObstacles(data: CampusData): Promise<{ solid: Polygon
   roofs.push({ ring: world.theatre.stage, top: theatre.canopyTop + 1 })
   const court = world.buildings.find((b) => b.style === 'food')
   const fittings = furnish({ cafe: data.scenicSpots.find((s) => s.id === 'metro-cafe')?.position as P2 | undefined, court: court?.polygons[0][0] as P2[] | undefined, store: world.amenities.shopfronts[0], benches: world.amenities.towerBenches?.at, parkBenches: world.amenities.gentsNine.benches, tower: data.scenicSpots.find((s) => s.id === 'clock-tower')?.position as P2 | undefined, library: data.scenicSpots.find((s) => s.id === 'central-library')?.position as P2 | undefined })
+  const walks = walkSolids(walkData as unknown as WalkFittings)
+  fittings.solids.push(...walks.solids); fittings.floors.push(...walks.floors)
   return { fittings, trunks, roofs, grounds: world.boundaries.grounds ?? [], solid: [...world.amenities.sites.flatMap((s) => construction.siteSolids(s)) as Polygon[], ...boundaries.boundarySolids(world.boundaries) as Polygon[], ...theatre.theatreSolids(world.theatre) as Polygon[], ...shops.shopSolids(world.amenities.flagGround) as Polygon[], ...management.managementSolids() as Polygon[], ...amenities.amenitySolids(world.amenities) as Polygon[], ...utilities.utilitySolids(world.utilities) as Polygon[], ...construction.worksSolids(world.amenities.construction) as Polygon[], ...world.buildings.filter((b) => b.estimated).flatMap((b) => world.amenities.shopfronts.some((s) => s.id === b.id) ? [shops.shopRoom(b.polygons[0][0] as P2[])] : b.polygons), [world.theatre.stage], ...landmarks.coachPlaces(world.busBay).map(({ x, z, yaw }) => gateWorks.turned([x, z], yaw, 5.7, 1.4)), ...data.scenicSpots.filter((s) => s.id === 'main-entrance').flatMap((s) => gateWorks.gateSolids(world.amenities, s.position as P2, s.model.yaw)),
     ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2)), ...furniture.solidPosts(streetPlan(data, { world, forest }).pieces), ...data.scenicSpots.filter((s) => s.id === 'clock-tower').flatMap((s) => landmarks.towerSolids(s.position as P2) as Polygon[])] }
 }
@@ -410,6 +415,12 @@ export class CampusWorld extends Group {
     if (temple) landmarks.vinayakarTemple(temple.position, sinkAt(temple.position))
     { const { garden, benches } = extra.gentsNine; gentsNine.garden(garden, sinkAt(garden.at), low); hostelPark.seats(benches, sinkAt(garden.at), low) }
     amenities.hexagon(extra.hexagon, sinkAt(extra.hexagon.at))
+    walkFittings(walkData as unknown as WalkFittings, sinkAt)
+    for (const board of (walkData as unknown as WalkFittings).boards) {
+      const map = own(boardFace(board, { ring: data.boundary.ring, roads: world.roads, paths: world.paths, lake: world.lake, buildings: world.buildings, places: data.scenicSpots }, board.shows !== 'map' ? 512 : low ? 1024 : 2048))
+      const face = new PlaneGeometry(board.width, board.height).rotateY(board.yaw).translate(board.at[0], 0.17 + board.low + 0.03 + board.height / 2, board.at[1])
+      add(face, own(new MeshStandardMaterial({ map, roughness: 0.6, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.16, polygonOffset: true, polygonOffsetFactor: -2 })))
+    }
     boundaries.drawBoundaries(world.boundaries, sinkAt, low)
     for (const spot of extra.towerBenches?.at ?? []) marbleBench(sinkAt([spot[0], spot[1]]).solid, spot, low)
     hostelPark.hostelPark(extra.hostelPark, sinkAt(extra.hostelPark.circle.at), low); hostelPark.messFront(extra.hostelPark.mess, sinkAt(extra.hostelPark.mess.at), low); this.fixedLamps.push(...hostelPark.parkLamps(extra.hostelPark), ...hostelPark.groundLamps(extra.gentsGround)); hostelPark.hostelGround(extra.gentsGround, sinkAt(extra.gentsGround.board), low)
