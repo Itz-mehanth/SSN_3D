@@ -152,7 +152,8 @@ test('the pinned map builds with scale-consistent anchors, inventory and a conta
   const parkOutline = data.areas.find(({ id }) => id === park.areaId).polygons
   assert.equal(park.zoneId, 45)
   assert.equal(park.medians.length, 2)
-  assert.ok(park.paths.length >= 2 && park.estimatedPaths.length === 2)
+  assert.ok(park.paths.length >= 2 && park.walks.length === 8)
+  assert.ok(!data.routes.some(({ id }) => park.replacedRouteIds.includes(id)), 'The schematic park paths are drawn under the new walks')
   assert.ok(park.vegetation.length >= 130 && park.vegetation.length <= 380)
   assert.ok(park.vegetation.some(({ kind }) => kind === 'shrub'))
   assert.equal(new Set(park.vegetation.map(({ id }) => id)).size, park.vegetation.length)

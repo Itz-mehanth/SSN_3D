@@ -242,3 +242,11 @@ Reworked the standalone survey app with high-contrast mobile-first styling, comp
 - A small lit board hangs between the two pillars of the fountain garden's north entry, facing the car park, with "Welcome to SSN College of Engineering" running across it. It follows a contributor's photo; the size and height are estimates. People walk under it.
 - For anyone whose device asks for less motion, the whole message stands still.
 - The script lettering uses whichever script font the device has, so its shape differs a little between devices.
+
+## Clock tower and Vama Sundari Park (25 December 2026)
+
+- Rebuilt the clock tower after three pictures the user supplied: a daylight close-up, a night photo and an aerial view. It is four slabs around an open core, each curving out into a leg in the pool, with a clock on every face, slots at the corners and concrete ties across them. The clocks do not run.
+- The steps and the two rings of flower beds are the ones that were there before. The red walk now fills the mapped plaza around them (36.7 m radius, the same as the aerial view shows).
+- The promenade is one wide walk with two planted strips and clipped trees on both sides, ending in a paved forecourt. Six garden walks are new or moved. They replace three schematic paths from OpenStreetMap, listed in `data/campus/park-landscape.json`.
+- Not checked: nothing was measured on site. The height (17 m, judged from a fourth picture of the whole plaza), slab sizes and step layout are estimates. That picture also shows three wide flights of steps, hooked planters and palm beds, and the aerial view shows the planting in three wedges; both were built, then left out because the earlier flower beds were preferred. The AR model and the app icon still show the earlier tower.
+- Loading picture (26 December 2026): the new tower was traced on its own with the picture's camera, sun and sky, brightened to the grey it has on the site, and set into the existing picture. Everything else in the picture is unchanged, including the tower's faint reflection in the lake. A full run of `scripts/art/splash/render.sh` would draw it all afresh from the built site.

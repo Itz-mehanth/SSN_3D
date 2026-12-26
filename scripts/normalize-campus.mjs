@@ -433,6 +433,7 @@ const templePath = [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]]
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
 landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })
+landscape.routeIds = landscape.routeIds.filter((id) => !parkLayout.replacedRouteIds.includes(id))
 // Align the CDC frontage with the fountain's existing cardinal approach.
 {
   const cdc=buildings.find(b=>b.id==='way/1435780748')?.model
@@ -835,11 +836,14 @@ const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 
+// The park's walks are redrawn from an aerial view, so its three schematic mapped paths give way to them.
+const publishedRoutes = [...routes.filter(({ id }) => !parkLayout.replacedRouteIds.includes(id)),
+  ...parkLayout.walks.map(({ id, widthM, lines }) => ({ id: `estimate/park-${id}`, kind: 'path', widthM, lines }))]
 const outputs = [
   ...campusModels,
   ...scenicAssets,
   [join(root, 'data/normalized/campus-boundary.geojson'), `${JSON.stringify(boundaryGeoJSON)}\n`],
-  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots, dividedRoad })}\n`],
+  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, routes: publishedRoutes, landscape, driveRoads, scenicSpots, dividedRoad })}\n`],
 ]
 const check = process.argv[2] === '--check'
 assert.ok(process.argv.length === 2 || (process.argv.length === 3 && check), 'Usage: node scripts/normalize-campus.mjs [--check]')
