@@ -20,8 +20,8 @@ const ELEVATIONS = [0.12, 0.62, 1.3]
 export const AZIMUTHS = 6
 /** The far pictures hold one view of each of a species' three shapes. */
 const SHAPES = 3
-/** Phones picture one shape from four sides: a quarter of the work before the campus can open. */
-const sheetOf = (plain?: boolean) => plain ? { sides: 4, shapes: 1 } : { sides: AZIMUTHS, shapes: SHAPES }
+/** All but the ultra setting picture one shape from four sides: a quarter of the work before the campus can open. */
+const sheetOf = (few?: boolean) => few ? { sides: 4, shapes: 1 } : { sides: AZIMUTHS, shapes: SHAPES }
 /** Pictures side by side in the sheet. */
 const ACROSS = 32
 
@@ -82,7 +82,7 @@ const leafGlsl = /* glsl */ `
     return mix(c, to, petal);
   }`
 
-export interface ForestShared { atlas: Texture; wind: { value: number }; sun: { value: Vector3 }; sunLight: { value: Color }; /** The low setting: the same colours with fewer steps for every pixel. */ plain?: boolean }
+export interface ForestShared { /** Fewer and simpler far pictures, for a quick start. */ few?: boolean; atlas: Texture; wind: { value: number }; sun: { value: Vector3 }; sunLight: { value: Color }; /** The low setting: the same colours with fewer steps for every pixel. */ plain?: boolean }
 
 /** Alpha-tested leaves with crown-shaped normals and light bleeding through from behind. */
 export function foliageMaterial(shared: ForestShared, instanced = true) {
@@ -163,7 +163,7 @@ export function contactShade(capacity: number) {
 
 /** Renders every species from three elevations and six sides once, so distant trees cost two triangles. */
 function bakeImpostors(gl: WebGLRenderer, shared: ForestShared, names: string[], geometries: InstancedMesh['geometry'][], size: number) {
-  const { sides, shapes } = sheetOf(shared.plain), cells = ELEVATIONS.length * sides * shapes, down = Math.ceil(names.length * cells / ACROSS)
+  const { sides, shapes } = sheetOf(shared.few), cells = ELEVATIONS.length * sides * shapes, down = Math.ceil(names.length * cells / ACROSS)
   const target = new WebGLRenderTarget(ACROSS * size, down * size, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 4, samples: 0 })
   const material = new ShaderMaterial({
     side: DoubleSide, uniforms: { map: { value: shared.atlas }, shape: { value: 0 } }, blending: NoBlending,
@@ -209,7 +209,7 @@ function bakeImpostors(gl: WebGLRenderer, shared: ForestShared, names: string[],
 }
 
 function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
-  const { sides, shapes } = sheetOf(shared.plain), cells = ELEVATIONS.length * sides * shapes
+  const { sides, shapes } = sheetOf(shared.few), cells = ELEVATIONS.length * sides * shapes
   return new ShaderMaterial({
     fog: true, side: DoubleSide, ...(shared.plain && { defines: { PLAIN: 1 } }),
     uniforms: UniformsUtils.merge([UniformsLib.fog, { map: { value: null }, uFill: { value: new Color() }, uGround: { value: new Color() } }]),
@@ -384,9 +384,9 @@ export class Forest extends Group {
     }
     this.material = foliageMaterial(shared)
     this.depth = foliageDepthMaterial(shared)
-    // On phones the far pictures are taken from the simpler models, or the campus takes seconds longer to open.
+    // Below ultra the far pictures are taken from the simpler models, or the campus takes seconds longer to open.
     const simple = names.map((name) => buildSpecies(name, 1)), sources = quality.near === 0 ? simple : names.map((name) => buildSpecies(name, 0))
-    this.target = bakeImpostors(gl, shared, names, shared.plain ? simple : sources, quality.impostorSize)
+    this.target = bakeImpostors(gl, shared, names, shared.few ? simple : sources, quality.impostorSize)
     for (const level of [0, 1] as const) {
       this.meshes[level] = names.map((name, s) => {
         const geometry = level === 0 ? sources[s] : simple[s]

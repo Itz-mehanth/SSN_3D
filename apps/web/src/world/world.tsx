@@ -319,7 +319,7 @@ export class CampusWorld extends Group {
       extent: { value: new Vector4(world.extent.minX, world.extent.minZ, world.extent.width, world.extent.height) }, range: { value: new Vector2(60, 0) }, sun: { value: new Vector3() }, bakedSun: { value: 1 }, wet: { value: 0 }, puddle: { value: new Color() }, mirror: mirrorUniforms(),
     }
     this.puddles = new PuddleMirror(this.shared.mirror)
-    this.foliage = { plain: low || compactAssets(), atlas: assets.foliage, wind, sun: { value: new Vector3() }, sunLight: { value: new Color() } }
+    this.foliage = { plain: low || compactAssets(), few: quality !== 'ultra' || compactAssets(), atlas: assets.foliage, wind, sun: { value: new Vector3() }, sunLight: { value: new Color() } }
     const own = <T extends { dispose(): void }>(item: T) => { this.owned.push(item); return item }
     const add = (geometry: BufferGeometry, material: Material, options: { cast?: boolean; receive?: boolean; order?: number } = {}) => {
       const mesh = new Mesh(own(geometry), material)
