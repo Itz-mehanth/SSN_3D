@@ -189,14 +189,14 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   // Clock tower terraces are walkable stairs, not a single solid footprint.
   const walkHeight = useMemo(() => {
     const tower=data.scenicSpots.find(s=>s.id==='clock-tower')
-    const landingHeight = makeRideHeight([...(data.landscape.walkLandings ?? []), ...shopFittings.floors], [])
+    const landingHeight = makeRideHeight([...(data.landscape.walkLandings ?? []), ...(data.steps ?? []), ...shopFittings.floors], [])
     return (x:number,z:number) => {
       const radius=tower?Math.hypot(x-tower.position[0],z-tower.position[1]):Infinity
       let height=Math.max(rideHeight(x,z),landingHeight(x,z))
       terraceRadii.forEach((r,i)=>{if(radius<=r)height=Math.max(height,terraceHeight(i))})
       return height
     }
-  }, [data.scenicSpots,data.landscape.walkLandings,rideHeight,shopFittings])
+  }, [data.scenicSpots,data.landscape.walkLandings,data.steps,rideHeight,shopFittings])
   const parkingAnchor = useMemo(() => {
     const [x, z] = data.pilot.center
     return findDriveSpawn(data.driveRoads, [x - 65, z - 73], fits, 'way/384463571')

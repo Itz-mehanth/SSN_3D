@@ -144,6 +144,8 @@ export interface CampusData {
   driveRoads: DriveRoad[]
   /** Filled in when the generated world loads: extra structures and every tree trunk. */
   solid?: Polygon[]
+  /** Raised floors outside buildings that people can stand on. */
+  steps?: { height: number; polygons: Polygon[] }[]
   trunks?: Point[]
   dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; trees: Point[] }
 }

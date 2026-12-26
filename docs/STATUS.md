@@ -53,6 +53,13 @@ The server side described here was replaced on 23 December 2026 by `20261223_peo
 - **Central Library & Metro Cafe**: Modeled in Sculta (`scripts/campus-buildings.mjs`) from the May 2018 entrance photo, ground-level Metro Cafe photo, and satellite pin/roof references, compiled in `--strict --scene` mode, and validated with `gltf-validator`.
 - **CSE, IT, CSE Annexure & Campus Blocks**: Reconstructed 15 buildings (`way/1435780741`, `way/1435780742`, `way/1435780743`, `relation/19682650`, `relation/19682651`, `relation/19682652`, `way/765619680`, and hostel/mess blocks) directly from their verified OSM footprints and courtyard holes in Sculta, with parapets, window bands, raised longitudinal roof spines, individual solar panel arrays, and exact polygon/hole collision.
 
+## Fronts of buildings
+
+Drawn from photographs supplied by the user. They are not stored in the repository, nothing was measured on site, and all sizes are estimates by eye.
+
+- **How it works**: `shelter` in a building's style (`data/campus/world-extras.json`) puts its roof, and any upper rooms, out over walls that are set back at the ground. The footprint then holds the walls (`outlines` in `data/campus/footprint-corrections.json`), so people can walk in under the roof. The columns are solid. Raised floors, planters and low walls are in `data/campus/frontages.json`.
+- **Administrative Block**: a flat white roof with a grey stripe on pairs of columns, three black steps to an arched glass door set back in the south-east corner behind an oval hedge, slabs laid in circles round it, and on the roof the vent boxes, glass pyramid, planted well, tank and bougainvillea. The west and north sides are not visible in the photographs, so their windows are guesses.
+
 ## Vama Sundari Park
 
 The Clock Tower grounds have a denser inventory-guided canopy, a paved east promenade with two planted medians, and an estimated fork in the west paths. The Vama Sundari Park view frames the full layout. Browser geometry uses the mapped green area and east path centerlines. Plant positions and the supplementary path dimensions remain provisional. [Park placement provenance](DATA-PROVENANCE.md#vama-sundari-park)

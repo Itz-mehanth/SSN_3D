@@ -11,6 +11,7 @@ const root = resolve(import.meta.dirname, '..')
 const read = async (file) => JSON.parse(await readFile(join(root, file), 'utf8'))
 const campus = await read('apps/web/public/world/phase-1/campus.json')
 const extras = await read('data/campus/world-extras.json')
+const frontages = await read('data/campus/frontages.json')
 const osm = await read('data/campus/osm-snapshot.json')
 const out = join(root, 'apps/web/public/world/phase-1')
 await mkdir(out, { recursive: true })
@@ -80,7 +81,8 @@ for (const { id, outer, holes = [], ...rest } of extras.buildings) {
   const largest = free.sort((a, b) => area(b) - area(a))[0]
   styled.push({ id, ...rest, estimated: true, polygons: roundPolys([largest]) })
 }
-const allFootprints = styled.flatMap((b) => b.polygons)
+// A roof on columns keeps plants away as far as its edge.
+const allFootprints = styled.flatMap((b) => b.shelter ? [[close(b.shelter.roof)]] : b.polygons)
 
 // ---------------------------------------------------------------- surroundings from OpenStreetMap
 const nodes = new Map(osm.elements.filter((e) => e.type === 'node').map((n) => [n.id, n]))
@@ -136,6 +138,7 @@ for (const p of [...landscape.vegetation, ...landscape.campusVegetation, ...land
 const kept = plants.length
 const roadSegments = campus.routes.flatMap((r) => r.lines.flatMap((l) => l.slice(1).map((b, i) => [l[i], b, r.widthM / 2])))
 const open = [
+  ...frontages.terraces.map(({ ring }) => [close(ring)]),
   ...campus.areas.filter((a) => a.category !== 'green').flatMap((a) => a.polygons),
   ...extras.soil.map((r) => [close(r)]), [close(extras.plaza)], ...(extras.aprons ?? []).map((r) => [close(r)]), ...extras.lawns.map((r) => [close(r)]),
   ...landscape.surfaces.filter((s) => s.kind !== 'lawn').flatMap((s) => s.polygons),
@@ -256,6 +259,7 @@ await writeFile(join(out, 'world.json'), JSON.stringify({
   extent: EXTENT, species: SPECIES, plantCount: plants.length, campusPlantCount: inside,
   roads: roundPolys(roads), paths: roundPolys(paths), buildings: styled,
   lake, highways, bypass: extras.bypass, saltPans: extras.saltPans, plaza: close(extras.plaza), theatre, busBay: extras.busBay,
+  frontages: { ...frontages, note: undefined, terraces: frontages.terraces.map((t) => ({ ...t, ring: close(t.ring) })) },
 }))
 console.log(`World: ${styled.length} buildings (${extras.buildings.length} estimated), ${inside} campus plants (${kept} from the inventory layout), ${plants.length - inside} in the surroundings.`)
 void nearest

@@ -22,6 +22,7 @@ const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
 const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting.json'), 'utf8'))
 const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
+const footprintCorrections = JSON.parse(await readFile(join(source, 'footprint-corrections.json'), 'utf8'))
 const extraWalks = JSON.parse(await readFile(join(source, 'extra-walks.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
@@ -237,6 +238,12 @@ const boundaryGeoJSON = {
 }
 const landscape = buildPilotLandscape({ data: metadata, layout: landscapeLayout })
 const campusModels = await buildCampusModels(buildings, routes, identities)
+// Outlines the map gets wrong. Done once the models are placed, so that nothing else about a building moves.
+for (const { building: id, ring } of footprintCorrections.outlines) {
+  const building = buildings.find((b) => b.id === id)
+  assert.ok(building, `No building ${id} to redraw`)
+  building.polygons = [[[...ring, ring[0]]]]
+}
 // Reference-reconstructed Sculta buildings from verified OSM footprints & aerial solar references.
 for (const spec of [
   { id: 'way/1435780741', slug: 'cse-block', label: 'Computer Science and Engineering', spine: true, solar: true },

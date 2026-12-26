@@ -27,6 +27,7 @@ interface WorldData {
   lake: P2[]; highways: P2[][]; bypass: P2[]; saltPans: P2[]; plaza: P2[]
   theatre: { center: P2; radius: number; yaw: number }
   busBay: { from: P2; to: P2; count: number; yaw: number }
+  frontages: landmarks.Frontages
 }
 interface Assets { world: WorldData; forest: Int16Array; foliage: Texture; cover: Texture; light: Texture; detail: Texture; asphalt: Texture; paving: Texture; water: Texture }
 
@@ -85,7 +86,7 @@ function parkingBays(data: Pick<CampusData, 'landscape' | 'routes'>): Bay[] {
 }
 
 /** Everything the generated world adds that a visitor should not walk or drive through. */
-export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'routes'>): Promise<{ solid: Polygon[]; trunks: P2[] }> {
+export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'routes'>): Promise<{ solid: Polygon[]; trunks: P2[]; steps: { height: number; polygons: Polygon[] }[] }> {
   const { world, forest } = await loadWorld(compactAssets())
   const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n)))
   const trunks: P2[] = []
@@ -94,8 +95,9 @@ export async function worldObstacles(data: Pick<CampusData, 'landscape' | 'route
     if (Math.abs(x) < 900 && Math.abs(z) < 460 && !bushes.has(forest[i + 5])) trunks.push([x, z])
   }
   const box = (x0: number, x1: number, z0: number, z1: number): Polygon => [[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]]
-  const { from, to } = world.busBay
-  return { trunks, solid: [...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
+  const { from, to } = world.busBay, fronts = landmarks.frontageFittings(world.frontages)
+  const columns = world.buildings.flatMap((b) => (b.shelter?.columns ?? []).flatMap(({ at, size }) => at.map(([x, z]) => box(x - size / 2, x + size / 2, z - size / 2, z + size / 2))))
+  return { trunks, steps: fronts.floors, solid: [...columns, ...fronts.solids.map((ring) => [ring]), ...world.buildings.filter((b) => b.estimated).flatMap((b) => b.polygons), box(from[0] - 6, to[0] + 7, to[1] - 2, from[1] + 2),
     ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2))] }
 }
 /** Phones get the 1K foliage atlas whatever the tier. */
@@ -299,6 +301,9 @@ export class CampusWorld extends Group {
     for (const [shop, draw] of [[cafe, landmarks.metroCafe], [rishabh, landmarks.rishabhFoodCourt], [ashwins, landmarks.ashwinsStore]] as const) if (shop) landmarks.turned(shop.position, shop.model.yaw, sinkAt(shop.position), draw)
     if (temple) landmarks.vinayakarTemple(temple.position, sinkAt(temple.position))
     landmarks.openAirTheatre(world.theatre.center, world.theatre.radius, sinkAt(world.theatre.center))
+    landmarks.frontages(world.frontages, sinkAt)
+    const admin = world.buildings.find(({ id }) => id === 'way/765612844')
+    if (admin) for (const [[x, z], height, crown] of landmarks.adminFlowers) beds.push({ species: 'bougainvillea', x, y: 4.4, z, height, crown })
     this.buildStreet(data, world, district, low)
     for (const { solid, glass, near, far } of districts.values()) {
       const place = (pair: { solid: Mesher; glass: Mesher }) => [
