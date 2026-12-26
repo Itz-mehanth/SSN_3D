@@ -1,13 +1,18 @@
+import { type Lighting } from './world/clock'
+import type { Fittings } from './world/seating'
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import {
-  AnimationMixer, Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Sprite, SRGBColorSpace, TextureLoader, Vector3, type ShaderMaterial,
+  AnimationMixer, Box3, CanvasTexture, Group, Mesh, MeshStandardMaterial, Sprite, SRGBColorSpace, TextureLoader,
+  Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import type { LandscapeData } from './landscape-scene'
 import { litByLamps } from './world/night'
-import { World } from './world/world'
+import { compactAssets, World } from './world/world'
+import { Finishing } from './world/finish'
+import { FountainWater } from './world/fountain'
 import { DroneCamera } from './world/drone'
 import { Reveal } from './world/reveal'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
@@ -16,104 +21,12 @@ import type { BuildingModel } from './campus-exterior'
 import type { MultiplayerManager } from './multiplayer/network'
 import { RemotePlayers } from './multiplayer/remote-players'
 
-function FountainJets({animated,night}:{animated:boolean;night:boolean}){
-  const material=useRef<ShaderMaterial>(null)
-  const uniforms=useMemo(()=>({
-    time:{value:0},
-    tint:{value:night?new Vector3(.45,.67,.88):new Vector3(.77,.91,1)},
-    pixelRatio:{value:1},
-  }),[night])
-  const particles=useMemo(()=>{
-    const positions:number[]=[],seeds:number[]=[]
-    for(let jet=0;jet<24;jet++)for(let i=0;i<34;i++){
-      positions.push(0,0,0)
-      seeds.push(jet,(i+((jet*13)%17)/17)/34,((i*37+jet*17)%101)/101)
-    }
-    const g=new BufferGeometry()
-    g.setAttribute('position',new Float32BufferAttribute(positions,3))
-    g.setAttribute('seed',new Float32BufferAttribute(seeds,3))
-    return g
-  },[])
-  useEffect(()=>()=>particles.dispose(),[particles])
-  useFrame(({clock,gl})=>{
-    if(!material.current)return
-    material.current.uniforms.time.value=animated?clock.elapsedTime:0
-    material.current.uniforms.pixelRatio.value=gl.getPixelRatio()
-  })
-  return <points geometry={particles} frustumCulled={false}>
-    <shaderMaterial ref={material} transparent depthWrite={false} uniforms={uniforms}
-      vertexShader={`attribute vec3 seed;uniform float time;uniform float pixelRatio;varying float opacity;
-      void main(){
-        float central=1.-step(.5,seed.x);
-        float splash=step(20.5,seed.x);
-        float angle=(seed.x-1.)*6.283185/20.;
-        float t=fract(seed.y+time*(1.28+central*.3+splash*.55));
-        float spread=(seed.z-.5)*.16;
-        angle+=spread*t+splash*seed.z*6.283185;
-        // Start at the modeled bowl lip and accelerate into the basin.
-        float r=.79+.44*t+spread*t;
-        float h=1.59*(1.-t*t)+.04*t;
-        r=mix(r,.08+.17*t+spread,central);
-        h=mix(h,2.15+.45*4.*t*(1.-t),central);
-        r=mix(r,1.23+.32*t+spread,splash);
-        h=mix(h,.019+.19*4.*t*(1.-t)*(0.55+seed.z),splash);
-        vec3 p=vec3(cos(angle)*r,h,sin(angle)*r);
-        vec4 mv=modelViewMatrix*vec4(p,1.);
-        gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp((10.+9.*seed.z)*pixelRatio/max(1.,-mv.z),1.,4.);
-        opacity=(.41+.54*seed.z)*smoothstep(0.,.042,t)*(1.-smoothstep(.88,1.,t));
-      }`}
-      fragmentShader={`uniform vec3 tint;varying float opacity;void main(){
-        float r=length(gl_PointCoord-.5);
-        float a=(1.-smoothstep(.15,.5,r))*opacity;
-        gl_FragColor=vec4(tint,a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`}/>
-  </points>
-}
-function FountainWater({model,animated,night,sunset}:{model:BuildingModel;animated:boolean;night:boolean;sunset:boolean}) {
-  const material=useRef<ShaderMaterial>(null)
-  const uniforms=useMemo(()=>({
-    time:{value:0},
-    skyTint:{value:night?new Vector3(.08,.15,.27):sunset?new Vector3(.83,.65,.43):new Vector3(.48,.68,.83)},
-    waterTint:{value:night?new Vector3(.009,.041,.082):new Vector3(.014,.19,.36)},
-  }),[night,sunset])
-  useFrame(({clock})=>{
-    if(material.current)material.current.uniforms.time.value=animated?clock.elapsedTime:0
-  })
-  return <group position={[model.center[0],.17,model.center[1]]} rotation-y={model.yaw} scale={model.scale}>
-    <mesh position={[-model.pivot[0],.528-model.pivot[1],-model.pivot[2]]} rotation-x={-Math.PI/2}>
-      <circleGeometry args={[3.42,96]}/>
-      <shaderMaterial ref={material} uniforms={uniforms}
-        vertexShader={`varying vec2 p; varying vec3 world; void main(){p=position.xy;world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`}
-        fragmentShader={`uniform float time;uniform vec3 skyTint;uniform vec3 waterTint;varying vec2 p;varying vec3 world;
-          void main(){
-            float r=length(p);
-            float impact=abs(r-1.23);
-            float rings=sin(impact*27.-time*6.)*exp(-impact*1.9);
-            float crossWave=sin(p.x*12.+p.y*7.+time*1.8)+.66*cos(p.y*17.-p.x*3.-time*1.3);
-            vec3 n=normalize(vec3(.024*crossWave+.027*rings,1.,.025*cos(p.y*12.+p.x*7.-time)+.028*rings));
-            vec3 v=normalize(cameraPosition-world);
-            float fresnel=.055+.43*pow(1.-max(dot(n,v),0.),3.);
-            vec3 c=mix(waterTint,skyTint,fresnel);
-            c+=vec3(.11,.22,.27)*smoothstep(.74,1.,rings)*.46;
-            c+=vec3(.06,.13,.16)*smoothstep(1.32,1.62,crossWave)*.25;
-            c=mix(c,waterTint*.68,smoothstep(2.85,3.42,r)*.54);
-            gl_FragColor=vec4(c,1.);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }`}/>
-    </mesh>
-    <group position={[-model.pivot[0],.528-model.pivot[1],-model.pivot[2]]}>
-      <FountainJets animated={animated} night={night}/>
-    </group>
-  </group>
-}
 export type Point = [number, number]
 type Polygon = Point[][]
 export type MapView = 'aerial' | 'plan' | 'landscape' | 'drive'
 export interface Place {
+  short?: string
+  group?: string
   id: string
   name: string
   position: Point
@@ -143,9 +56,17 @@ export interface CampusData {
   landscape: LandscapeData
   driveRoads: DriveRoad[]
   /** Filled in when the generated world loads: extra structures and every tree trunk. */
+  places: (Place & { short: string; group: string })[]
+  placeGroups: { id: string; name: string }[]
   solid?: Polygon[]
+  /** Seats, tables and shopkeepers at the food places. */
+  fittings?: Fittings
   trunks?: Point[]
-  dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; trees: Point[] }
+  /** How high the drone must be to pass over each building, in metres. */
+  roofs?: { ring: Point[]; top: number }[]
+  /** Land inside a compound wall but outside the mapped campus edge. */
+  grounds?: Point[][]
+  dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; /** The part of the sidewalk that is brick; the rest is the lid of the drain. */ brick?: Polygon[]; trees: Point[] }
 }
 
 export const mapColors = {
@@ -230,7 +151,7 @@ function WorldLocationLabels({data}:{data:CampusData}){
       ctx.fillText(p.name,396,58,w-64)
       const texture=new CanvasTexture(canvas);texture.colorSpace=SRGBColorSpace
       const building=data.buildings.find(b=>b.id===p.id)
-      const y=building?Math.max(4,building.height.metres+2):p.id==='clock-tower'?19:p.id==='rishabh-food-court'?6.6:5
+      const y=building?Math.max(4,building.height.metres+2):p.id==='clock-tower'?19:p.id==='detected/1062b44d-06cb'?6.6:5
       return {p,texture,y}
     })
   },[data])
@@ -270,7 +191,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   driveDestination?: Point
   facing?: Point
   walkEntry?: Place['walkEntry']
-  lighting?: 'day' | 'sunset' | 'night'
+  lighting?: Lighting
   quality?: 'low' | 'balanced' | 'ultra'
   multiplayer?: MultiplayerManager
   remotePlayers?: {
@@ -291,6 +212,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
   const fountain = data.scenicSpots.find(({ id }) => id === 'water-fountain')
   return (
     <>
+      {quality !== 'low' && !compactAssets() && <Finishing high={quality === 'ultra'} idle={Boolean(building)} />}
       <World data={data} lighting={lighting} quality={quality} street={driving} onReady={onReady} />
       {driving ? (
         <Suspense fallback={null}>
@@ -302,7 +224,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {multiplayer && view !== 'plan' && remotePlayers.length > 0 && (
         <RemotePlayers manager={multiplayer} players={remotePlayers} onSelectPlayer={onSelectPlayer} />
       )}
-      {fountain && <FountainWater model={fountain.model} animated night={night} sunset={sunset} />}
+      {fountain && <FountainWater model={fountain.model} animated plain={quality === 'low' || compactAssets()} best={quality === 'ultra'} />}
       {driving && quality !== 'low' && <WorldLocationLabels data={data} />}
       {driving && <Suspense fallback={null}><CampusPedestrians data={data} quality={quality} /></Suspense>}
     </>

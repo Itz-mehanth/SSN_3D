@@ -88,8 +88,8 @@ export function makeRideHeight(
   }
 }
 
-export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
-  const hitsTrunk = indexTrunks(trunks, 1.04)
+export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = [], beyond: Point[][] = []) {
+  const hitsTrunk = indexTrunks(trunks, 1.04), grounds = [boundary, ...beyond]
   const buildings = footprints.map(([outline, ...holes]) => ({
     outline, holes,
     bounds: [Math.min(...outline.map(([x]) => x)) - radius, Math.min(...outline.map(([, z]) => z)) - radius,
@@ -101,7 +101,7 @@ export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: 
     for (const offset of [-0.96, 0, 0.96]) {
       const px = x + offset * dx
       const pz = z + offset * dz
-      if (!insideRing(px, pz, boundary) || nearEdge(px, pz, boundary)) return false
+      if (!grounds.some((ring) => insideRing(px, pz, ring) && !nearEdge(px, pz, ring))) return false
       if (hitsTrunk(px, pz)) return false
       if (buildings.some(({ outline, holes, bounds: [minX, minZ, maxX, maxZ] }) =>
         px >= minX && px <= maxX && pz >= minZ && pz <= maxZ
@@ -223,12 +223,13 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
 }
 
 /** Pedestrian clearance uses a single circular footprint rather than the car's three probes. */
-export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = []) {
+export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = [], beyond: Point[][] = []) {
   const margin = 0.32
   const hitsTrunk = indexTrunks(trunks, 0.55)
   const solids = footprints.map((polygon) => { const xs = polygon[0].map(([x]) => x), zs = polygon[0].map(([, z]) => z); return { polygon, bounds: [Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin] } })
-  return (x: number, z: number) => insideRing(x, z, boundary)
-    && !nearEdge(x, z, boundary, margin)
+  // `beyond` holds overlapping pieces of open ground outside the wall, such as the highway verge.
+  const grounds = [boundary, ...beyond]
+  return (x: number, z: number) => grounds.some((ring) => insideRing(x, z, ring) && !nearEdge(x, z, ring, margin))
     && !hitsTrunk(x, z)
     && !solids.some(({ polygon: [outline, ...holes], bounds: [minX, minZ, maxX, maxZ] }) => x > minX && x < maxX && z > minZ && z < maxZ && (nearEdge(x, z, outline, margin)
       || (insideRing(x, z, outline) && !holes.some(hole => insideRing(x, z, hole) && !nearEdge(x, z, hole, margin)))))

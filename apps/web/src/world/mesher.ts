@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three'
 
 /** Surface ids understood by the architecture shader (see materials.ts). */
-export const Surf = { plaster: 0, concrete: 1, tile: 2, solar: 3, metal: 4, paving: 5, brick: 6, glow: 7, roof: 8, wood: 9, step: 10 } as const
+export const Surf = { plaster: 0, concrete: 1, tile: 2, solar: 3, metal: 4, paving: 5, brick: 6, glow: 7, roof: 8, wood: 9, step: 10, stone: 11 } as const
 export type SurfId = (typeof Surf)[keyof typeof Surf]
 export type V3 = [number, number, number]
 

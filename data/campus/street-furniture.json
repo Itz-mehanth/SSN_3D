@@ -1,0 +1,18 @@
+{
+  "note": "Every piece here is an estimate. The campus map records no benches, lamps, bins, signs, crossings or covers, so apps/web/src/world/furniture.ts sets them out by these rules beside the mapped roads and paths, and moves or drops any that would stand on paving, in a wall, in a plant or on a pitch. Nothing is surveyed. Sign text uses only names already in the campus data. Coordinates are local metres (+X east, +Z south) and only say roughly where; spacings are metres along a route.",
+  "spacing": { "roadLamp": 30, "pathLamp": 19, "pathBench": 34, "orbitLamp": 95, "orbitBench": 34, "walkBench": 58, "binEveryBench": 3, "manhole": 70, "grating": 50 },
+  "noBenches": ["way/765659608"],
+  "signposts": [
+    { "id": "signpost-avenue", "near": [213, -31], "to": ["clock-tower", "main-entrance", "way/765612856", "central-library"] },
+    { "id": "signpost-hostels", "near": [230, 137], "to": ["central-library", "relation/19682616", "way/765619660", "way/1435780749"] },
+    { "id": "signpost-library-walk", "near": [-84, 130], "to": ["central-library", "way/525641243", "metro-cafe", "way/765612838"] },
+    { "id": "signpost-park", "near": [-97, -90], "to": ["vama-sundari-park", "way/765612841", "way/1435782880", "relation/19682651"] },
+    { "id": "signpost-fountain", "near": [-24, 41], "to": ["water-fountain", "way/765612844", "way/1435780748", "clock-tower"] },
+    { "id": "signpost-auditorium", "near": [470, -10], "to": ["way/765612856", "way/765612857", "way/765619673", "main-entrance"] },
+    { "id": "signpost-south", "near": [240, 277], "to": ["relation/19682649", "relation/19682650", "way/1435780747", "way/1435780745"] },
+    { "id": "signpost-west", "near": [-326, 77], "to": ["way/1435782882", "way/765612841", "way/765612838", "way/1435782880"] }
+  ],
+  "water": ["way/1435780742", "way/525641243", "way/765612841", "way/1435780745", "relation/19682616", "way/765612856"],
+  "cameras": [[770, 26], [790, 28], [762, 52], [270, -30]],
+  "breakers": [[735, 20], [452, -4], [300, -17]]
+}

@@ -6,15 +6,17 @@ import { CampusSound, speaker } from '../campus-audio'
 import { PlayerCharacter } from '../player-character'
 import { Crowd } from './crowd-model'
 import { Markers, Rain, TyreMarks } from './effects'
+import { TouchShades } from './touch-view'
 import { game, rupees, showCard } from './game'
 import { Jobs, jobList } from './jobs'
 import { inCar, live, near } from './live'
 import { announce, Radio, stations } from './radio'
+import { footData } from '../world/gate-works'
 import { Roads } from './roads'
 import { Traffic } from './traffic-model'
 import { TrafficView } from './traffic-view'
 import { say, speaking } from './voice'
-import type { Keeper } from '../world/shops'
+import type { Keeper } from '../world/seating'
 
 /** What the interface can ask of the living campus. */
 export const commands: { current: null | { talk: () => void; job: () => void; quit: () => void; radio: () => void; start: (id: string) => void } } = { current: null }
@@ -31,7 +33,7 @@ export function CampusLife({ data, spawn, night, quality, walkFits, carFits, wal
   const compact = quality === 'low'
   const life = useMemo(() => {
     live.heat = 0; live.pins = []; live.punches = []; live.place = null; live.horns = 0; live.player.ready = false
-    const roads = new Roads(data), paths = new Roads(data, ['road', 'path'])
+    const roads = new Roads(data), paths = new Roads(footData(data), ['road', 'path'])
     const crowd = new Crowd(paths, compact ? 9 : quality === 'ultra' ? 18 : 14, data, walkFits, walkHeight, [spawn, { x: spawn.x + 26, z: spawn.z + 14 }, { x: data.pilot.center[0], z: data.pilot.center[1] }], staff)
     const traffic = new Traffic(roads, compact ? 4 : quality === 'ultra' ? 8 : 7, (car) => { const s = speaker.current, d = near(car, live.player.x, live.player.z); if (s && d < 60) s.passingHorn(car.ride, 1 / (1 + (d / 14) ** 2)) })
     traffic.clear = (x, z, yaw) => carFits(x, z, yaw)
@@ -107,6 +109,7 @@ export function CampusLife({ data, spawn, night, quality, walkFits, carFits, wal
     {life.crowd.agents.map((a) => <PlayerCharacter key={a.id} pose={a.pose} avatar={a.avatar} skinId={a.skin} shirtColor={a.color} />)}
     <Markers jobs={life.jobs} height={rideHeight} />
     <TyreMarks height={rideHeight} />
+    <TouchShades walk={walkHeight} ride={rideHeight} />
     <Rain count={compact ? 500 : 1300} />
   </>
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { DepthTexture, Matrix4, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UnsignedIntType, Vector2, Vector4, WebGLRenderTarget, type Texture } from 'three'
+import { drawFrame } from './finish'
 import { BUILD_S, buildClock, riseUniforms, settle } from './rise'
 
 const smooth = (a: number, b: number, t: number) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
@@ -70,7 +71,7 @@ export function Reveal({ rate = 1, delay = 0, skip, coarse, onTick, onDone }: { 
     green.z = real + 6
     const pixels = gl.getDrawingBufferSize(kit.pixels), { target, material: { uniforms: u } } = kit
     if (target.width !== pixels.x || target.height !== pixels.y) target.setSize(pixels.x, pixels.y)
-    gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null)
+    u.tDepth.value = drawFrame(gl, scene, camera, target)
     u.uPixel.value.set(1 / pixels.x, 1 / pixels.y)
     u.uToWorld.value.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse)
     u.uEye.value = camera.position

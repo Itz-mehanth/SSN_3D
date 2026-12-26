@@ -1,5 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import type { DriveControls } from './drive-scene'
+import type { HudAction } from './hud'
+import { stickCurve } from './play-model'
 
 export type InputKind = 'keys' | 'touch' | 'pad'
 
@@ -18,10 +20,14 @@ export function useInputKind() {
   return kind
 }
 
-const dead = (value: number) => Math.abs(value) < 0.14 ? 0 : (value - Math.sign(value) * 0.14) / 0.86
+/** Shakes the controller that is in use, where the browser can. */
+export function rumble(strength: number) {
+  const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard')
+  void pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 60 + strength * 160, strongMagnitude: strength, weakMagnitude: strength * 0.6 }).catch(() => {})
+}
 
 /** Standard-layout controller: left stick moves or steers, triggers drive, right stick looks. */
-export function useGamepad(active: boolean, controls: RefObject<DriveControls>, press: (action: 'interact' | 'camera' | 'horn' | 'map' | 'menu') => void) {
+export function useGamepad(active: boolean, controls: RefObject<DriveControls>, press: (action: HudAction) => void) {
   useEffect(() => {
     if (!active || !navigator.getGamepads) return
     let frame = 0, last = performance.now(), used = false
@@ -33,17 +39,21 @@ export function useGamepad(active: boolean, controls: RefObject<DriveControls>, 
       const input = controls.current
       if (!pad) { input.pad = undefined; return }
       const down = (i: number) => pad.buttons[i]?.pressed ?? false, value = (i: number) => pad.buttons[i]?.value ?? 0
-      const x = dead(pad.axes[0] ?? 0), y = dead(pad.axes[1] ?? 0), lx = dead(pad.axes[2] ?? 0), ly = dead(pad.axes[3] ?? 0)
+      const x = stickCurve(pad.axes[0] ?? 0), y = stickCurve(pad.axes[1] ?? 0), lx = stickCurve(pad.axes[2] ?? 0), ly = stickCurve(pad.axes[3] ?? 0)
       const busy = Boolean(x || y || lx || ly || pad.buttons.some((b) => b.pressed))
       if (busy && !used) window.dispatchEvent(new Event('ssn-gamepad'))
       used = busy
       input.pad = busy ? { forward: -y, lateral: -x, pedal: value(7) - value(6) } : undefined
-      if (lx || ly) { input.orbit -= lx * dt * 2.6; input.pitch += ly * dt * 1.6; input.looked = now }
+      if (lx || ly) { input.orbit += lx * dt * 3; input.pitch += ly * dt * 1.9; input.looked = now }
       const hold = (i: number, action: 'brake') => { if (down(i)) input.touches.set(-10 - i, action); else input.touches.delete(-10 - i) }
       hold(0, 'brake')
       if (down(1)) input.touches.set(-11, 'handbrake'); else input.touches.delete(-11)
+      if (down(11) || held.has(11)) input.behind = down(11)
+      const flying = input.flying, walking = input.walking && !flying
+      if (walking && (down(6) || held.has(6))) input.aim = down(6)
+      if (walking && ((down(7) && !held.has(7)) || (down(2) && !held.has(2)))) press('punch')
       if (down(10) && !held.has(10)) input.sprint = !input.sprint
-      for (const [i, action] of [[3, 'interact'], [5, 'camera'], [2, 'horn'], [8, 'map'], [9, 'menu']] as const) if (down(i) && !held.has(i)) press(action)
+      for (const [i, action] of [[3, 'interact'], [5, 'camera'], [2, 'horn'], [8, 'map'], [9, 'menu'], [12, 'walk'], [15, 'cycle'], [13, 'car'], [14, 'drone']] as const) if (down(i) && !held.has(i) && !(i === 2 && walking)) press(action)
       held.clear()
       pad.buttons.forEach((b, i) => { if (b.pressed) held.add(i) })
     }

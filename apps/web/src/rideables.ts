@@ -49,8 +49,11 @@ export function setRideableOccupied(rideable: RideableState, occupied: boolean) 
   rideable.speed = 0
 }
 
-export function followMotorcycleGround(vehicle: RideableState, delta: number, height: (x:number,z:number) => number) {
-  const halfBase = rideableProfiles.motorcycle.wheelbase / 2
+/** A bicycle fits wherever a person on foot does, so only the line of its wheels is checked. */
+export const cycleFootprint = { width: 0.02, length: 1.1 }
+
+export function followGround(vehicle: RideableState, delta: number, height: (x:number,z:number) => number) {
+  const halfBase = rideableProfiles[vehicle.id].wheelbase / 2
   const dx = Math.sin(vehicle.yaw)*halfBase
   const dz = Math.cos(vehicle.yaw)*halfBase
   const front = height(vehicle.x+dx,vehicle.z+dz)

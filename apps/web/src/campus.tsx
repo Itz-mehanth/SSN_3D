@@ -1,3 +1,4 @@
+import { firstLight, nextLight, type Lighting } from './world/clock'
 import type { ReactNode } from "react"
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { WebGLRenderer } from 'three'
@@ -6,7 +7,8 @@ import { CampusScene, type CampusData, type MapView, type Place } from './campus
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
 import { BigMap, ExploreHud, type HudAction } from './hud'
-import { useGamepad, useInputKind } from './input'
+import { rumble, useGamepad, useInputKind } from './input'
+import { letGo, heldActions, isMode, look, readBindings, readLook, whichAction, type Bindings, type LookSettings } from './play-model'
 import { Menu, type MenuTab } from './menu'
 import { DevelopmentNotice, noticeSeen } from './notice'
 import { commands } from './life/campus-life'
@@ -15,7 +17,7 @@ import { live } from './life/live'
 import { savedRide, saveRide, type RideId } from './rides'
 import { splashReady, splashStep } from './splash'
 import './hud.css'
-import { featured, Landing, Pins } from './landing'
+import { Landing, Pins } from './landing'
 import { worldObstacles } from './world/world'
 import { moment, watchPlay } from './analytics'
 import { alwaysFilming, Filming, KeepsakeCard, PhotoCapture, type Filmed, type Keepsake } from './keepsake'
@@ -71,11 +73,9 @@ function PerformanceMonitor({continuous,onReport}:{continuous:boolean;onReport:(
 }
 
 const datasetUrl = `${import.meta.env.BASE_URL}world/phase-1/campus.json`
-const driveKeys: Partial<Record<string, DriveAction>> = {
-  KeyW: 'forward', KeyS: 'reverse', KeyA: 'left', KeyD: 'right', ArrowUp: 'forward', ArrowDown: 'reverse', ArrowLeft: 'left', ArrowRight: 'right', Space: 'brake', KeyX: 'handbrake',
-}
+const arrows: Partial<Record<string, DriveAction>> = { ArrowUp: 'forward', ArrowDown: 'reverse', ArrowLeft: 'left', ArrowRight: 'right' }
+const saved = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
 
-const shortcuts: Partial<Record<string, HudAction>> = { KeyF: 'punch', KeyE: 'interact', KeyI: 'ignition', KeyC: 'camera', KeyM: 'map', KeyN: 'sound', KeyG: 'horn', KeyH: 'help', KeyT: 'talk', KeyJ: 'job', KeyQ: 'radio', KeyV: 'clip' }
 
 /** Drives the opening screen in index.html, which is already on show by the time React starts. */
 function CampusSplash({ready,error,loaded,onLeave,onDone}:{ready:boolean;error:boolean;loaded:boolean;onLeave:()=>void;onDone:()=>void}) {
@@ -106,6 +106,7 @@ const inShort=(error:unknown)=>String(error instanceof Error?error.message:error
 let leavingPage=false
 if(typeof window!=='undefined'){addEventListener('pagehide',()=>{leavingPage=true});addEventListener('pageshow',()=>{leavingPage=false})}
 
+const noPlaces: CampusData['places'] = []
 export function CampusApp() {
   const [data, setData] = useState<CampusData>()
   const [error, setError] = useState(false)
@@ -140,6 +141,11 @@ export function CampusApp() {
   useEffect(()=>{if(!photoError)return;const timer=window.setTimeout(()=>setPhotoError(''),5000);return ()=>clearTimeout(timer)},[photoError])
   const [settingsTab,setSettingsTab]=useState<MenuTab>('settings')
   const [mapOpen,setMapOpen]=useState(false)
+  const [keys,setKeys]=useState<Bindings>(()=>readBindings(saved('ssn-keys')))
+  const [looking,setLooking]=useState<LookSettings>(()=>readLook(saved('ssn-look')))
+  useEffect(()=>{try{localStorage.setItem('ssn-keys',JSON.stringify(keys));localStorage.setItem('ssn-look',JSON.stringify(looking))}catch{/* Storage is optional. */}},[keys,looking])
+  /** The mouse belongs to the game: it turns the view, and its buttons punch and aim. */
+  const [captured,setCaptured]=useState(false)
   const [splashDone,setSplashDone]=useState(false)
   const onSplashDone=useCallback(()=>setSplashDone(true),[])
   /** The campus building itself: on arrival, and again from the menu. */
@@ -216,7 +222,7 @@ export function CampusApp() {
   }
   useEffect(()=>{if(worldReady&&failures.current)moment('/problem/started-on-second-try','/problem/[kind]')},[worldReady])
   useEffect(()=>{try{localStorage.setItem('ssn-graphics',quality)}catch{}},[quality])
-  const [lighting,setLighting]=useState<'day'|'sunset'|'night'>(()=>{const t=new URLSearchParams(window.location.search).get('light');return t==='sunset'||t==='night'?t:'day'})
+  const [lighting,setLighting]=useState<Lighting>(()=>firstLight(new Date(),window.location.search))
   const [sprintEnabled, setSprintEnabled] = useState(false)
   const sprintLock = useRef(false)
   const [destination, setDestination] = useState<Place>()
@@ -276,9 +282,13 @@ export function CampusApp() {
     ...data.scenicSpots,
     data.landscape.park,
     ...data.geoEvidence.referencePoints.filter(({ id }) => id !== 'way/128920944'),
+    ...data.places,
   ].map((place): [string, Place] => [place.id, place])).values()).sort((a,b) => a.name.localeCompare(b.name)) : [], [data])
   const focus = places.find(({ id }) => id === selected)
-  const pins = useMemo(() => featured.flatMap(({ id, short }) => { const place = places.find((p) => p.id === id); return place ? [{ ...place, short }] : [] }), [places])
+  const pins = data?.places ?? noPlaces
+  const [group, setGroup] = useState<string>()
+  const shownGroup = group ?? pins.find((p) => p.id === selected)?.group ?? 'main'
+  const shownPins = useMemo(() => view === 'landscape' ? pins.filter((p) => p.group === shownGroup || p.id === selected) : pins, [pins, view, shownGroup, selected])
   const driving = view === 'drive'
   const nearbyBuilding=useMemo(()=>{
     if(!driving||!drive.position||!data)return undefined
@@ -352,7 +362,7 @@ export function CampusApp() {
       if(weather==='changing'){if(s.left>0)s.left-=.25;else if((s.next-=.25)<=0){s.left=110+Math.random()*80;s.next=260+Math.random()*260}}else s.left=0
       const wanted=weather==='rain'||s.left>0?1:0
       live.rain=Math.max(0,Math.min(1,live.rain+Math.sign(wanted-live.rain)*Math.min(.0095,Math.abs(wanted-live.rain))))
-      if(flowing&&!noticeOpen&&(daylight.current+=.25)>{day:420,sunset:200,night:260}[lighting])setLighting(({day:'sunset',sunset:'night',night:'day'} as const)[lighting])
+      if(flowing&&!noticeOpen&&(daylight.current+=.25)>{dawn:160,day:420,sunset:200,night:260}[lighting])setLighting(nextLight(lighting))
     },250)
     return()=>window.clearInterval(timer)
   },[driving,weather,flowing,lighting,noticeOpen])
@@ -375,6 +385,7 @@ export function CampusApp() {
     const gameplay=(event:Event)=>{
       const kind=(event as CustomEvent<string>).detail
       if(haptics&&strength[kind])navigator.vibrate?.(strength[kind])
+      if(haptics&&strength[kind])rumble(Math.min(1,Number([strength[kind]].flat()[0])/60))
       playSound(kind as Parameters<typeof playSound>[0])
     }
     document.addEventListener('pointerdown',tap,true)
@@ -431,7 +442,7 @@ export function CampusApp() {
 
   function calm() {
     const input = driveControls.current
-    input.keys.clear(); input.touches.clear(); input.stick = undefined; input.steer = undefined; input.sprint = sprintLock.current
+    input.keys.clear(); input.touches.clear(); input.behind = false; input.aim = false; input.stick = undefined; input.steer = undefined; input.sprint = sprintLock.current
   }
   function openMenu(tab: MenuTab) { calm(); setSettingsTab(tab); setSettingsOpen(true) }
   openMenuRef.current = openMenu
@@ -446,7 +457,9 @@ export function CampusApp() {
   }
   const act = (action: HudAction) => {
     const input = driveControls.current
-    if (action === 'interact') input.interact = (input.interact ?? 0) + 1
+    if (isMode(action)) input.want = { how: action, until: performance.now() + 6000 }
+    else if (action === 'photo') { calm(); setPhotoMode(true) }
+    else if (action === 'interact') input.interact = (input.interact ?? 0) + 1
     else if (action === 'camera') input.camera = (input.camera ?? 0) + 1
     else if (action === 'punch') input.punch = (input.punch ?? 0) + 1
     else if (action === 'ignition') input.ignition = (input.ignition ?? 0) + 1
@@ -461,7 +474,7 @@ export function CampusApp() {
     else if (action === 'sound') audio.toggle()
     else if (action === 'run') { sprintLock.current = !sprintLock.current; input.sprint = sprintLock.current; setSprintEnabled(sprintLock.current) }
     else if (action === 'leave') { calm(); setNavigationTarget(undefined); setView('landscape'); setSelected(nearbyBuilding && pins.some((p) => p.id === nearbyBuilding.place.id) ? nearbyBuilding.place.id : undefined); setReset((v) => v + 1) }
-    if (!['map', 'menu', 'help'].includes(action)) mapRef.current?.focus({ preventScroll: true })
+    if (!['map', 'menu', 'help', 'photo'].includes(action)) mapRef.current?.focus({ preventScroll: true })
   }
   const pendingJob = useRef<string | null>(null)
   useEffect(() => { if (driving && drive.position && pendingJob.current && commands.current) { commands.current.start(pendingJob.current); pendingJob.current = null } }, [driving, drive.position])
@@ -484,16 +497,19 @@ export function CampusApp() {
       input.sprint = sprintLock.current
       input.stick = undefined
       input.steer = undefined
+      input.behind = false
+      input.aim = false
       pointers.clear()
     }
     const keydown = (event: KeyboardEvent) => {
-      if (event.code === 'KeyM' && mapOpen && !event.repeat) { setMapOpen(false); return }
+      if (event.code === keys.map && mapOpen && !event.repeat) { setMapOpen(false); return }
       if (inputBlocked || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
-      const command = shortcuts[event.code]
-      if (command) { if (!event.repeat) { event.preventDefault(); actRef.current(command) } return }
       if (event.code === 'Escape') { if (!event.repeat) actRef.current('menu'); return }
-      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { input.sprint = true; return }
-      const action = driveKeys[event.code]
+      const bound = whichAction(keys, event.code)
+      if (bound === 'sprint' || event.code === 'ShiftRight') { input.sprint = true; return }
+      if (bound === 'behind') { event.preventDefault(); input.behind = true; return }
+      const action = arrows[event.code] ?? heldActions.find((id) => id === bound)
+      if (bound && !action) { if (!event.repeat) { event.preventDefault(); actRef.current(bound as HudAction) } return }
       const zoomKey = event.key === '+' || event.key === '=' ? -1 : event.key === '-' ? 1 : 0
       if (!action && !zoomKey && event.code !== 'KeyR') return
       if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return
@@ -506,7 +522,7 @@ export function CampusApp() {
         setReset((value) => value + 1)
       }
     }
-    const keyup = (event: KeyboardEvent) => { input.keys.delete(event.code); if (event.code.startsWith('Shift')) input.sprint = sprintLock.current }
+    const keyup = (event: KeyboardEvent) => { input.keys.delete(event.code); if (event.code === keys.sprint || event.code === 'ShiftRight') input.sprint = sprintLock.current; if (event.code === keys.behind) input.behind = false }
     const isDriveCanvas = (target: EventTarget | null): target is HTMLCanvasElement =>
       target instanceof HTMLCanvasElement && !target.closest('.drive-map-overlay')
     const wheel = (event: WheelEvent) => {
@@ -514,6 +530,35 @@ export function CampusApp() {
       event.preventDefault()
       input.zoom += Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * 0.0015, 0.28)
     }
+    // A click hands the mouse to the game, as in any game on a computer. Dragging keeps working for those who prefer it.
+    let pressed: [number, number, number] | null = null, released = false
+    const capture = () => { try { const asked = (activeGraphicsCanvas.current as { requestPointerLock?: () => Promise<void> | void } | null)?.requestPointerLock?.(); if (asked) asked.catch(() => {}) } catch { /* Dragging still works. */ } }
+    const free = () => { released = true; if (document.pointerLockElement) document.exitPointerLock() }
+    const lockChange = () => {
+      const on = document.pointerLockElement !== null && document.pointerLockElement === activeGraphicsCanvas.current
+      if (on && inputBlocked) { free(); return }
+      const was = Boolean(input.locked)
+      input.locked = on; setCaptured(on)
+      if (on) { released = false; pointers.clear() }
+      else { input.aim = false; if (was && !released && document.hasFocus()) actRef.current('menu') } // Escape gives the mouse back and pauses, in one press.
+    }
+    const turn = (event: MouseEvent) => {
+      if (!input.locked) return
+      const by = look(event.movementX, event.movementY, looking), slow = input.aim ? 0.5 : 1
+      input.orbit += by.orbit * slow; input.pitch += by.pitch * slow
+      if (by.orbit || by.pitch) input.looked = performance.now()
+    }
+    /** While captured, clicks belong to the game and not to whatever lies under the hidden cursor. */
+    const button = (event: PointerEvent) => {
+      if (!input.locked || event.pointerType !== 'mouse') return
+      event.stopPropagation()
+      if (event.button === 2) input.aim = event.type === 'pointerdown'
+      else if (event.button === 0 && event.type === 'pointerdown' && !inputBlocked) actRef.current('punch')
+    }
+    const swallow = (event: Event) => { if (input.locked) event.stopPropagation() }
+    const noMenu = (event: Event) => { if (isDriveCanvas(event.target)) event.preventDefault() }
+    const down = (event: PointerEvent) => { pressed = event.pointerType === 'mouse' && event.button === 0 && !inputBlocked && isDriveCanvas(event.target) ? [event.clientX, event.clientY, performance.now()] : null }
+    const up = (event: PointerEvent) => { if (pressed && Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) < 5 && performance.now() - pressed[2] < 400) capture(); pressed = null }
     const startDrag = (event: PointerEvent) => {
       if ((inputBlocked && !photoMode) || event.button !== 0 || !isDriveCanvas(event.target)) return
       event.target.setPointerCapture(event.pointerId)
@@ -536,10 +581,20 @@ export function CampusApp() {
       pointers.set(event.pointerId, position)
     }
     const endDrag = (event: PointerEvent) => pointers.delete(event.pointerId)
+    document.addEventListener('click', letGo)
     window.addEventListener('keydown', keydown)
     window.addEventListener('keyup', keyup)
     window.addEventListener('blur', clear)
     document.addEventListener('visibilitychange', clear)
+    if (inputBlocked) free()
+    document.addEventListener('pointerlockchange', lockChange)
+    document.addEventListener('mousemove', turn)
+    stage?.addEventListener('pointerdown', button, true)
+    stage?.addEventListener('pointerup', button, true)
+    stage?.addEventListener('click', swallow, true)
+    stage?.addEventListener('contextmenu', noMenu)
+    stage?.addEventListener('pointerdown', down)
+    stage?.addEventListener('pointerup', up)
     stage?.addEventListener('wheel', wheel, { passive: false })
     stage?.addEventListener('pointerdown', startDrag)
     stage?.addEventListener('pointermove', drag)
@@ -547,10 +602,19 @@ export function CampusApp() {
     stage?.addEventListener('pointercancel', endDrag)
     stage?.addEventListener('lostpointercapture', endDrag)
     return () => {
+      document.removeEventListener('click', letGo)
       window.removeEventListener('keydown', keydown)
       window.removeEventListener('keyup', keyup)
       window.removeEventListener('blur', clear)
       document.removeEventListener('visibilitychange', clear)
+      document.removeEventListener('pointerlockchange', lockChange)
+      document.removeEventListener('mousemove', turn)
+      stage?.removeEventListener('pointerdown', button, true)
+      stage?.removeEventListener('pointerup', button, true)
+      stage?.removeEventListener('click', swallow, true)
+      stage?.removeEventListener('contextmenu', noMenu)
+      stage?.removeEventListener('pointerdown', down)
+      stage?.removeEventListener('pointerup', up)
       stage?.removeEventListener('wheel', wheel)
       stage?.removeEventListener('pointerdown', startDrag)
       stage?.removeEventListener('pointermove', drag)
@@ -559,7 +623,9 @@ export function CampusApp() {
       stage?.removeEventListener('lostpointercapture', endDrag)
       clear()
     }
-  }, [driving, inputBlocked, photoMode, mapOpen])
+  }, [driving, inputBlocked, photoMode, mapOpen, keys, looking])
+  // Leaving the campus floor always gives the mouse back.
+  useEffect(() => { if (driving) return () => { driveControls.current.locked = false; driveControls.current.want = undefined; setCaptured(false); if (document.pointerLockElement) document.exitPointerLock() } }, [driving])
 
   return (
     <div className="ssn-pastel-world" style={{position:'fixed',inset:0,background:'#ffffff'}}>
@@ -596,7 +662,7 @@ export function CampusApp() {
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
                   onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
-                {!driving && worldReady && !photoMode && !building && <Pins places={pins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setView('landscape')}}/>}
+                {!driving && worldReady && !photoMode && !building && <Pins places={shownPins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setGroup(place.group);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} place={nearbyBuilding?.place.name??'SSN campus'} onDone={setKeepsake} onError={setPhotoError}/>
                 {driving && canRecord() && <Filming press={clipPress} keep={alwaysFilming(effectiveQuality)} place={nearbyBuilding?.place.name??'SSN campus'} onState={setFilmed} onDone={setKeepsake} onError={onClipError}/>}
                 {showPerformance && <PerformanceMonitor continuous onReport={setMetrics}/>}
@@ -617,8 +683,8 @@ export function CampusApp() {
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?230:96,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>{effectiveQuality==='ultra'?'High':effectiveQuality[0].toUpperCase()+effectiveQuality.slice(1)} graphics</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{metrics.fps===null?'Measuring':metrics.fps+' FPS'}</div><div>Frame: {metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
             {building && !driving && <button type="button" className="build-title" ref={buildTitle} style={{opacity:0}} aria-label="Skip the opening" onClick={()=>setBuilding(b=>b&&{...b,skip:true})}><strong>SSN, built in 3D by its students</strong><span>campus.ssncc.in</span></button>}
-            {!driving && !settingsOpen && !building && data && !unsupported && <Landing places={pins} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
-              onSelect={(place)=>{setSelected(place?.id);setView('landscape');setReset(v=>v+1)}}
+            {!driving && !settingsOpen && !building && data && !unsupported && <Landing places={pins} groups={data.placeGroups} group={shownGroup} onGroup={setGroup} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
+              onSelect={(place)=>{setSelected(place?.id);setGroup(place?.group);setView('landscape');setReset(v=>v+1)}}
               onOverview={()=>{setSelected(undefined);setView(view==='aerial'?'landscape':'aerial')}}
               onAbout={()=>openMenu('about')} onNotice={()=>setNoticeOpen(true)}
               onExplore={(onFoot)=>explore(onFoot,focus)}/>}
@@ -656,11 +722,11 @@ export function CampusApp() {
               />
             )}
             <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>{driving&&newsDot&&<span className="ssn-dot"/>}</button>
-            {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} company={company} sound={audio.enabled} sprint={sprintEnabled} filmed={canRecord()?filmed:undefined} travelled={travelled}
+            {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} keys={keys} captured={captured} company={company} sound={audio.enabled} sprint={sprintEnabled} filmed={canRecord()?filmed:undefined} travelled={travelled}
               target={guide && guideDistance !== null ? { place: guide, distance: guideDistance, angle: guideAngle, job: guide === jobGoal } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}
             {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget ?? jobGoal} onPick={setNavigationTarget} onTravel={(place)=>{setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
-            {settingsOpen && <Menu tab={settingsTab} onTab={setSettingsTab} onClose={()=>setSettingsOpen(false)} data={data} driving={driving} touch={inputKind==='touch'} places={discoverable} discovered={discovered} challenges={challenges}
+            {settingsOpen && <Menu tab={settingsTab} onTab={setSettingsTab} onClose={()=>setSettingsOpen(false)} keys={keys} onKeys={setKeys} looking={looking} onLooking={setLooking} data={data} driving={driving} touch={inputKind==='touch'} places={discoverable} discovered={discovered} challenges={challenges}
               quality={quality} tier={effectiveQuality} onQuality={(level)=>{setAutoTier(startingTier());setQuality(level)}} lighting={lighting} onLighting={setLighting} view={view} onView={(mode)=>{setView(mode);setSettingsOpen(false)}}
               sound={audio.enabled} volume={audio.volume} onSound={audio.toggle} onVolume={audio.setVolume} haptics={haptics} onHaptics={()=>setHaptics(v=>!v)}
               clashes={!peace} onClashes={()=>{multiplayer.setPeace(!peace);setPeaceShown(!peace)}}

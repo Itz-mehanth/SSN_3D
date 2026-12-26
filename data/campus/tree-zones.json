@@ -1,0 +1,31 @@
+{
+  "note": "Where each row of the college's tree count stands. The counts are in geo-evidence/vegetation-zones.json, from the college. The rows name a place but draw no edge, so every ring here is an estimate: the ground round the named buildings, up to the next road or place. Metres, east and south of the campus origin. Rows that name a long road, or a place that cannot be told apart from another row, are left out.",
+  "leftOut": { "2": "a road", "6": "Alumni Avenue is on no map", "11": "a road", "12": "a road", "14": "drawn from photographs already", "20": "shares its ground with the EEE row", "22": "a road", "27": "three places in one row", "31": "repeats the Guest House", "33": "a road", "34": "repeats the sports complex", "35": "repeats the staff blocks", "36": "a road", "38": "round the cricket ground, whose edge trees were read from a picture", "39": "round the football ground, likewise", "40": "a road" },
+  "zones": [
+    { "row": 1, "ring": [[640, -60], [765, -60], [765, 35], [640, 25]] },
+    { "row": 3, "ring": [[495, -170], [600, -170], [600, -90], [495, -90]] },
+    { "row": 4, "ring": [[400, -125], [478, -125], [478, -8], [400, -8]] },
+    { "row": 5, "ring": [[255, -165], [385, -165], [385, -45], [255, -45]] },
+    { "row": 7, "ring": [[232, 68], [400, 68], [400, 225], [232, 225]] },
+    { "row": 8, "ring": [[275, 227], [385, 227], [385, 291], [275, 291]] },
+    { "row": 9, "ring": [[386, 227], [386, 180], [482, 180], [482, 300], [386, 300]] },
+    { "row": 10, "ring": [[320, 293], [400, 300], [400, 396], [320, 396]] },
+    { "row": 13, "ring": [[-470, -75], [-335, -75], [-335, 60], [-470, 60]] },
+    { "row": 15, "ring": [[-115, 15], [-8, 15], [-8, 88], [-115, 88]] },
+    { "row": 16, "ring": [[55, 48], [155, 48], [155, 126], [55, 126]] },
+    { "row": 17, "ring": [[-92, 128], [102, 128], [102, 214], [-92, 214]] },
+    { "row": 18, "ring": [[-308, 90], [-214, 90], [-214, 173], [-308, 173]] },
+    { "row": 19, "ring": [[-236, 174], [-178, 174], [-178, 218], [-236, 218]] },
+    { "row": 21, "ring": [[-189, -152], [-118, -152], [-118, -80], [-189, -80]] },
+    { "row": 23, "ring": [[560, -385], [690, -320], [690, -165], [560, -165]] },
+    { "row": 24, "ring": [[-117, -225], [146, -225], [146, -90], [-117, -90]] },
+    { "row": 25, "ring": [[-264, -166], [-190, -166], [-190, -90], [-264, -90]] },
+    { "row": 26, "ring": [[-262, -6], [-116, -6], [-116, 84], [-262, 84]] },
+    { "row": 28, "ring": [[-46, 296], [97, 296], [97, 396], [-46, 396]] },
+    { "row": 29, "ring": [[97, 296], [224, 296], [224, 402], [97, 402]] },
+    { "row": 30, "ring": [[155, 50], [228, 50], [228, 132], [155, 132]] },
+    { "row": 32, "ring": [[56, 6], [152, 6], [152, 47], [56, 47]] },
+    { "row": 37, "ring": [[375, -246], [506, -246], [506, -165], [375, -165]] },
+    { "row": 41, "park": true }
+  ]
+}

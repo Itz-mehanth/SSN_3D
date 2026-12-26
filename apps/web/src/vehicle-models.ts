@@ -6,7 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { RideId } from './rides'
-import { litByLamps } from './world/night'
+import { litByLamps } from './world/night.ts'
 
 type P2 = [number, number]
 export interface RideRig {
@@ -154,6 +154,7 @@ export function carBody(color: string, shape: CarShape = 'hatch', detail: 0 | 1 
     for (const s of [1, -1]) {
       kit.lamp('head', '#f4f8ff', new SphereGeometry(0.1, detail ? 12 : 6, detail ? 8 : 4).scale(1.6, 0.6, 0.7), s * half * 0.57, top(nose - 0.12) - 0.1, nose - 0.115, s * 0.42); kit.lamp('brake', '#a10f12', new BoxGeometry(0.24, 0.17, 0.05), s * half * 0.65, brake, tail + 0.012)
       kit.add(new SphereGeometry(0.1, detail ? 10 : 6, detail ? 6 : 4).scale(0.95, 0.68, 0.55), kit.paint, s * (half + 0.07), body.belt + 0.05, foot - 0.33)
+      kit.box(kit.black, 0.2, 0.035, 0.07, s * (half - 0.03), body.belt + 0.02, foot - 0.33)
     }
     return kit.rig(wheels.flatMap((z) => [1, -1].map((s) => kit.wheel(hub, 0.19, [s * (half - 0.15), hub, z], z > 0, !detail, detail ? 18 : 10))), hub, [])
   }
@@ -170,6 +171,7 @@ export function carBody(color: string, shape: CarShape = 'hatch', detail: 0 | 1 
     const side = s > 0 ? 'left' : 'right'
     kit.lamp(side, '#d9780e', new BoxGeometry(0.16, 0.035, 0.05), s * 0.6, 0.5, 1.87, s * 0.4); kit.lamp(side, '#d9780e', new BoxGeometry(0.24, 0.045, 0.05), s * 0.555, 0.55, -1.925)
     kit.add(new SphereGeometry(0.1, 12, 8).scale(0.95, 0.68, 0.55), kit.paint, s * 0.94, 1.02, 0.62)
+    kit.box(kit.black, 0.2, 0.035, 0.07, s * 0.84, 0.985, 0.62)
   }
   kit.lamp('brake', '#a10f12', new BoxGeometry(0.34, 0.025, 0.03), 0, 1.45, -1.375)
   kit.pair(kit.black, 0.025, 0.028, 0.15, 0.858, 0.86, -0.08); kit.pair(kit.black, 0.025, 0.028, 0.15, 0.852, 0.88, -0.88)

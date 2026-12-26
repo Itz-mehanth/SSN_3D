@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { requireSuccess, runCli } from '../../scripts/sculta.mjs'
 import {
-  findRideableParking, followMotorcycleGround, makeRideable, rideableProfiles, setRideableOccupied, stepRideable, vehicleFootprint,
+  findRideableParking, followGround, makeRideable, rideableProfiles, setRideableOccupied, stepRideable, vehicleFootprint,
 } from '../../apps/web/src/rideables.ts'
 
 const origin = { x: 0, z: 0, yaw: 0 }
@@ -60,7 +60,7 @@ test('motorcycle ignition and braking are independent of the bicycle location', 
   assert.ok(motorcycle.speed > rideableProfiles.bicycle.speedLimit)
   assert.ok(motorcycle.rpm > 3500)
   assert.deepEqual(bicycle, parked)
-  followMotorcycleGround(motorcycle, 0.05, (_,z) => z < motorcycle.z ? 0.41 : 0.51)
+  followGround(motorcycle, 0.05, (_,z) => z < motorcycle.z ? 0.41 : 0.51)
   assert.ok(Math.abs(motorcycle.suspensionHeight-0.46)<1e-6)
   assert.ok(motorcycle.pitch < 0)
   motorcycle.ignition = false

@@ -74,3 +74,7 @@ A room of n people moving at once costs about n x n messages for every update. `
 ## After editing the opening script
 
 The page policy names the inline script in `index.html` by its fingerprint. `npm test` fails with the new value if the script changes; copy it into `vercel.json`.
+
+## What the campus model leaves out
+
+This repository and the site are public. Do not add: walls, fences, gates or entry checks of the hostels; the treatment works, electric yards, generators or power plant; the college's filed papers, which hold names, phone numbers and signatures; or the name of any private person. `tests/integration/left-out.test.mjs` guards this.

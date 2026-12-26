@@ -12,11 +12,17 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | File | Responsibility |
 | --- | --- |
 | `world.tsx` | Loads the data, builds the scene, moves the shadow map, applies the time of day |
-| `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, solar rows, porch and sign |
-| `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, Rishabh Food Court, Ashwins Store, open-air theatre, kerbs, lamps, benches, coaches |
+| `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, doors and sign |
+| `roofs.ts` | What stands on a flat roof: rooms, tanks, panels, sheets and courts, only from `data/campus/roofs.json` |
+| `fountain-flow.ts`, `fountain-stone.ts`, `fountain.tsx` | Fountain: how its water moves (plain numbers, tested), its carved stone, and the five water draws |
+| `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, open-air theatre, kerbs, lamps, benches, coaches |
+| `vinayakar-temple.ts` | The temple near the main gate, its paving, steps and path; all sizes are estimates |
+| `seating.ts` | Where people can sit, what furniture is solid and where shopkeepers stand, read from the drawing code |
+| `shops.ts`, `food-places.ts` | The shops by the flagpole and Ashwin's; the cafe, Rishabh and the stalls |
 | `night.ts` | Every lamp painted into one light map that ground, walls, plants, people and vehicles read, plus the visitor's headlights. There are no live lamps, so night costs the same as day |
 | `tree-models.ts`, `forest.ts` | Species geometry at two detail levels, plus impostors baked once on load |
-| `grass.ts` | Grass blades that wrap around the camera, coloured by the ground maps and kept off anything paved |
+| `grass.ts` | Grass blades ahead of the camera in two layers (one on phones), standing exactly where the ground shader paints lawn, pressed down by shoes and wheels, long beside kerbs and trunks |
+| `footing.ts` | What shoes and wheels stand on: never below the lawn at 0.17 m, and on whatever is really drawn (kerbs, plinths, steps). Also the map of where grass cannot grow |
 | `parked.ts` | Hatchbacks, saloons and SUVs in the marked bays, in near and far detail |
 | `materials.ts`, `sky.ts` | Ground, asphalt, paving, plaster, glass and water shaders; morning, sunset and night rigs |
 | `drone.tsx` | The orbit camera and its composed views |
@@ -96,7 +102,12 @@ The picture people see when the link is shared (`apps/web/public/brand/preview.j
 Edit its entry in `data/campus/world-extras.json`, then run `npm run data:normalize`.
 
 - `style`: `academic`, `hostel`, `tile` (clay roof), `hall`, `auditorium`, `sports`, `admin`, `pavilion`, `cdc` or `plain`
-- `floors`, `solar` and `name` (lettering on the front)
+- `floors` and `name` (lettering on the front)
+- `roofwork`, copied from `data/campus/roofs.json`: what dated satellite pictures show on that roof. No entry, or an empty one, leaves the roof bare; nothing is placed by chance. Plan positions are read from the picture, heights are estimates. Hostels keep their roofs in `hostels.ts`, long roof lights in `amenities.json`. Guarded by `tests/integration/roofs.test.mjs`
+
+## Walls, fences and hedges beside buildings
+
+`data/campus/boundaries.json` lists each one with the dated picture or photograph that shows it and what was guessed. `apps/web/src/world/boundaries.ts` draws them all and says what they block. Add a wall only where a picture shows one. `npm test` fails when an entry has no evidence, when a road or walk runs into a wall, or when a tree stands in one.
 
 ## What is measured and what is estimated
 

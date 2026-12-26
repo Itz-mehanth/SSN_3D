@@ -4,7 +4,7 @@ import { bodyFor, type KenneySkinId } from '../multiplayer/types'
 import { rides } from '../rides'
 import { game } from './game'
 import { live, near, type Person, type Pin } from './live'
-import type { Keeper } from '../world/shops'
+import type { Keeper } from '../world/seating'
 import type { Roads } from './roads'
 import { say, speaking } from './voice'
 
@@ -45,8 +45,8 @@ export class Crowd {
     }))]
     live.people = this.agents
     // Small groups that stand and talk where students really gather.
-    for (const id of ['water-fountain', 'clock-tower', 'metro-cafe', 'rishabh-food-court', 'ashwins-store', 'central-library', 'way/1435780741', 'way/1435780742', 'node/5147015167', 'main-entrance', 'node/5147015165']) {
-      const place = [...data.scenicSpots, ...data.landmarks, ...data.geoEvidence.referencePoints].find((p) => p.id === id); if (place) extra.push({ x: place.position[0], z: place.position[1] })
+    for (const id of ['water-fountain', 'clock-tower', 'metro-cafe', 'detected/1062b44d-06cb', 'detected/9311d0e8-b5dc', 'central-library', 'way/1435780741', 'way/1435780742', 'node/5147015167', 'main-entrance', 'node/5147015165']) {
+      const place = [...data.scenicSpots, ...data.landmarks, ...data.geoEvidence.referencePoints, ...(data.places ?? [])].find((p) => p.id === id); if (place) extra.push({ x: place.position[0], z: place.position[1] })
     }
     for (const { x: cx, z: cz } of extra) {
       search: for (const r of [9, 12, 16, 20, 25, 31, 38]) for (let k = 0; k < 12; k++) {

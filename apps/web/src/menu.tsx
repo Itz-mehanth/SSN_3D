@@ -1,6 +1,8 @@
+import { timeNames, times, type Lighting } from './world/clock'
 import { useState, type ReactNode } from 'react'
 import type { CampusData, Place } from './campus-scene'
 import { ControlsList } from './hud'
+import type { Bindings, LookSettings } from './play-model'
 import { NewsSection } from './news-section'
 import { issuesUrl, repoUrl, SourceLink } from './notice'
 import { rank, rupees, useGame } from './life/game'
@@ -17,11 +19,11 @@ function Switch({ label, on, onChange }: { label: string; on: boolean; onChange:
   return <button type="button" role="switch" aria-checked={on} className="menu-switch" onClick={onChange}>{label}<i aria-hidden="true" /></button>
 }
 
-export function Menu({ tab, onTab, onClose, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, clashes, onClashes, performance, onPerformance, fullscreen, onFullscreen, onClip, onInvite, onBuild, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
-  tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; data?: CampusData; driving: boolean; touch: boolean
+export function Menu({ tab, onTab, onClose, keys, onKeys, looking, onLooking, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, clashes, onClashes, performance, onPerformance, fullscreen, onFullscreen, onClip, onInvite, onBuild, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
+  tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; keys: Bindings; onKeys: (keys: Bindings) => void; looking: LookSettings; onLooking: (look: LookSettings) => void; data?: CampusData; driving: boolean; touch: boolean
   places: Place[]; discovered: string[]; challenges: Challenge[]
   quality: 'auto' | 'low' | 'balanced' | 'ultra'; tier: string; onQuality: (q: 'auto' | 'low' | 'balanced' | 'ultra') => void
-  lighting: 'day' | 'sunset' | 'night'; onLighting: (l: 'day' | 'sunset' | 'night') => void
+  lighting: Lighting; onLighting: (l: Lighting) => void
   view: string; onView: (view: 'aerial' | 'plan' | 'landscape') => void
   sound: boolean; volume: number; onSound: () => void; onVolume: (v: number) => void; haptics: boolean; onHaptics: () => void
   passengers: boolean; onPassengers: () => void; clashes: boolean; onClashes: () => void
@@ -41,7 +43,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
       <div className="menu-body">
         {tab === 'news' && <NewsSection />}
         {tab === 'settings' && <>
-          <Choice label="Time of day" value={lighting} onChange={onLighting} options={[['day', 'Morning'], ['sunset', 'Sunset'], ['night', 'Night']]} />
+          <Choice label="Time of day" value={lighting} onChange={onLighting} options={times.map((time) => [time, timeNames[time]] as const)} />
           <Choice label="Weather" value={weather} onChange={onWeather} options={[['changing', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain']]} note={driving ? undefined : 'Rain falls once you are walking or driving.'} />
           <Choice label="Graphics" value={quality} onChange={onQuality} options={[['auto', 'Automatic'], ['low', 'Low'], ['balanced', 'Balanced'], ['ultra', 'High']]}
             note={quality === 'auto' ? `Lowers detail by itself if the campus runs slowly. Now: ${tier === 'ultra' ? 'high' : tier}.` : quality === 'low' ? 'Best for older phones and laptops. Shadows are off.' : quality === 'ultra' ? 'Sharpest picture. Needs a good graphics card.' : 'Works well on most laptops.'} />
@@ -70,7 +72,7 @@ export function Menu({ tab, onTab, onClose, data, driving, touch, places, discov
           </li>)}</ul>
           {!found.length && <p>No place matches “{query}”. Try a department or building name.</p>}
         </>}
-        {tab === 'controls' && <ControlsList touch={touch} />}
+        {tab === 'controls' && <ControlsList touch={touch} {...{ keys, onKeys, looking, onLooking }} />}
         {tab === 'jobs' && <>
           <p>You have {rupees(g.money)} and {finished === 1 ? 'one job' : `${finished} jobs`} behind you. Rank: {rank(finished).toLowerCase()}. Look for the yellow and black rings, or go straight to one.</p>
           <ul className="menu-jobs">{jobList.map((job) => <li key={job.id}><strong>{job.title}</strong><p>{job.how}</p>
