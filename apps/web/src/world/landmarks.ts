@@ -693,18 +693,23 @@ export interface Frontages {
   /** Grass joints in circles and spokes round one point. */
   radialPaving: { center: P2; from: number; to: number; rings: number; spokes: number; within: P2[][] }[]
   /** Clipped rows along a line. People cannot walk through them. */
-  hedges: { id: string; line: P2[]; heightM: number }[]
+  hedges: { id: string; line: P2[]; heightM: number; plant?: 'croton' }[]
   /** A stone ball on a dish and a foot. */
   spheres: { id: string; at: P2; radius: number }[]
   boards: Board[]
+  /** A sloping walk. `rise` is its height at each end, `rail` how far right of the middle a handrail stands. */
+  ramps: { id: string; from: P2; to: P2; widthM: number; rise: [number, number]; rail?: number[] }[]
+  bins: { id: string; at: P2; yaw: number; color: 'red' | 'green' }[]
 }
 const dish = (radius: number) => radius * 2.6
 const planterRing = ({ center, radius, ring }: Frontages['planters'][number]): P2[] => ring ?? Array.from({ length: 24 }, (_, i): P2 => [center![0] + Math.cos(i * TAU / 24) * radius![0], center![1] + Math.sin(i * TAU / 24) * radius![1]])
 const halfWall = 0.2
 const closed = (ring: P2[]) => [...ring, ring[0]]
+/** A point `t` of the way up a ramp and `across` metres right of its middle. */
+const rampSpot = ({ from: [ax, az], to: [bx, bz] }: Frontages['ramps'][number]) => { const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; return (t: number, across: number): P2 => [ax + ux * l * t - uz * across, az + uz * l * t + ux * across] }
 const boardPosts = ({ at: [x, z], yaw, width }: Board): [P2, P2] => { const d = width * 0.3; return [[x - Math.cos(yaw) * d, z + Math.sin(yaw) * d], [x + Math.cos(yaw) * d, z - Math.sin(yaw) * d]] }
 /** Walk collisions and floor heights, from the same list the drawing uses. */
-export function frontageFittings({ terraces, planters, lowWalls, hedges, spheres, boards }: Frontages) {
+export function frontageFittings({ terraces, planters, lowWalls, hedges, spheres, boards, ramps, bins }: Frontages) {
   const solids = planters.map((p) => closed(planterRing(p)))
   for (const [line, half] of [...lowWalls.map(({ line }) => [line, halfWall] as const), ...hedges.map(({ line }) => [line, 0.4] as const)]) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l * half, nz = (bx - ax) / l * half
@@ -712,7 +717,14 @@ export function frontageFittings({ terraces, planters, lowWalls, hedges, spheres
   }
   for (const { at: [x, z], radius } of spheres) solids.push(closed(Array.from({ length: 16 }, (_, i): P2 => [x + Math.cos(i * TAU / 16) * dish(radius), z + Math.sin(i * TAU / 16) * dish(radius)])))
   for (const board of boards) { const [[ax, az], [bx, bz]] = boardPosts(board), [ux, uz] = [Math.cos(board.yaw) * 0.12, -Math.sin(board.yaw) * 0.12]; solids.push(closed([[ax - ux - uz, az - uz + ux], [bx + ux - uz, bz + uz + ux], [bx + ux + uz, bz + uz - ux], [ax - ux + uz, az - uz - ux]])) }
-  return { solids, floors: terraces.map(({ ring, rise }) => ({ height: 0.17 + rise, polygons: [[ring]] as Polygon[] })) }
+  for (const { at: [x, z] } of bins) solids.push(closed([[x - 0.32, z - 0.32], [x + 0.32, z - 0.32], [x + 0.32, z + 0.32], [x - 0.32, z + 0.32]]))
+  const floors = terraces.map(({ ring, rise }) => ({ height: 0.17 + rise, polygons: [[ring]] as Polygon[] }))
+  for (const ramp of ramps) {
+    const { rise: [low, high], widthM, rail = [] } = ramp, spot = rampSpot(ramp), n = Math.max(1, Math.ceil(Math.abs(high - low) / 0.03))
+    for (let i = 0; i < n; i++) floors.push({ height: 0.17 + low + (high - low) * (i + 0.5) / n, polygons: [[closed([spot(i / n, -widthM / 2), spot((i + 1) / n, -widthM / 2), spot((i + 1) / n, widthM / 2), spot(i / n, widthM / 2)])]] })
+    for (const t of rail) solids.push(closed([spot(0, t - 0.05), spot(1, t - 0.05), spot(1, t + 0.05), spot(0, t + 0.05)]))
+  }
+  return { solids, floors }
 }
 const flatTop = (solid: Mesher, ring: P2[], y: number, color: V3, surf: number) => solid.polygon(ring, ShapeUtils.triangulateShape(ring.map(([x, z]) => new Vector2(x, z)), []), y, color, surf as 0)
 const sides = (solid: Mesher, ring: P2[], low: number, high: number, color: V3, surf: number) => {
@@ -720,7 +732,7 @@ const sides = (solid: Mesher, ring: P2[], low: number, high: number, color: V3, 
   ring.forEach(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az) || 1, out = Math.sign(area); solid.quad([ax, low, az], [bx, low, bz], [bx, high, bz], [ax, high, az], color, surf as 0, [(bz - az) / l * out, 0, (ax - bx) / l * out], [0.85, 0.85, 1, 1]) })
 }
 const wallBlue = rgb('#9db8d6'), granite = rgb('#3b3c40'), coping = rgb('#cfc8b8')
-export function frontages({ terraces, planters, lowWalls, radialPaving, hedges, spheres, boards }: Frontages, sinkAt: (p: P2) => Sink) {
+export function frontages({ terraces, planters, lowWalls, radialPaving, hedges, spheres, boards, ramps, bins }: Frontages, sinkAt: (p: P2) => Sink) {
   const g = 0.17
   for (const { ring, rise, tone } of terraces) {
     const { solid } = sinkAt(ring[0]), edge = ring.slice(0, -1), color = { granite, slab: stone, concrete: rgb('#aeaca5') }[tone]
@@ -743,9 +755,20 @@ export function frontages({ terraces, planters, lowWalls, radialPaving, hedges, 
     }
   }
   for (const paving of radialPaving) grassJoints(sinkAt(paving.center), paving)
-  for (const { line, heightM } of hedges) for (let i = 1; i < line.length; i++) {
+  for (const ramp of ramps) {
+    const { rise: [low, high], widthM, rail = [] } = ramp, spot = rampSpot(ramp), { solid } = sinkAt(ramp.from), h = widthM / 2, grey = rgb('#aeaca5'), [a, b, c, d] = [spot(0, -h), spot(1, -h), spot(1, h), spot(0, h)], length = Math.hypot(ramp.to[0] - ramp.from[0], ramp.to[1] - ramp.from[1])
+    solid.quad([a[0], g + low, a[1]], [b[0], g + high, b[1]], [c[0], g + high, c[1]], [d[0], g + low, d[1]], grey, Surf.concrete, [0, 1, 0])
+    for (const [p, q, side] of [[a, b, -1], [d, c, 1]] as const) { const n = rampSpot(ramp)(0, side), o = rampSpot(ramp)(0, 0); solid.quad([p[0], g - 0.1, p[1]], [q[0], g - 0.1, q[1]], [q[0], g + high, q[1]], [p[0], g + low, p[1]], grey, Surf.concrete, [n[0] - o[0], 0, n[1] - o[1]], [0.85, 0.85, 1, 1]) }
+    for (const t of rail) {
+      const posts = Math.max(1, Math.round(length / 1.2)), at = (k: number, up: number): V3 => { const [x, z] = spot(k, t); return [x, g + low + (high - low) * k + up, z] }
+      for (let i = 0; i <= posts; i++) { const [x, y, z] = at(i / posts, 0); solid.cylinder(x, y - 0.02, z, 0.022, 0.022, 0.92, 8, steel, Surf.metal) }
+      for (const up of [0.5, 0.9]) for (const [dx, dy] of [[0.025, 0], [0, 0.025]] as const) { const [p, q] = [at(0, up), at(1, up)], s = spot(0, t + dx), o = spot(0, t), ox = s[0] - o[0], oz = s[1] - o[1]; solid.quad([p[0] - ox, p[1] - dy, p[2] - oz], [q[0] - ox, q[1] - dy, q[2] - oz], [q[0] + ox, q[1] + dy, q[2] + oz], [p[0] + ox, p[1] + dy, p[2] + oz], steel, Surf.metal); solid.quad([q[0] - ox, q[1] - dy, q[2] - oz], [p[0] - ox, p[1] - dy, p[2] - oz], [p[0] + ox, p[1] + dy, p[2] + oz], [q[0] + ox, q[1] + dy, q[2] + oz], steel, Surf.metal) }
+    }
+  }
+  for (const { at, yaw, color } of bins) litterBin(sinkAt(at).solid, at, yaw, color)
+  for (const { line, heightM, plant = 'hedge' } of hedges) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.62)), { beds } = sinkAt([ax, az])
-    for (let k = 0; k <= n; k++) beds.push({ species: 'hedge', x: ax + (bx - ax) * k / n, y: 0.12, z: az + (bz - az) * k / n, height: heightM, crown: 1 })
+    for (let k = 0; k <= n; k++) beds.push({ species: plant, x: ax + (bx - ax) * k / n, y: 0.12, z: az + (bz - az) * k / n, height: heightM, crown: 1 })
   }
   for (const { at: [x, z], radius: r } of spheres) {
     const { solid } = sinkAt([x, z]), wide = dish(r), sand = rgb('#a79b87')
@@ -764,6 +787,18 @@ export function frontages({ terraces, planters, lowWalls, radialPaving, hedges, 
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), x = (ax + bx) / 2, z = (az + bz) / 2, { solid } = sinkAt([x, z])
     solid.box(x, 0.1, z, l + halfWall * 1.2, g + rise - 0.17, halfWall * 2, blue ? wallBlue : white, Surf.plaster, yaw)
     solid.box(x, g + rise - 0.07, z, l + halfWall * 1.6, 0.07, halfWall * 2 + 0.1, coping, Surf.concrete, yaw, { bottom: true })
+  }
+}
+/** A plastic bin with a rounded lid. */
+export function litterBin(solid: Mesher, [x, z]: P2, yaw: number, color: 'red' | 'green', floor = 0.17) {
+  const body = rgb(color === 'red' ? '#b8323c' : '#2f7d46'), c = Math.cos(yaw), s = Math.sin(yaw), put = (dx: number, dz: number): P2 => [x + dx * c + dz * s, z - dx * s + dz * c]
+  solid.box(x, floor, z, 0.5, 0.72, 0.5, body, Surf.metal, yaw)
+  solid.box(x, floor + 0.72, z, 0.53, 0.06, 0.53, rgb('#26282b'), Surf.metal, yaw)
+  const lid = (a: number): [number, number] => [-Math.cos(a) * 0.29, floor + 0.76 + Math.sin(a) * 0.26], n = 8
+  for (let i = 0; i < n; i++) {
+    const [d0, y0] = lid(i / n * Math.PI), [d1, y1] = lid((i + 1) / n * Math.PI), at = (dx: number, y: number, d: number): V3 => { const [px, pz] = put(dx, d); return [px, y, pz] }, m = (i + 0.5) / n * Math.PI, [ox, oz] = put(0, -Math.cos(m))
+    if (i !== n - 2) solid.quad(at(-0.27, y0, d0), at(0.27, y0, d0), at(0.27, y1, d1), at(-0.27, y1, d1), body, Surf.metal, [ox - x, Math.sin(m), oz - z])
+    for (const side of [-0.27, 0.27]) { const [nx, nz] = put(side, 0); solid.quad(at(side, floor + 0.76, d0), at(side, floor + 0.76, d1), at(side, y1, d1), at(side, y0, d0), body, Surf.metal, [(nx - x) / 0.27, 0, (nz - z) / 0.27]) }
   }
 }
 /** Thin green lines a hair above the paving, broken off at its edge. */

@@ -55,3 +55,11 @@ test('low walls, hedges and boards stand round the front of the fountain garden,
   assert.ok(terraces.find(({ id }) => id === 'fountain-platform').rise < 0.3, 'the platform is too high to step onto')
   for (const board of boards) assert.ok([-1, 1].every((k) => !fits(board.at[0] + k * Math.cos(board.yaw) * board.width * 0.3, board.at[1] - k * Math.sin(board.yaw) * board.width * 0.3)), `${board.id}: people walk through its posts`)
 })
+
+test('the walk from the Administrative Block to Rishabhs climbs its steps and its ramp, and comes down again to the road', () => {
+  const height = (x, z) => Math.max(0.17, ...floors.filter(({ polygons }) => polygons.some(([ring]) => insideRing(x, z, ring))).map((f) => f.height))
+  const climb = (line, most) => { assert.ok(clear(line)); let last = height(...line[0]); for (let i = 1; i < line.length; i++) for (let t = 0; t <= 1; t += 0.02) { const now = height(...line[i - 1].map((v, k) => v + (line[i][k] - v) * t)); assert.ok(Math.abs(now - last) < most, `a jump of ${(now - last).toFixed(2)} m`); last = now } }
+  climb([[-66.1, 70], [-69, 76.4], [-71.5, 80.6], [-74, 80.9], [-85.5, 82.05], [-88, 82.1]], 0.16)
+  climb([[-64.8, 71.6], [-65.9, 74.3], [-67.4, 77.4], [-71, 80.6]], 0.08)
+  assert.ok(!fits(-63.7, 73), 'people walk through the bin')
+})

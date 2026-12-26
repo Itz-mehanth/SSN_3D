@@ -64,6 +64,10 @@ Drawn from photographs supplied by the user. They are not stored in the reposito
 
 Low pale walls with stone tops, hedges, a raised platform, a stone ball and a map board (`data/campus/fountain-garden.json`), read by eye from photographs supplied by the user. The board shows the campus map as the site draws it, and walking up to it opens the site's own map, once for each visit (`mapBoardReach` in `apps/web/src/campus.tsx`). Sizes are estimates.
 
+## Walk from the Administrative Block to Rishabhs
+
+Follows two photographs supplied by the user: a concrete walk, three steps with a ramp and a handrail beside them, a landing, and a slope down to the road (`terraces`, `ramps`, `bins` and `boards` in `data/campus/frontages.json`). The photographs do not show how the walk goes on to the road, so the slope is a guess, and so are the names on its blue board, which cannot be read.
+
 ## Vama Sundari Park
 
 The Clock Tower grounds have a denser inventory-guided canopy, a paved east promenade with two planted medians, and an estimated fork in the west paths. The Vama Sundari Park view frames the full layout. Browser geometry uses the mapped green area and east path centerlines. Plant positions and the supplementary path dimensions remain provisional. [Park placement provenance](DATA-PROVENANCE.md#vama-sundari-park)
@@ -167,7 +171,6 @@ Playwright tested Google Chrome 159.0.8154.58 on Windows x64. The checks cover W
 
 Confirm the 100 m Career Development Centre square and its pedestrian approach, then capture usable references and dimensions for the pilot building and its immediate surroundings.
 
-
 ## Reference-first expansion gate
 
 New named facilities must not receive invented exterior geometry. Require identifiable exterior imagery and independently grounded placement before modelling. Interior-only evidence is insufficient. Do not duplicate existing footprints.
@@ -184,12 +187,9 @@ New named facilities must not receive invented exterior geometry. Require identi
 
 [2023 campus brochure, p.44](https://www.ssn.edu.in/wp-content/uploads/2025/02/SSN-Brochure-2023.pdf#page=44) provides campus context, not sufficient identification of individual missing structures.
 
-
 ## SSN Capture (field survey PWA)
 
 Standalone `/capture/` app with local IndexedDB photos and measurements, permission-based GPS/attitude, map outlines derived from the pinned OSM snapshot, optional Mapbox satellite, view checklist, and private ZIP/JSON/GeoJSON export. No uploads. Unit checks (3/3) and JavaScript syntax passed. Mobile Playwright test authored; local execution blocked by absent Chromium executable, so actual browser/hardware and deployment validation remain pending. [Capture instructions](CAPTURE.md).
-
-
 
 ### Capture field guide and UI refresh
 
