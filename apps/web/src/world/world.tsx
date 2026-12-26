@@ -309,11 +309,12 @@ export class CampusWorld extends Group {
     this.sky = createSky(assets.clouds, low ? 3 : 5)
     const wind = { value: 0 }
     this.shared = {
+      plain: low || compactAssets(),
       cover: { value: assets.cover }, land: { value: assets.land }, landAt: { value: new Vector4(...world.landExtent) }, light: { value: assets.light }, detail: { value: assets.detail }, asphalt: { value: assets.asphalt }, paving: { value: assets.paving }, lawn: { value: assets.lawn }, soil: { value: assets.soil }, litter: { value: assets.litter }, walls: { value: assets.walls },
       extent: { value: new Vector4(world.extent.minX, world.extent.minZ, world.extent.width, world.extent.height) }, range: { value: new Vector2(60, 0) }, sun: { value: new Vector3() }, bakedSun: { value: 1 }, wet: { value: 0 }, puddle: { value: new Color() }, mirror: mirrorUniforms(),
     }
     this.puddles = new PuddleMirror(this.shared.mirror)
-    this.foliage = { atlas: assets.foliage, wind, sun: { value: new Vector3() }, sunLight: { value: new Color() } }
+    this.foliage = { plain: low || compactAssets(), atlas: assets.foliage, wind, sun: { value: new Vector3() }, sunLight: { value: new Color() } }
     const own = <T extends { dispose(): void }>(item: T) => { this.owned.push(item); return item }
     const add = (geometry: BufferGeometry, material: Material, options: { cast?: boolean; receive?: boolean; order?: number } = {}) => {
       const mesh = new Mesh(own(geometry), material)
@@ -682,7 +683,9 @@ export class CampusWorld extends Group {
   /** The wells and the open channels. */
   private buildUtilities(plan: utilities.Utilities, assets: Assets, sinkAt: (at: P2) => landmarks.Sink, low: boolean, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number; cast?: boolean }) => Mesh) {
     const pools = utilities.wells(plan.wells, sinkAt)
-    for (const [tint, calm] of [['dark', false], ['dark', true], ['brown', false]] as const) { const still = own(waterMaterial(assets.water, this.time, calm ? '#161d17' : tint === 'dark' ? '#26302a' : '#54442a', calm ? 0.12 : 1)); still.envMapIntensity = 0.7; add(own(mergeGeometries(pools.filter((p) => p.tint === tint && !!p.still === calm).map((p) => flat([[p.ring]], p.y)))), still) }
+    // Every pool that is drawn is well water, deep in its ring.
+    const still = own(waterMaterial(assets.water, this.time, '#161d17', 0.12)); still.envMapIntensity = 0.7
+    if (pools.length) add(own(mergeGeometries(pools.map((p) => flat([[p.ring]], p.y)))), still)
     if (plan.outlet) utilities.drainMouth(plan.outlet, sinkAt(plan.outlet.at))
     for (const channel of plan.channels) { utilities.channelEdges(channel, sinkAt, low); if (!channel.lid) add(utilities.channelBed(channel), own(utilities.channelMaterial(channel, this.time)), { order: -5 }) }
   }

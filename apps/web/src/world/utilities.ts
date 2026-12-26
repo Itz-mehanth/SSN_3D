@@ -14,7 +14,7 @@ interface Well { id: string; at: P2; radius: number; /** What the rim is made of
 export interface Outlet { at: P2; face: P2 }
 export interface Utilities { channels: Channel[]; outlet?: Outlet; wells: Well[] }
 /** A sheet of water: its outline, how high it stands, how far below the rim, and its colour. */
-export interface Pool { ring: P2[]; y: number; depth: number; tint: 'dark' | 'brown'; /** Sheltered deep in its ring: hardly a ripple. */ still?: boolean }
+export interface Pool { ring: P2[]; y: number; depth: number }
 
 const ground = 0.17, steel = rgb('#8f979b'), cast = rgb('#a5a198'), old = rgb('#8d8a80'), dark = rgb('#25282a'), pale = rgb('#cfccc0'), white = rgb('#e3e2dc'), pipe = rgb('#3f6f86'), rust = rgb('#6d4630'), green = rgb('#7f8d80'), porcelain = rgb('#5a2f22'), yellow = rgb('#c9a02c'), mustard = rgb('#c4983c'), tin = rgb('#9ba1a2'), silver = rgb('#c9ced0'), mesh = rgb('#1f7a55'), vessel = rgb('#2f7767'), white2 = rgb('#d9d8d0')
 const noise = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
@@ -202,7 +202,7 @@ export function wells(list: Well[], sinkAt: (p: P2) => Sink): Pool[] {
       solid.quad(p(r, a, h), p(r + 0.35, a, h), p(r + 0.35, b, h), p(r, b, h), top, made, [0, 1, 0], [s, s, e, e])
       if (rim) solid.quad(p(r + 0.35, a, -0.03), p(r + 0.35, b, -0.03), p(r + 0.35, b, h), p(r + 0.35, a, h), red, Surf.brick, out, [0.6, 0.6, 1, 1])
     }
-    return { ring: round([x, z], r, 72), y: ground + 0.05, depth: h - 0.05, tint: 'dark' as const, still: true }
+    return { ring: round([x, z], r, 72), y: ground + 0.05, depth: h - 0.05 }
   })
 }
 

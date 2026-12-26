@@ -10,7 +10,7 @@ import { leafSky, type LightRig } from './sky'
 
 export interface ForestQuality { near: number; mid: number; far: number; impostorSize: number; budget: [number, number] }
 export const forestQuality: Record<'low' | 'balanced' | 'ultra', ForestQuality> = {
-  low: { near: 0, mid: 36, far: 2200, impostorSize: 64, budget: [0, 260] },
+  low: { near: 0, mid: 36, far: 2200, impostorSize: 96, budget: [0, 260] },
   balanced: { near: 26, mid: 95, far: 3600, impostorSize: 144, budget: [150, 1100] },
   ultra: { near: 48, mid: 170, far: 4400, impostorSize: 176, budget: [420, 2600] },
 }
@@ -20,7 +20,8 @@ const ELEVATIONS = [0.12, 0.62, 1.3]
 export const AZIMUTHS = 6
 /** The far pictures hold one view of each of a species' three shapes. */
 const SHAPES = 3
-const CELLS = ELEVATIONS.length * AZIMUTHS * SHAPES
+/** Phones picture one shape from four sides: a quarter of the work before the campus can open. */
+const sheetOf = (plain?: boolean) => plain ? { sides: 4, shapes: 1 } : { sides: AZIMUTHS, shapes: SHAPES }
 /** Pictures side by side in the sheet. */
 const ACROSS = 32
 
@@ -60,7 +61,11 @@ const leafGlsl = /* glsl */ `
     // From blue-green through deep green to olive. A clipped hedge (2.) keeps a brighter green of its own.
     vec3 lean = tree > 1.5 ? vec3(.95, 1.12, .64) : mix(mix(vec3(.5, .8, .66), vec3(.62, .84, .52), smoothstep(.15, .5, tree)), vec3(.86, .9, .5), smoothstep(.55, .9, tree)) * (.66 + .28 * fract(tree * 17.3));
     vec3 olive = mix(vec3(l), c, .66) * lean * 1.16 / (1. + l * 2.2);
+    #ifdef PLAIN
+    float grain = .5;
+    #else
     float grain = leafNoise(at * .9) * .6 + leafNoise(at * 2.7) * .4;
+    #endif
     // Blossom keeps its own colour; only the leaves are graded.
     return mix(olive, c, clamp(warm, 0., 1.)) * (.76 + grain * .52);
   }
@@ -77,11 +82,12 @@ const leafGlsl = /* glsl */ `
     return mix(c, to, petal);
   }`
 
-export interface ForestShared { atlas: Texture; wind: { value: number }; sun: { value: Vector3 }; sunLight: { value: Color } }
+export interface ForestShared { atlas: Texture; wind: { value: number }; sun: { value: Vector3 }; sunLight: { value: Color }; /** The low setting: the same colours with fewer steps for every pixel. */ plain?: boolean }
 
 /** Alpha-tested leaves with crown-shaped normals and light bleeding through from behind. */
 export function foliageMaterial(shared: ForestShared, instanced = true) {
   const material = new MeshLambertMaterial({ map: shared.atlas, alphaTest: 0.42, side: DoubleSide })
+  if (shared.plain) material.defines = { PLAIN: 1 }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lampUniforms, riseUniforms, { uWind: shared.wind, uSun: shared.sun, uSunLight: shared.sunLight })
     shader.vertexShader = `attribute vec3 tone; ${instanced ? shapeAttributes : ''} varying vec3 vTone; varying float vDrift; varying vec3 vTint; varying vec3 vLeaf; varying float vTree; varying vec3 vLamp; ${windGlsl}\n${shapeGlsl}\n${leafGlsl}\n${lampGlsl}\n${riseGlsl}\n` + shader.vertexShader
@@ -157,7 +163,7 @@ export function contactShade(capacity: number) {
 
 /** Renders every species from three elevations and six sides once, so distant trees cost two triangles. */
 function bakeImpostors(gl: WebGLRenderer, shared: ForestShared, names: string[], geometries: InstancedMesh['geometry'][], size: number) {
-  const down = Math.ceil(names.length * CELLS / ACROSS)
+  const { sides, shapes } = sheetOf(shared.plain), cells = ELEVATIONS.length * sides * shapes, down = Math.ceil(names.length * cells / ACROSS)
   const target = new WebGLRenderTarget(ACROSS * size, down * size, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 4, samples: 0 })
   const material = new ShaderMaterial({
     side: DoubleSide, uniforms: { map: { value: shared.atlas }, shape: { value: 0 } }, blending: NoBlending,
@@ -177,13 +183,13 @@ function bakeImpostors(gl: WebGLRenderer, shared: ForestShared, names: string[],
     mesh.scale.set(crown, height, crown)
     scene.add(mesh)
     ELEVATIONS.forEach((elevation, e) => {
-      for (let shape = 0; shape < SHAPES; shape++) for (let a = 0; a < AZIMUTHS; a++) {
+      for (let shape = 0; shape < shapes; shape++) for (let a = 0; a < sides; a++) {
         material.uniforms.shape.value = shape
         const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 200)
-        const azimuth = a * Math.PI * 2 / AZIMUTHS
+        const azimuth = a * Math.PI * 2 / sides
         camera.position.set(Math.cos(azimuth) * Math.cos(elevation) * 80, height / 2 + Math.sin(elevation) * 80, Math.sin(azimuth) * Math.cos(elevation) * 80)
         camera.lookAt(0, height / 2, 0)
-        const cell = row * CELLS + (e * SHAPES + shape) * AZIMUTHS + a, x = cell % ACROSS * size, y = Math.floor(cell / ACROSS) * size
+        const cell = row * cells + (e * shapes + shape) * sides + a, x = cell % ACROSS * size, y = Math.floor(cell / ACROSS) * size
         target.viewport.set(x, y, size, size)
         target.scissor.set(x, y, size, size)
         target.scissorTest = true
@@ -203,8 +209,9 @@ function bakeImpostors(gl: WebGLRenderer, shared: ForestShared, names: string[],
 }
 
 function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
+  const { sides, shapes } = sheetOf(shared.plain), cells = ELEVATIONS.length * sides * shapes
   return new ShaderMaterial({
-    fog: true, side: DoubleSide,
+    fog: true, side: DoubleSide, ...(shared.plain && { defines: { PLAIN: 1 } }),
     uniforms: UniformsUtils.merge([UniformsLib.fog, { map: { value: null }, uFill: { value: new Color() }, uGround: { value: new Color() } }]),
     vertexShader: /* glsl */ `
       attribute vec4 plant; // x, z, height, crown
@@ -228,11 +235,11 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         float at = clamp(elevation < ${ELEVATIONS[1]} ? (elevation - ${ELEVATIONS[0]}) / ${(ELEVATIONS[1] - ELEVATIONS[0]).toFixed(3)} : 1. + (elevation - ${ELEVATIONS[1]}) / ${(ELEVATIONS[2] - ELEVATIONS[1]).toFixed(3)}, 0., 1.999);
         float level = floor(at);
         // Which two of the six pictured sides the camera stands between. The tree's own turn counts, so it keeps its place while the camera goes round it.
-        float round = (atan(toward.z, toward.x) + turn) / ${(Math.PI * 2 / AZIMUTHS).toFixed(6)}, first = floor(round), part = round - first;
+        float round = (atan(toward.z, toward.x) + turn) / ${(Math.PI * 2 / sides).toFixed(6)}, first = floor(round), part = round - first;
         vBlend = vec2(smoothstep(.25, .75, at - level), smoothstep(.2, .8, part));
-        float base = kind.x * ${CELLS}. + plantShape(plant.xy) * ${AZIMUTHS}. + level * ${AZIMUTHS * SHAPES}.;
-        vCell = vec2(base + mod(first, ${AZIMUTHS}.), base + mod(first + 1., ${AZIMUTHS}.));
-        vec2 delta = vec2(part, part - 1.) * ${(Math.PI * 2 / AZIMUTHS).toFixed(6)};
+        float base = kind.x * ${cells}. + ${shapes > 1 ? 'plantShape(plant.xy)' : '0.'} * ${sides}. + level * ${sides * shapes}.;
+        vCell = vec2(base + mod(first, ${sides}.), base + mod(first + 1., ${sides}.));
+        vec2 delta = vec2(part, part - 1.) * ${(Math.PI * 2 / sides).toFixed(6)};
         vTurn = vec4(cos(delta.x), sin(delta.x), cos(delta.y), sin(delta.y)); vView = vec2(toward.y, sqrt(max(0., 1. - toward.y * toward.y)));
         float low = level < .5 ? ${ELEVATIONS[0]} : ${ELEVATIONS[1]}, high = level < .5 ? ${ELEVATIONS[1]} : ${ELEVATIONS[2]}; vTilt = vec4(sin(low), cos(low), sin(high), cos(high));
         vUv = uv; vDeep = kind.z * .5 / (max(kind.y, kind.z) * .53);
@@ -260,14 +267,20 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         vec2 q = vec2(p.x * turned.x + (p.y * vView.x - d * vView.y) * turned.y,
           -p.x * tilt.x * turned.y + p.y * (vView.x * tilt.x * turned.x + vView.y * tilt.y) + d * (vView.x * tilt.y - vView.y * tilt.x * turned.x));
         cell = floor(cell + .5); q = clamp(q * .5 + .5, .012, .988);
-        return texture2D(map, (vec2(mod(cell, ${ACROSS}.), floor(cell / ${ACROSS}.)) + q) / vec2(${ACROSS}., ${Math.ceil(rows * CELLS / ACROSS)}.));
+        return texture2D(map, (vec2(mod(cell, ${ACROSS}.), floor(cell / ${ACROSS}.)) + q) / vec2(${ACROSS}., ${Math.ceil(rows * cells / ACROSS)}.));
       }
       void main() {
         vec2 p = vUv * 2. - 1.; float d = vDeep * sqrt(max(0., 1. - p.x * p.x / (vDeep * vDeep) - p.y * p.y)) * mix(smoothstep(-.6, -.1, p.y), 1., vView.x);
+        #ifdef PLAIN
+        // One picture, the nearest of the four, instead of a blend.
+        float up = step(.5, vBlend.x) * ${sides * shapes}.; vec2 tilt = vBlend.x < .5 ? vTilt.xy : vTilt.zw;
+        vec4 t = vBlend.y < .5 ? seen(vCell.x + up, p, d, vTurn.xy, tilt) : seen(vCell.y + up, p, d, vTurn.zw, tilt); float ragged = 0.;
+        #else
         vec4 t = mix(mix(seen(vCell.x, p, d, vTurn.xy, vTilt.xy), seen(vCell.y, p, d, vTurn.zw, vTilt.xy), vBlend.y),
-          mix(seen(vCell.x + ${AZIMUTHS * SHAPES}., p, d, vTurn.xy, vTilt.zw), seen(vCell.y + ${AZIMUTHS * SHAPES}., p, d, vTurn.zw, vTilt.zw), vBlend.y), vBlend.x);
+          mix(seen(vCell.x + ${sides * shapes}., p, d, vTurn.xy, vTilt.zw), seen(vCell.y + ${sides * shapes}., p, d, vTurn.zw, vTilt.zw), vBlend.y), vBlend.x);
         // Sprays of leaves stand out from the edge by a metre or so, differently on every tree.
         float ragged = kind3(vPaint.x) * smoothstep(.45, 1., length(p)) * leafNoise(vec3(vSpan * .8, vTree * 31.));
+        #endif
         if (t.a < .38 + ragged * .5) discard;
         vec3 tone = t.rgb / t.a; tone *= tone; if (vPaint.x > .5) tone = plantColour(tone, vPaint.x, vPaint.y, .55 + vUv.y * .5); vec3 albedo = leafTone(tone, vTree, vec3(vSpan, vTree * 9.));
         // The light and dark of single boughs is in the picture; this only turns the whole crown gently towards the sun.
@@ -278,9 +291,13 @@ function impostorMaterial(shared: ForestShared, map: Texture, rows: number) {
         // Crowns shade themselves and their neighbours, so each one falls away into dark at its skirt.
         float skirt = mix(.36, 1.06, smoothstep(-.85, .35, p.y + (1. - abs(p.x)) * .35));
         // Sprays catch the sun one by one with near black between them. Too small to see from very far, where the pattern would only shimmer.
+        #ifdef PLAIN
+        skirt *= .82;
+        #else
         float size = max(fwidth(vSpan.x), fwidth(vSpan.y)), bough = leafNoise(vec3(vSpan * 1.05, vTree * 53.)), spray = leafNoise(vec3(vSpan * 2.9, vTree * 71.));
         float broken = mix(1., .42 + .84 * smoothstep(.15, .85, bough) + .75 * (spray - .35) * (1. - smoothstep(.16, .42, size)), kind3(vPaint.x) * (1. - smoothstep(.5, 1.5, size)));
         skirt *= max(.14, broken);
+        #endif
         // Skylight reaches between the boughs from every side, so it is broken up far less than the sun is.
         gl_FragColor = vec4(albedo * (sunny * skirt + sky * ${leafSky.toFixed(2)} * mix(skirt, 1., .4)) * RECIPROCAL_PI + min(albedo, vec3(.35)) * vLamp * .75, 1.);
         #include <tonemapping_fragment>
@@ -367,11 +384,12 @@ export class Forest extends Group {
     }
     this.material = foliageMaterial(shared)
     this.depth = foliageDepthMaterial(shared)
-    const sources = names.map((name) => buildSpecies(name, 0))
-    this.target = bakeImpostors(gl, shared, names, sources, quality.impostorSize)
+    // On phones the far pictures are taken from the simpler models, or the campus takes seconds longer to open.
+    const simple = names.map((name) => buildSpecies(name, 1)), sources = quality.near === 0 ? simple : names.map((name) => buildSpecies(name, 0))
+    this.target = bakeImpostors(gl, shared, names, shared.plain ? simple : sources, quality.impostorSize)
     for (const level of [0, 1] as const) {
       this.meshes[level] = names.map((name, s) => {
-        const geometry = level === 0 ? sources[s] : buildSpecies(name, 1)
+        const geometry = level === 0 ? sources[s] : simple[s]
         const capacity = Math.max(1, Math.min(totals[s], quality.budget[level]))
         const mesh = new InstancedMesh(geometry, this.material, capacity)
         mesh.instanceMatrix.setUsage(DynamicDrawUsage)

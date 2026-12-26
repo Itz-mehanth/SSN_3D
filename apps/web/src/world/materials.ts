@@ -6,6 +6,8 @@ import { waveSpeed, waveTrains } from './water.ts'
 import { riseGlsl, riseUniforms } from './rise'
 
 export interface GroundShared {
+  /** The low setting: the same colours with fewer steps for every pixel. */
+  plain?: boolean
   cover: { value: Texture }
   /** What the land beyond the wall is, see build-world.mjs, and the square it covers. */
   land: { value: Texture }; landAt: { value: Vector4 }
@@ -31,6 +33,11 @@ export interface GroundShared {
 }
 
 const groundCommon = /* glsl */ `
+  #ifdef PLAIN
+    #define TWICE(map, a, b, k) texture2D(map, a).rgb
+  #else
+    #define TWICE(map, a, b, k) mix(texture2D(map, a).rgb, texture2D(map, b).rgb, k)
+  #endif
   varying vec3 vWorld;
   uniform sampler2D uLand; uniform vec4 uLandAt;
   uniform sampler2D uCover, uLight, uDetail, uAsphalt, uPaving, uLawn, uSoil, uLitter;
@@ -48,6 +55,7 @@ const groundCommon = /* glsl */ `
 
 function ground(shared: GroundShared, body: string, key: string, parameters = {}) {
   const material = new MeshLambertMaterial({ color: '#ffffff', ...parameters })
+  if (shared.plain) material.defines = { PLAIN: 1 }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lampUniforms, shared.mirror, { uLand: shared.land, uLandAt: shared.landAt, uCover: shared.cover, uLight: shared.light, uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uLawn: shared.lawn, uSoil: shared.soil, uLitter: shared.litter, uExtent: shared.extent, uRange: shared.range, uBakedSun: shared.bakedSun, uWet: shared.wet, uPuddle: shared.puddle })
     shader.vertexShader = 'varying vec3 vWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;')
@@ -55,6 +63,7 @@ function ground(shared: GroundShared, body: string, key: string, parameters = {}
       { vec2 w = vWorld.xz; float dist = distance(cameraPosition, vWorld); vec3 base; ${body}
         diffuseColor.rgb *= base * bakedLight(vWorld) * (1. - uWet * .42); }`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+      #ifndef PLAIN
       {
         // Stones and joints catch the sun close by; further off they are smaller than a pixel.
         float close = 1. - smoothstep(10., 34., length(vViewPosition));
@@ -62,7 +71,8 @@ function ground(shared: GroundShared, body: string, key: string, parameters = {}
           vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1);
           normal = normalize(abs(det) * normal - sign(det) * close * (dFdx(ssnRelief) * r1 + dFdy(ssnRelief) * r2));
         }
-      }`)
+      }
+      #endif`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * lampLight(vWorld);
       if (uWet > .01) {
@@ -100,14 +110,14 @@ export function terrainMaterial(shared: GroundShared) {
     lawn = mix(lawn, vec3(.24, .225, .095), smoothstep(.5, .85, macro.r + mid.g * .35 - .1) * .55);
     // Photographed turf, laterite and leaf litter, each divided by its own average: the campus keeps its colours and gains real grain.
     vec2 turned = mat2(.8, .6, -.6, .8) * w;
-    lawn *= mix(vec3(1.), mix(texture2D(uLawn, w / 2.3).rgb, texture2D(uLawn, turned / 6.7).rgb, .4) / vec3(.309, .227, .100), .85);
+    lawn *= mix(vec3(1.), TWICE(uLawn, w / 2.3, turned / 6.7, .4) / vec3(.309, .227, .100), .85);
     // Mowing passes on the pitches.
     lawn *= 1. + .05 * sign(sin(w.x * .7)) * detailFade;
     vec3 floorTone = mix(vec3(.085, .075, .036), vec3(.2, .165, .085), l);
     floorTone = mix(floorTone, vec3(.075, .115, .03), smoothstep(.42, .75, mid.r + g * .25 - .08));
     vec3 soil = mix(vec3(.33, .19, .1), vec3(.6, .43, .27), s * .65 + mid.g * .4);
-    soil *= mix(vec3(1.), mix(texture2D(uSoil, w / 1.9).rgb, texture2D(uSoil, turned / 5.3).rgb, .35) / vec3(.130, .048, .027), .8);
-    floorTone *= mix(vec3(1.), mix(texture2D(uLitter, w / 2.1).rgb, texture2D(uLitter, turned / 5.9).rgb, .35) / vec3(.060, .037, .0144), .8);
+    soil *= mix(vec3(1.), TWICE(uSoil, w / 1.9, turned / 5.3, .35) / vec3(.130, .048, .027), .8);
+    floorTone *= mix(vec3(1.), TWICE(uLitter, w / 2.1, turned / 5.9, .35) / vec3(.060, .037, .0144), .8);
     vec3 scrub = mix(vec3(.075, .098, .035), vec3(.235, .205, .11), macro.g * .75 + mid.r * .55 - .16);
     // Beyond the wall the picture says what the land is; only country it does not cover is filled with a mix of plots and scrub.
     vec2 lu = vec2((w.x - uLandAt.x) / uLandAt.z, 1. - (w.y - uLandAt.y) / uLandAt.w); vec3 land = lu.x < 0. || lu.x > 1. || lu.y < 0. || lu.y > 1. ? vec3(0., 0., .3) : texture2D(uLand, lu).rgb;
@@ -115,7 +125,11 @@ export function terrainMaterial(shared: GroundShared) {
     float pick = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), bund = smoothstep(.0, .025, min(min(pf.x, 1. - pf.x), min(pf.y, 1. - pf.y)));
     vec3 field = pick < .28 ? vec3(.085, .135, .042) : pick < .46 ? vec3(.27, .215, .115) : pick < .6 ? vec3(.135, .16, .062) : pick < .7 ? vec3(.2, .155, .09) : scrub;
     field *= .82 + .36 * mid.r + .12 * sin(plot.y * 60. + mid.g * 4.) * detailFade;
+    #ifdef PLAIN
+    float dry = 1.;
+    #else
     float dry = dot(texture2D(uLitter, turned / 5.9).rgb, vec3(9.)) * .5 + dot(texture2D(uLawn, w / 6.7).rgb, vec3(1.6)) * .5;
+    #endif
     field *= mix(1., clamp(dry, .45, 1.7), .55 * detailFade); scrub *= mix(1., clamp(dry, .45, 1.7), .7 * detailFade);
     scrub = mix(scrub, mix(vec3(.09, .12, .035), field, bund), smoothstep(.36, .5, macro.b + pick * .25) * (1. - smoothstep(700., 2600., dist) * .85));
     float wetland = smoothstep(.6, .8, min(land.r, land.g)), salt = smoothstep(.6, .8, min(land.r, land.b)), rest = (1. - wetland) * (1. - salt);
@@ -212,6 +226,7 @@ export function marshMaterial(shared: GroundShared, kind: 'mud' | 'reeds', offse
 /** One material for every generated structure. Surface ids select pattern and roughness. */
 export function architectureMaterial(shared: GroundShared) {
   const material = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0 })
+  if (shared.plain) material.defines = { STANDARD: '', PLAIN: 1 }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lampUniforms, riseUniforms, { uDetail: shared.detail, uAsphalt: shared.asphalt, uPaving: shared.paving, uWalls: shared.walls, uRange: shared.range })
     shader.vertexShader = `attribute vec4 tone; varying vec4 vTone; varying vec3 vWorld; varying vec3 vFace; varying vec2 vPattern;${riseGlsl}\n` + shader.vertexShader
@@ -258,6 +273,7 @@ export function architectureMaterial(shared: GroundShared) {
                 float tongue = texture2D(uAsphalt, vec2(vPattern.x / 3.1, .53)).b * .6 + texture2D(uAsphalt, vec2(vPattern.x / .8, .19)).r * .4;
                 base *= mix(vec3(1.), vec3(.74, .73, .69), smoothstep(.5, .72, tongue) * smoothstep(7.9 - tongue * 5., 7.9, vPattern.y) * .5);
               }
+              #ifndef PLAIN
               if (id < .5 && !clad) {
                 // Brick courses telegraph through thin plaster, more in some stretches than others; low down a few have shed their skin.
                 float seen = 1. - smoothstep(9., 30., dist); vec2 b = vec2(w.x / .235 + .5 * mod(floor(w.y / .085), 2.), w.y / .085), e = (.5 - abs(fract(b) - .5)) * vec2(.235, .085);
@@ -266,6 +282,7 @@ export function architectureMaterial(shared: GroundShared) {
                 float bare = smoothstep(.71, .73, texture2D(uAsphalt, w / 3.7).b * .7 + texture2D(uDetail, w / 1.1).r * .3) * (1. - smoothstep(.7, 1.5, vWorld.y)) * (1. - smoothstep(30., 60., dist));
                 base = mix(base, mix(vec3(.42, .39, .35), mix(vec3(.3, .115, .07), vec3(.46, .2, .12), one), bed), bare); ssnHeight -= bare * .004;
               }
+              #endif
             }
             if (id > .5) base *= .9 + grain * .2;
           } else if (id < 2.5) { // clay pantiles
