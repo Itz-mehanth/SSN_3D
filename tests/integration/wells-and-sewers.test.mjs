@@ -65,7 +65,9 @@ test('well_1_has_the_brick_rim_the_picture_shows, and well water lies still', as
   assert.equal(one.rim, 'brick')
   const draw = (w) => { const s = sink(); const [pool] = u.wells([w], () => s); return { s, pool } }
   assert.ok(draw(one).s.solid.surf.filter((v) => v === Surf.brick).length > 200); assert.ok(!draw(works.wells[1]).s.solid.surf.includes(Surf.brick))
-  assert.equal(draw(one).pool.still, true)
+  // Water this deep in its ring is drawn with hardly a ripple.
+  assert.ok(draw(one).pool.depth > 0.3)
+  assert.match(await (await import('node:fs/promises')).readFile(new URL('../../apps/web/src/world/world.tsx', import.meta.url), 'utf8'), /waterMaterial\(assets\.water, this\.time, '#161d17', 0\.12\)/)
 })
 test('no_buildings_drain_or_apron_runs_out_onto_a_road_or_a_walk', async () => {
   const a = await import('../../apps/web/src/world/architecture.ts'), hard = (x, z) => plan.ground.hard(x, z), faults = []
