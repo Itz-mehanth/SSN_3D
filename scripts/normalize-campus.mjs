@@ -433,6 +433,7 @@ const templePath = [[753.9, 12.1], [755.3, 2.0], [755.1, -12.0], [753.6, -12.0]]
 landscape.vegetation = clearLandmarkPlanting(landscape.vegetation, scenicSpots)
 landscape.campusVegetation = extendRoadsideLandscape({ data: metadata, landscape, scenicSpots, layout: roadsideLayout, species })
 landscape.park = buildParkLandscape({ data: metadata, landscape, scenicSpots, layout: parkLayout, species })
+landscape.routeIds = landscape.routeIds.filter((id) => !parkLayout.replacedRouteIds.includes(id))
 // Align the CDC frontage with the fountain's existing cardinal approach.
 {
   const cdc=buildings.find(b=>b.id==='way/1435780748')?.model
@@ -687,9 +688,30 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
     const halfWidth = libraryLanding.approachWidth/2
     const turnout = [[[turnoutX-halfWidth,libraryFront],[turnoutX+halfWidth,libraryFront],
       [turnoutX+halfWidth,junctionZ],[turnoutX-halfWidth,junctionZ],[turnoutX-halfWidth,libraryFront]].map(rounded)]
+    // Where an end of the walk lies on a road, stop at the kerb and open out with rounded corners, instead of leaving a stub on the asphalt.
+    const flare = 1.8, half = route.widthM/2, flares = [], endRoads = []
+    landscape.walkMouths = []
+    for (const line of route.lines) for (const [end,next] of [[line[0],line[1]],[line.at(-1),line.at(-2)]]) {
+      const along = Math.hypot(next[0]-end[0],next[1]-end[1]), ux = (next[0]-end[0])/along, uz = (next[1]-end[1])/along
+      const at = (t,side) => rounded([end[0]+ux*t-uz*side,end[1]+uz*t+ux*side])
+      // The width build-world.mjs draws a road at, kerb to kerb.
+      const met = routes.filter(({kind,lines,widthM}) => kind === 'road' && lines.some(l => distanceToLine(end,l) < widthM/2))
+        .map(({lines,widthM}) => bufferLines(lines,widthM/2+(widthM <= 4 ? 0.75 : 0)))
+      if (!met.length) continue
+      const road = merge(met), onRoad = p => road.some(polygon => contains(p,polygon))
+      let edge = 0
+      while (onRoad(at(edge,0)) && edge < 12) edge += 0.02
+      endRoads.push(polygonClipping.intersection(road,[[[at(-12,-12),at(12,-12),at(12,12),at(-12,12),at(-12,-12)]]]))
+      for (const side of [-1,1]) {
+        const arc = Array.from({length:9},(_,i) => { const a = i*Math.PI/16; return at(edge+flare-flare*Math.cos(a),side*(half+flare-flare*Math.sin(a))) })
+        const inner = at(edge-0.4,side*(half-0.2))
+        flares.push([[inner,at(edge-0.4,side*(half+flare)),...arc,at(edge+flare,side*(half-0.2)),inner]])
+      }
+      landscape.walkMouths.push([at(edge,-(half+flare)),at(edge,half+flare)])
+    }
     const walk = roundPolygons(polygonClipping.difference(
-      polygonClipping.intersection(merge([corridor,[turnout]]),boundary),
-      ...buildings.map(({ polygons }) => polygons),
+      polygonClipping.intersection(merge([corridor,[turnout],flares]),boundary),
+      ...buildings.map(({ polygons }) => polygons), ...endRoads,
     ))
     const pavingPolys=landscape.surfaces.find(s=>s.kind==='paving')?.polygons??[]
     const inAny=(pos,polys)=>polys.some(([outer,...holes])=>pointInRing(pos,outer)&&!holes.some(h=>pointInRing(pos,h)))
@@ -715,7 +737,8 @@ for(const key of ['median','verge','sidewalk']) dividedRoad[key]=dividedRoad[key
         landscape.campusVegetation.push({id:'cse-walk-tree-'+i+'-'+t.toFixed(1)+'-'+side,kind:'broadleaf',area:'cse-walk',position:rounded(pos),heightM:9.5+(Math.floor(t*3+side)%4),crownM:7.2+(Math.floor(t+side)%3)*.9,yaw:(Math.round(t*37+side*90)%360+360)%360,confidence:'aerial-pattern-estimate'})
       }
     }
-    for(const surface of landscape.surfaces) surface.polygons=polygonClipping.difference(surface.polygons,walk)
+    // Older paving under the ends of the walk also stops at the kerb.
+    for(const surface of landscape.surfaces) surface.polygons=polygonClipping.difference(surface.polygons,walk,...(surface.kind==='paving'?endRoads:[]))
     landscape.surfaces.push({kind:'grooved',polygons:walk})
     const roadCrossings = merge(routes.filter(({kind}) => kind === 'road')
       .map(({lines,widthM}) => bufferLines(lines,widthM/2)))
@@ -835,11 +858,14 @@ const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 
+// The park's walks are redrawn from an aerial view, so its three schematic mapped paths give way to them.
+const publishedRoutes = [...routes.filter(({ id }) => !parkLayout.replacedRouteIds.includes(id)),
+  ...parkLayout.walks.map(({ id, widthM, lines }) => ({ id: `estimate/park-${id}`, kind: 'path', widthM, lines }))]
 const outputs = [
   ...campusModels,
   ...scenicAssets,
   [join(root, 'data/normalized/campus-boundary.geojson'), `${JSON.stringify(boundaryGeoJSON)}\n`],
-  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, landscape, driveRoads, scenicSpots, dividedRoad })}\n`],
+  [join(root, 'apps/web/public/world/phase-1/campus.json'), `${JSON.stringify({ ...metadata, routes: publishedRoutes, landscape, driveRoads, scenicSpots, dividedRoad })}\n`],
 ]
 const check = process.argv[2] === '--check'
 assert.ok(process.argv.length === 2 || (process.argv.length === 3 && check), 'Usage: node scripts/normalize-campus.mjs [--check]')

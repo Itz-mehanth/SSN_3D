@@ -423,7 +423,22 @@ export class CampusWorld extends Group {
       const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
       return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < w + extra
     })
-    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) landmarks.kerbs([[[ring[i - 1], ring[i]]]], (x, z) => near(x, z, avenue), district(ring[i][0], ring[i][1]).solid)
+    const kerb = (a: P2, b: P2) => landmarks.kerbs([[[a, b]]], (x, z) => near(x, z, avenue), district(b[0], b[1]).solid)
+    for (const polygon of world.roads) for (const ring of polygon) for (let i = 1; i < ring.length; i++) {
+      let a = ring[i - 1] as P2
+      const b = ring[i] as P2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, from = a
+      const along = (p: readonly number[]) => (p[0] - from[0]) * ux + (p[1] - from[1]) * uz, off = (p: readonly number[]) => Math.abs((p[0] - from[0]) * uz - (p[1] - from[1]) * ux)
+      const point = (t: number): P2 => [from[0] + ux * t, from[1] + uz * t]
+      // The kerb is dropped level with the ground where a walk opens onto the road.
+      const openings = (data.landscape.walkMouths ?? []).filter((mouth) => mouth.every((p) => off(p) < 0.5)).map((mouth) => mouth.map((p) => Math.max(0, Math.min(l, along(p)))).sort((p, q) => p - q)).filter(([start, end]) => end - start > 0.05).sort((p, q) => p[0] - q[0])
+      for (const [start, end] of openings) {
+        kerb(a, point(start))
+        const [x, z] = point((start + end) / 2)
+        district(x, z).solid.box(x, 0.14, z, end - start, 0.08, 0.17, [0.4, 0.38, 0.34], Surf.concrete, -Math.atan2(uz, ux))
+        a = point(end)
+      }
+      kerb(a, b)
+    }
     // Planted median down the main road.
     for (const polygon of data.dividedRoad?.median ?? []) {
       const ring = polygon[0] as P2[]
@@ -458,7 +473,7 @@ export class CampusWorld extends Group {
     }
     for (const b of data.landscape.corridorProps?.benches ?? []) landmarks.bench(district(...b.position).solid, ...b.position, b.yaw)
     const tower = data.scenicSpots.find((s) => s.id === 'clock-tower')?.position
-    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 29.8, z = tower[1] + Math.sin(a) * 29.8; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
+    if (tower) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, x = tower[0] + Math.cos(a) * 34.2, z = tower[1] + Math.sin(a) * 34.2; landmarks.bench(district(x, z).solid, x, z, Math.PI / 2 - a) }
     const bay = world.busBay
     for (let i = 0; i < bay.count; i++) { const t = i / (bay.count - 1), x = bay.from[0] + (bay.to[0] - bay.from[0]) * t, z = bay.from[1] + (bay.to[1] - bay.from[1]) * t, d = district(x, z); landmarks.coach(d.solid, d.glass, x + (i % 5 === 3 ? 1.1 : 0), z, bay.yaw + Math.PI / 2 - 1.5, i % 9 === 4 ? rgb('#eceae3') : undefined) }
     // Staff cars on the paved forecourt between the park and Administration.
@@ -479,7 +494,7 @@ export class CampusWorld extends Group {
     const heads = lamps.length
     for (const [dx, dz] of [[13, 0], [-13, 0], [0, 13], [0, -13]]) if (tower) lamps.push({ x: tower[0] + dx, y: 6, z: tower[1] + dz, color: '#ffe6bf', power: 420, radius: 26, reach: 7 })
     // Floodlights at its foot wash the clock tower to the top.
-    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#ffe2b4', power: 470, radius: 11, reach: 40 })
+    if (tower) lamps.push({ x: tower[0], y: 9, z: tower[1], color: '#eceaff', power: 640, radius: 11, reach: 40 })
     for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) if (fountain) lamps.push({ x: fountain[0] + dx, y: 6, z: fountain[1] + dz, color: '#f1f4ff', power: 300, radius: 26, reach: 7 })
     for (const [x, z] of shops) lamps.push({ x, y: 2.8, z, color: '#eef3ff', power: 26, radius: 9, reach: 4 })
     lampUniforms.uLamps.value = own(bakeLamps(lamps, extent))
