@@ -309,3 +309,10 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 ## The clock tower on the loading screen (27 December 2026)
 
 - The loading picture showed the earlier tower of two slabs with a round clock. Only that tower was replaced, by the present model traced in the same light; sky, trees and water are untouched. `scripts/art/splash/render.sh` still renders the whole picture anew and gives the same tower.
+
+## Rishabhs and Snow Cube (27 December 2026)
+
+- Both follow a contributor's photographs: Rishabhs with a plain name board, and Snow Cube as a navy kiosk with a white roof. What is seen and what is guessed: `docs/food-places-evidence.md`.
+- New places to sit: twelve at three black tables outside Rishabhs. Tables, posts, bins and the basin are solid.
+- People can now walk under Rishabhs' roof up to the counter. Before, the whole outline was one solid block.
+- No advertisement is lettered.

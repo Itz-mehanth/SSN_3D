@@ -49,26 +49,38 @@ test('Metro Cafe has oblong white tables and red, yellow and olive chairs on a d
   assert.ok(food.cafeTables.length >= 4 && food.cafeTables.length <= 8)
 })
 
-test('Rishabh has its board of food pictures standing on the edge of a blue roof', () => {
+test('Rishabh has a plain name board standing on the edge of a blue roof, with no pictures or dishes on it', () => {
   const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), board = faces(s, tones.board), roof = faces(s, tones.blueRoof).filter((f) => f.n[1] > 0.8)
   assert.ok(board.length && roof.length); const front = roof.filter((f) => f.at[0] > -103)
   assert.ok(front.length && Math.min(...board.map((f) => f.at[1])) > Math.min(...front.map((f) => f.at[1])), 'the board hangs below the eave')
-  assert.ok(food.boardPictures >= 18); assert.equal(s.signs.length, 1); assert.equal(s.signs[0].text, 'RISHABH FOOD COURT')
+  assert.deepEqual(s.signs.map((g) => g.text), ['RISHABH FOOD COURT'])
 })
 
-test('Rishabh has the stone-pattern wall under blue sheet, a white basin and a few steel standing tables', () => {
-  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k))
-  assert.ok(faces(s, tones.stones[0]).length > 20 && faces(s, tones.blueSheet).length > 6 && faces(s, tones.basin).length)
-  const stone = faces(s, tones.stones[0]); for (const f of stone) assert.ok(f.at[1] < 1.4, 'the stone pattern is a low wall')
-  assert.ok(food.courtTables.length <= 4, 'only a few tables are seen')
+test('Rishabh has its stone-pattern wall under blue sheet, and a basin outside on the right-hand wall', () => {
+  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), basin = faces(s, tones.basin)
+  assert.ok(faces(s, tones.stones[0]).length > 20 && faces(s, tones.blueSheet).length > 6 && basin.length)
+  for (const f of faces(s, tones.stones[0])) assert.ok(f.at[1] < 1.4, 'the stone pattern is a low wall')
+  // Whoever faces the shop looks west, so their right hand is north.
+  assert.ok(basin.every((f) => f.at[2] < 98.8), 'the basin is not on the right-hand wall')
 })
 
-test('Snow Cube is a small blue hut with an upright red and white striped front, and nothing invented round it', () => {
-  const s = draw((k) => kiosk(ring('SNOW CUBE'), k)), stripes = faces(s, tones.stripe).filter((f) => f.n[0] > 0.9)
-  assert.ok(stripes.length >= 10 && faces(s, tones.blueSheet).length); assert.ok(faces(s, tones.snowRoof).length > 6, 'the 2022 picture shows a dark blue roof')
-  const [x0, x1] = reach(s, 0), [z0, z1] = reach(s, 2); assert.ok(x1 - x0 < 6.6 && z1 - z0 < 5.6, 'tables or stools stand round it')
-  assert.deepEqual(s.signs.map((g) => g.text), ['SNOW CUBE']); assert.ok(Math.sin(s.signs[0].yaw) > 0.99)
+test('two standing tables are under Rishabh’s roof, and outside stand more of them mixed with black tables to sit at', () => {
+  assert.equal(food.courtTables.filter(([, out]) => out < 0).length, 2); assert.ok(food.courtTables.filter(([, out]) => out > 0).length >= 2 && food.courtPicnics.length >= 2)
+  const court = ring('RISHABH FOOD COURT'), seats = food.courtSeats(court), s = draw((k) => foodCourt(court, k)), top = s.solid.position
+  assert.equal(seats.length, food.courtPicnics.length * 4)
+  for (const seat of seats) {
+    let near = false; for (let i = 0; i < top.length; i += 3) if (Math.abs(top[i + 1] - seat.y) < 0.02 && Math.hypot(top[i] - seat.x, top[i + 2] - seat.z) < 0.2) near = true
+    assert.ok(near, 'a seat hangs in the air')
+    const across = [seat.x + Math.sin(seat.yaw) * 0.74, seat.z + Math.cos(seat.yaw) * 0.74]; assert.ok(food.courtSolids(court).some(([r]) => across[0] > Math.min(...r.map((p) => p[0])) && across[0] < Math.max(...r.map((p) => p[0])) && across[1] > Math.min(...r.map((p) => p[1])) && across[1] < Math.max(...r.map((p) => p[1]))), 'a sitter has no table before them')
+  }
+})
+
+test('Snow Cube is a navy kiosk with a white hipped roof, and its name on the counter and on a board over a blue awning', () => {
+  const s = draw((k) => kiosk(ring('SNOW CUBE'), k)), roof = faces(s, tones.snowRoof)
+  assert.ok(faces(s, tones.snowNavy).filter((f) => f.n[0] > 0.9).length >= 4); assert.equal(new Set(roof.filter((f) => f.n[1] > 0.4).map((f) => f.n.map((v) => v.toFixed(1)).join())).size, 4, 'the roof does not fall to four sides')
+  assert.deepEqual(s.signs.map((g) => g.text), ['snow cube', 'snow cube']); for (const g of s.signs) assert.ok(Math.sin(g.yaw) > 0.99)
   const top = Math.max(...s.solid.position.filter((_, i) => i % 3 === 1)); assert.ok(top < 3.9)
+  const stripes = faces(draw((k) => stall(source.stalls.find((p) => p.id === 'stall/by-snow-cube'), k, false)), tones.stripe); assert.ok(stripes.length > 8 && stripes.every((f) => f.at[1] > 2), 'no striped awning over the stall beside it')
 })
 
 test('Fresh Crush is the green post frame of its photograph', () => {

@@ -9,7 +9,7 @@ import { rgb, Surf, type SurfId, type V3 } from './mesher.ts'
 
 export const tones = {
   cafeRoof: '#d9d3c4', red: '#a81f2a', yellow: '#dba01a', olive: '#4c5f45', tileBlack: '#1a1a1d', leaf: '#2c5230',
-  blueRoof: '#5f8fc2', blueSheet: '#2468a8', snowRoof: '#3d5689', board: '#dcd99a', basin: '#e9ebe9', stones: ['#8a6a4b', '#a5835f', '#6f553f', '#b89a74'],
+  blueRoof: '#5f8fc2', blueSheet: '#2468a8', snowRoof: '#eceae4', snowNavy: '#1d2558', board: '#22315f', basin: '#e9ebe9', stones: ['#8a6a4b', '#a5835f', '#6f553f', '#b89a74'],
   stripe: '#c8353b', crushGreen: '#579f58',
   chaiWall: '#d98a1f', chaiEdge: '#f0b428', counterBrown: '#5b3d2c', postYellow: '#e6b81e', fruitOrange: '#e98a24',
   snackCounter: '#dfe3e4', puff: '#d6a04c', pakoda: '#96571f', pizza: '#c4452b',
@@ -22,7 +22,7 @@ const smooth = Surf.step
 const ground = 0.17, odd = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v) }
 
 /** Work in a frame of its own: x to the right and z towards someone standing in front. */
-function frame([x, z]: P2, yaw: number, { solid, glass, signs }: Sink) {
+export function frame([x, z]: P2, yaw: number, { solid, glass, signs }: Sink) {
   const c = Math.cos(yaw), s = Math.sin(yaw)
   const p = (lx: number, y: number, lz: number): V3 => [x + lx * c + lz * s, y, z - lx * s + lz * c]
   const n = (nx: number, ny: number, nz: number): V3 => [nx * c + nz * s, ny, -nx * s + nz * c]
@@ -31,7 +31,7 @@ function frame([x, z]: P2, yaw: number, { solid, glass, signs }: Sink) {
   /** An upright patch looking at the viewer. */
   const patch = (x0: number, x1: number, y0: number, y1: number, lz: number, color: V3, surf: SurfId = smooth) => solid.quad(p(x0, y0, lz), p(x1, y0, lz), p(x1, y1, lz), p(x0, y1, lz), color, surf, n(0, 0, 1))
   const pane = (x0: number, x1: number, y0: number, y1: number, lz: number, color = '#9fb6b8') => glass.quad(p(x0, y0, lz), p(x1, y0, lz), p(x1, y1, lz), p(x0, y1, lz), rgb(color), 200 as SurfId, n(0, 0, 1), [1, 1, 1, 1], [0, 0, x1 - x0, y1 - y0])
-  const say = (text: string, lx: number, y: number, lz: number, width: number, height: number, color = '#ffffff') => signs.push({ text, position: p(lx, y, lz), yaw, width, height, color })
+  const say = (text: string, lx: number, y: number, lz: number, width: number, height: number, color = '#ffffff', style?: 'sans') => signs.push({ text, position: p(lx, y, lz), yaw, width, height, color, ...style && { style } })
   /** Ribbed sheet between two eaves, given as [z, height]; ribs run down the slope and show as a wavy edge. */
   const sheet = (x0: number, x1: number, a: P2, b: P2, color: V3, under: V3, pitch = 0.3) => {
     const count = Math.max(4, Math.round((x1 - x0) / pitch)) * 2, step = (x1 - x0) / count, l = Math.hypot(b[0] - a[0], b[1] - a[1]), up = n(0, Math.abs(b[0] - a[0]) / l, (a[1] - b[1]) / l * Math.sign(b[0] - a[0])), rise = (i: number) => (i % 4 === 1 || i % 4 === 2 ? 0.045 : 0)
@@ -48,9 +48,16 @@ function frame([x, z]: P2, yaw: number, { solid, glass, signs }: Sink) {
     const at = (i: number, side: number): P2 => { const t = i / count, out = (i % 4 === 1 || i % 4 === 2 ? 0.035 : 0) + side * 0.012; return [a[0] + (b[0] - a[0]) * t + nx * out, a[1] + (b[1] - a[1]) * t + nz * out] }
     for (let i = 0; i < count; i++) for (const side of [1, -1]) { const u = at(i, side), v = at(i + 1, side), lit = i % 4 === 0 ? 0.8 : i % 4 === 2 ? 0.92 : 1; solid.quad(p(u[0], y0, u[1]), p(v[0], y0, v[1]), p(v[0], y1, v[1]), p(u[0], y1, u[1]), side > 0 ? color : inside, Surf.metal, n(nx * side, 0, nz * side), [lit * 0.9, lit * 0.9, lit, lit]) }
   }
-  return { p, n, box, rod, patch, pane, say, sheet, ribs, solid }
+  /** A round bar between two points. */
+  const tube = (a: V3, b: V3, r: number, color: V3) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), e = d.map((v) => v / l), f = Math.abs(e[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]
+    const cross = (g: number[], h: number[]) => [g[1] * h[2] - g[2] * h[1], g[2] * h[0] - g[0] * h[2], g[0] * h[1] - g[1] * h[0]], g0 = cross(e, f), gl = Math.hypot(...g0), g = g0.map((v) => v / gl), h = cross(e, g)
+    const out = (k: number) => { const t = k / 6 * Math.PI * 2; return [0, 1, 2].map((i) => g[i] * Math.cos(t) + h[i] * Math.sin(t)) }, on = (q: V3, o: number[]) => p(q[0] + o[0] * r, q[1] + o[1] * r, q[2] + o[2] * r)
+    for (let k = 0; k < 6; k++) { const m = out(k + 0.5); solid.quad(on(a, out(k)), on(a, out(k + 1)), on(b, out(k + 1)), on(b, out(k)), color, smooth, n(m[0], m[1], m[2])) }
+  }
+  return { p, n, box, rod, patch, pane, say, sheet, ribs, tube, solid }
 }
-type Frame = ReturnType<typeof frame>
+export type Frame = ReturnType<typeof frame>
 const spread = (ring: P2[], yaw: number) => {
   const c = Math.cos(yaw), s = Math.sin(yaw), u = ring.map(([x, z]) => x * c - z * s), v = ring.map(([x, z]) => x * s + z * c), mx = (Math.min(...u) + Math.max(...u)) / 2, mz = (Math.min(...v) + Math.max(...v)) / 2
   return { w: Math.max(...u) - Math.min(...u), d: Math.max(...v) - Math.min(...v), at: [mx * c + mz * s, -mx * s + mz * c] as P2 }
@@ -92,7 +99,7 @@ export function cafeFloor(dx: number, dz: number) {
 /** Light from the ceiling spots, seen in the picture of the front. */
 export const cafeLamps = ([x, z]: P2): Lamp[] => [[-0.4, -2.4], [-0.4, 2.4], [3.1, -2.4], [3.1, 2.4], [4.6, 0]].map(([dx, dz]) => ({ x: x + dx, y: 3.4, z: z - cafe.shift + dz, color: '#ffe3b4', power: 30, radius: 9, reach: 4.5 }))
 
-function chair({ box, p, solid }: Frame, x: number, y: number, z: number, turn: number, tone: V3) {
+export function chair({ box, p, solid }: Frame, x: number, y: number, z: number, turn: number, tone: V3) {
   const c = Math.cos(turn), s = Math.sin(turn), at = (a: number, b: number): P2 => [x + a * c + b * s, z - a * s + b * c]
   for (const [a, b] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) { const [u, v] = at(a, b), [m, k] = at(a * 1.22, b * 1.22), f = p(m, y, k), t = p(u, y + 0.44, v), w = 0.022; for (const [ex, ez] of [[1, 0], [0, 1]]) for (const o of [1, -1]) solid.quad([f[0] - ex * w, f[1], f[2] - ez * w], [f[0] + ex * w, f[1], f[2] + ez * w], [t[0] + ex * w, t[1], t[2] + ez * w], [t[0] - ex * w, t[1], t[2] - ez * w], tone, smooth, [ez * o, 0, ex * o]) }
   box(x, y + 0.43, z, 0.44, 0.035, 0.42, tone, smooth, turn)
@@ -181,13 +188,56 @@ export function metroCafe([x, z]: P2, sink: Sink) {
 
 /* ------------------------------------------------------------------ Rishabh food court */
 
-/** Round steel tables to stand at: two in the shade, two on the sand. Only their look is known, not how many. */
-export const courtTables: P2[] = [[-2.1, -1.1], [1.4, -1.3], [-1.6, 2.6], [1.7, 3.1]]
-/** The standing tables, which nobody can walk through. */
-export const courtSolids = (ring: P2[]): P2[][][] => { const { d, at } = spread(ring, Math.PI / 2); return courtTables.map(([u, dz]) => [round([at[0] + d / 2 + dz, at[1] - u], 0.5)]) }
-const columns = 11, rows = 3
-/** Pictures on the long board, leaving room for the name in the top row. */
-export const boardPictures = columns * rows - 4
+/** Round steel tables to stand at, as [across, out from the edge of the roof]: two in the shade, two on the sand. */
+export const courtTables: P2[] = [[-2.1, -1.1], [1.4, -1.3], [-3, 1.9], [2.6, 2]]
+/** Black mesh tables with a bench on either side, on the sand further out. */
+export const courtPicnics: P2[] = [[-3.7, 5.1], [0, 4.6], [3.7, 5.2]]
+/** The counter stands this far behind the edge of the roof; the dark blue bins and the basin on the right-hand wall. */
+const counter = 4.1, courtBins = [0.6, 1.35], basinAt = 1.1
+/** A point across and out from the edge of the roof, on the campus. */
+const courtPlace = (ring: P2[]) => { const { w, d, at } = spread(ring, Math.PI / 2); return { half: w / 2, to: ([u, out]: P2): P2 => [at[0] + d / 2 + out, at[1] - u], deep: d } }
+/** The kitchen. The ground under the lean-to is open to walk on. */
+export const courtRoom = (ring: P2[]): P2[][] => { const { half, to, deep } = courtPlace(ring); return [block(-half, -deep, half, -counter + 0.42).map(to)] }
+/** What nobody can walk through: tables, posts, bins and the basin. */
+export const courtSolids = (ring: P2[]): P2[][][] => {
+  const { half, to } = courtPlace(ring), posts = [-half + 0.12, -half / 3, half / 3, half - 0.12]
+  return [...courtTables.map((t) => round(to(t), 0.5)), ...courtPicnics.map(([u, out]) => block(u - 0.68, out - 0.88, u + 0.68, out + 0.88).map(to)), ...posts.map((u) => block(u - 0.08, 0.02, u + 0.08, 0.18).map(to)),
+    ...courtBins.map((u) => block(half - u - 0.28, -0.78, half - u + 0.28, -0.32).map(to)), block(half - 0.12, -counter - basinAt - 0.3, half + 0.34, -counter - basinAt + 0.3).map(to)].map((r) => [r])
+}
+/** The slab under the lean-to. */
+export const courtFloor = (ring: P2[]): P2[][] => { const { half, to } = courtPlace(ring); return [block(-half, -counter + 0.4, half, 0).map(to)] }
+/** Four places at every black table, looking across it. */
+export const courtSeats = (ring: P2[]) => { const { to } = courtPlace(ring); return courtPicnics.flatMap(([u, out]) => [-1, 1].flatMap((side) => [-0.33, 0.33].map((a) => { const [x, z] = to([u + a, out + side * 0.74]); return { x, y: 0.62, z, yaw: Math.PI / 2 + (side > 0 ? Math.PI : 0) } }))) }
+
+/** A round steel table with a thick rim, to stand at. */
+function standing({ rod }: Frame, x: number, y: number, z: number) {
+  rod(x, y, z, 0.26, 0.04, black, 12, 0.22); rod(x, y, z, 0.035, 1.0, steel, 8); rod(x, y + 0.98, z, 0.49, 0.07, rgb('#8c9091'), 24, 0.49, smooth); rod(x, y + 1.05, z, 0.47, 0.006, rgb('#a3a7a8'), 24, 0.47, smooth)
+}
+/** A black mesh table with a rounded top and two benches on bent tube frames; its long side runs across the frame. */
+function picnic({ p, n, box, rod, tube, solid }: Frame, x: number, z: number) {
+  const coat = rgb('#17181a'), mesh = rgb('#3b3e42'), g = ground
+  const board = (cz: number, y: number, w: number, d: number, r: number) => {
+    const rim = [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sz], k) => [0, 1, 2, 3].map((i): P2 => { const a = (k + i / 3) * Math.PI / 2; return [x + sx * (w / 2 - r) + Math.cos(a) * r, cz + sz * (d / 2 - r) + Math.sin(a) * r] }))
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % rim.length], l = Math.hypot(b[0] - a[0], b[1] - a[1])
+      solid.quad(p(a[0], y - 0.055, a[1]), p(b[0], y - 0.055, b[1]), p(b[0], y, b[1]), p(a[0], y, a[1]), coat, smooth, n((b[1] - a[1]) / l, 0, (a[0] - b[0]) / l))
+      solid.quad(p(x, y, cz), p(a[0], y, a[1]), p(b[0], y, b[1]), p(x, y, cz), coat, smooth, [0, 1, 0]); solid.quad(p(x, y - 0.03, cz), p(a[0], y - 0.03, a[1]), p(b[0], y - 0.03, b[1]), p(x, y - 0.03, cz), coat, smooth, [0, -1, 0])
+    })
+    // The punched mesh inside a plain rim.
+    const hw = w / 2 - 0.05, hd = d / 2 - 0.05, line = (x0: number, x1: number, z0: number, z1: number) => solid.quad(p(x0, y + 0.004, z0), p(x1, y + 0.004, z0), p(x1, y + 0.004, z1), p(x0, y + 0.004, z1), mesh, smooth, [0, 1, 0])
+    for (let k = 0, m = Math.round(hw * 2 / 0.06); k <= m; k++) { const u = x - hw + hw * 2 * k / m; line(u - 0.007, u + 0.007, cz - hd, cz + hd) }
+    for (let k = 0, m = Math.round(hd * 2 / 0.06); k <= m; k++) { const v = cz - hd + hd * 2 * k / m; line(x - hw, x + hw, v - 0.007, v + 0.007) }
+  }
+  board(z, 0.93, 1.3, 0.78, 0.1); for (const s of [-1, 1]) board(z + s * 0.74, 0.62, 1.3, 0.27, 0.08)
+  for (const e of [-0.42, 0.42]) {
+    // One tube on each side: down from the bench, along the ground and up to the table.
+    for (const s of [-1, 1]) { const o = z + s * 0.74, i = z + s * 0.22, way: V3[] = [[x + e, 0.57, o], [x + e, g + 0.12, o], [x + e, g + 0.03, o - s * 0.1], [x + e, g + 0.03, i + s * 0.1], [x + e, g + 0.12, i], [x + e, 0.88, i]]; way.slice(1).forEach((b, k) => tube(way[k], b, 0.024, coat)) }
+    box(x + e, 0.5, z, 0.012, 0.1, 0.44, coat, smooth); tube([x + e, 0.55, z], [x + e * 0.35, 0.87, z], 0.013, coat)
+  }
+  box(x, 0.54, z, 0.84, 0.025, 0.025, coat, smooth); rod(x, 0.51, z, 0.035, 0.08, coat, 10, 0.035, smooth)
+}
+/** A litter bin with a sloping lid. */
+function bin({ box }: Frame, x: number, y: number, z: number, tone: V3) { box(x, y, z, 0.46, 0.8, 0.42, tone, smooth); box(x, y + 0.8, z, 0.52, 0.08, 0.48, tone.map((v) => v * 0.7) as V3, smooth); box(x, y + 0.6, z + 0.212, 0.3, 0.1, 0.01, black, smooth) }
 /** Brown stacked-stone facing: courses of uneven thin blocks. */
 function stoneFacing({ box, p, n, solid }: Frame, a: number, b: number, z: number, y0: number, high: number) {
   box((a + b) / 2, y0, z - 0.09, b - a, high, 0.16, stones[2], Surf.stone)
@@ -217,59 +267,64 @@ export function foodCourt(ring: P2[], sink: Sink) {
   for (const x of [-hw + 0.12, -hw / 3, hw / 3, hw - 0.12]) { box(x, floor, front + 0.1, 0.11, low(front) - floor - 0.12, 0.11, post); box(x, low(lean) - 0.36, (lean + front) / 2, 0.06, 0.1, front - lean, post) }
   for (const v of [lean + 0.9, front - 0.3]) box(0, low(v) - 0.13, v, w, 0.07, 0.06, post)
   for (const x of [-hw * 0.5, hw * 0.45]) box(x, low(front - 0.7) - 0.17, front - 0.7, 1.25, 0.05, 0.06, glow, Surf.glow)
-  // The board stands on the edge of the roof: pale yellow, three rows of food pictures, the name in the top row.
-  const bz = front + 0.12, bw = w - 0.5, y0 = low(front) + 0.02, bh = 1.32, cw = bw / columns, ch = bh / rows
-  box(0, y0, bz, bw, bh, 0.05, T.board, smooth)
-  for (let i = 0; i < 5; i++) box(-bw / 2 + 0.2 + i * (bw - 0.4) / 4, y0 - 0.05, bz - 0.3, 0.05, bh * 0.75, 0.05, post)
-  const ground2 = ['#4f7a45', '#d8d2c0', '#77563a', '#c7b48c', '#5d7f55', '#a4b3ae'].map(rgb), meal = ['#e8dfc4', '#b9682c', '#7b3a22', '#d6a646', '#6d8c3c', '#efe9da'].map(rgb)
-  for (let r = 0, k = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
-    if (r === rows - 1 && c >= 4 && c <= 7) continue
-    k++; const x0 = -bw / 2 + c * cw + 0.035, x1 = x0 + cw - 0.07, a = y0 + r * ch + 0.03, b = a + ch - 0.06, mx = (x0 + x1) / 2, my = (a + b) / 2
-    patch(x0, x1, a, b, bz + 0.029, ground2[Math.floor(odd(k * 1.3) * 6)], smooth)
-    const blob = (ox: number, oy: number, rx: number, ry: number, lift: number, color: V3, sides = 8) => { const o = p(mx + ox, my + oy, bz + lift), q = (t: number): V3 => p(mx + ox + Math.cos(t) * rx, my + oy + Math.sin(t) * ry, bz + lift); for (let i = 0; i < sides; i++) solid.quad(o, q(i / sides * 6.2832), q((i + 1) / sides * 6.2832), o, color, smooth, n(0, 0, 1)) }
-    // A plate off centre with a heap of small irregular dabs: read as a photograph of food, never as a real dish.
-    const plate = odd(k * 7.7), px = (odd(k * 3.9) - 0.5) * 0.12, py = (odd(k * 5.3) - 0.5) * 0.05, hue = Math.floor(odd(k * 2.1) * 6)
-    blob(px, py, 0.2 + plate * 0.07, 0.13 + plate * 0.03, 0.031, plate > 0.75 ? rgb('#3f6b35') : rgb(plate > 0.4 ? '#cfcabb' : '#a9a08c'), 14)
-    for (let i = 0; i < 9; i++) blob(px + (odd(k * 11 + i) - 0.5) * 0.24, py + (odd(k * 13 + i * 2.1) - 0.5) * 0.14, 0.03 + odd(k + i * 1.7) * 0.05, 0.022 + odd(k + i * 2.9) * 0.028, 0.0325 + i * 0.0006, meal[(hue + (i % 3 ? 0 : 1 + i)) % 6], 6)
-  }
-  say('RISHABH FOOD COURT', (4 + 2) * cw - bw / 2, y0 + bh - ch / 2, bz + 0.032, cw * 3.8, 0.26, '#2c3a2a')
-  // Front of the kitchen: the counter, then a plain blue door and the basin on its stone-pattern wall.
+  // A plain name board stands on the edge of the roof. The real one is covered in pictures of food, left out on purpose.
+  const bz = front + 0.12, y0 = low(front) + 0.02
+  box(0, y0, bz, 5.6, 1.32, 0.06, T.board, smooth); for (const x of [-2.3, 2.3]) box(x, y0 - 0.05, bz - 0.1, 0.07, 1.25, 0.07, post)
+  say('RISHABH FOOD COURT', 0, y0 + 0.66, bz + 0.036, 5.2, 0.7, '#e4e9e8', 'sans')
+  // Front of the kitchen: the counter, then a stone-pattern wall and a plain blue door.
   const split = -hw * 0.18
   box((split + hw) / 2, floor, shop, hw - split - 0.2, 0.92, 0.55, rgb('#8d8a80'), smooth); box((split + hw) / 2, floor + 0.92, shop + 0.04, hw - split - 0.12, 0.05, 0.72, steel)
   box((split + hw) / 2, 2.55, shop, hw - split, 0.5, 0.08, rgb('#2b3342'))
   stoneFacing(f, -hw + 1.25, split, shop + 0.05, floor, 1.02); ribs([split, shop], [-hw + 1.25, shop], floor + 1.02, eaves, T.blueSheet, inside)
   box(-hw + 0.7, floor, shop, 1.02, 2.1, 0.06, rgb('#1f73bd')); box(-hw + 1.08, floor + 1, shop + 0.05, 0.05, 0.16, 0.05, steel); ribs([-hw + 1.25, shop], [-hw + 0.1, shop], floor + 2.12, eaves, T.blueSheet, inside)
-  const bx = -hw + 2.1; box(bx, floor + 0.78, shop + 0.3, 0.5, 0.05, 0.4, T.basin, smooth); for (const [ox, oz, sx, sz] of [[0, 0.21, 0.54, 0.04], [0, -0.19, 0.54, 0.04], [0.25, 0, 0.04, 0.42], [-0.25, 0, 0.04, 0.42]]) box(bx + ox, floor + 0.8, shop + 0.3 + oz, sx, 0.12, sz, T.basin, smooth); rod(bx, floor, shop + 0.3, 0.045, 0.78, T.basin, 8, 0.045, smooth); rod(bx, floor + 0.92, shop + 0.13, 0.014, 0.12, steel)
+  // The wash basin hangs outside on the right-hand wall, over a piece of the same stone pattern.
+  const wall = frame(((q: V3): P2 => [q[0], q[2]])(p(hw - 0.05, 0, shop - basinAt)), yaw + Math.PI / 2, sink)
+  stoneFacing(wall, -0.75, 0.75, 0.1, ground, 1.12); wall.box(0, 0.8, 0.24, 0.5, 0.05, 0.36, T.basin, smooth); for (const [ox, oz, sx, sz] of [[0, 0.41, 0.54, 0.04], [0, 0.07, 0.54, 0.04], [0.25, 0.24, 0.04, 0.38], [-0.25, 0.24, 0.04, 0.38]]) wall.box(ox, 0.82, oz, sx, 0.12, sz, T.basin, smooth)
+  wall.rod(0, ground, 0.24, 0.045, 0.64, T.basin, 8, 0.045, smooth); wall.rod(0, 0.93, 0.1, 0.014, 0.14, steel); wall.box(0, 1.05, 0.15, 0.025, 0.025, 0.12, steel)
   // Kitchen, from the picture of its inside: shelves of packets with a small drinks fridge between, a red freezer, steel pots.
   const goods = ['#d9a21b', '#b8252b', '#2a5fa8', '#3c8a46', '#7a3b8c', '#e06a1f'].map(rgb)
   for (const x of [0.4, 2.9]) { for (const h of [1.25, 1.72, 2.19]) { box(x, h, back + 0.42, 1.7, 0.05, 0.42, T.blueSheet); for (let i = 0; i < 6; i++) box(x - 0.68 + i * 0.27, h + 0.05, back + 0.42, 0.22, 0.18 + odd(i + h * 7 + x) * 0.16, 0.2, goods[Math.floor(odd(i * 5 + h * 4 + x) * 6)], smooth) } for (const s of [-0.85, 0.85]) box(x + s, 1, back + 0.42, 0.05, 1.6, 0.42, T.blueSheet) }
   box(1.65, 1.2, back + 0.45, 0.55, 0.85, 0.5, rgb('#c9ced1')); pane(1.43, 1.87, 1.27, 1.98, back + 0.71)
   box(-0.8, floor, back + 1.6, 1.6, 0.85, 0.7, red, smooth); box(-0.8, floor + 0.85, back + 1.6, 1.6, 0.05, 0.7, rgb('#cfd8dc'))
   for (const [x, r, h] of [[0.4, 0.3, 0.42], [1.3, 0.2, 0.26], [2.9, 0.24, 0.32]]) rod(x, floor + 0.97, shop - 0.02, r, h, steel, 14, r * 0.94)
-  for (const [i, [x, dz]] of courtTables.entries()) { const y = dz < 0 ? floor : ground, z = front + dz; rod(x, y, z, 0.26, 0.04, black, 12, 0.22); rod(x, y, z, 0.035, 1.0, steel, 8); rod(x, y + 0.98, z, 0.49, 0.07, rgb('#8c9091'), 24, 0.49, smooth); rod(x, y + 1.05, z, 0.47, 0.006, rgb('#a3a7a8'), 24, 0.47, smooth); if (i % 2 === 0) { rod(x + 0.12, y + 1.055, z, 0.035, 0.17, rgb('#1f7f48'), 8, 0.03, smooth); rod(x + 0.12, y + 1.225, z, 0.022, 0.08, white, 6, 0.005, smooth) } }
-  for (const x of [hw - 0.6, hw - 1.35]) { box(x, floor, front - 0.55, 0.5, 0.72, 0.4, rgb('#23356f'), smooth); box(x, floor + 0.72, front - 0.55, 0.54, 0.04, 0.44, rgb('#1b2958'), smooth) }
+  for (const [i, [x, dz]] of courtTables.entries()) { const y = dz < 0 ? floor : ground, z = front + dz; standing(f, x, y, z); if (i % 2 === 0) { rod(x + 0.12, y + 1.055, z, 0.035, 0.17, rgb('#1f7f48'), 8, 0.03, smooth); rod(x + 0.12, y + 1.225, z, 0.022, 0.08, white, 6, 0.005, smooth) } }
+  for (const [x, dz] of courtPicnics) picnic(f, x, front + dz)
+  for (const x of courtBins.map((u) => hw - u)) { box(x, floor, front - 0.55, 0.5, 0.72, 0.4, rgb('#23356f'), smooth); box(x, floor + 0.72, front - 0.55, 0.54, 0.04, 0.44, rgb('#1b2958'), smooth) }
 }
 
 /* ------------------------------------------------------------------ Snow Cube */
 
-/** The striped hut north of Rishabh. An undated picture shows a blue sheet hut with a red and white front there; that it is Snow Cube is inferred, and its name board is a guess. */
+const snowSize = ({ w, d }: { w: number; d: number }) => ({ hw: Math.min(w / 2, 2) - 0.15, front: d / 2 - 0.55, back: -d / 2 + 0.75 })
+/** Standing tables before Snow Cube and its bins, as [across, out from its counter]. */
+export const snowTables: P2[] = [[-3.6, 4], [-1.3, 5.3], [-3.2, 6.7]]
+const snowBins: P2[] = [[2.4, 2.6], [3, 2.6]], snowPosts: P2[] = [[-1.45, 2.25], [1.45, 2.25]], gas: P2 = [-4.75, 0.35]
+export const snowSolids = (ring: P2[]): P2[][][] => {
+  const b = spread(ring, Math.PI / 2), { front } = snowSize(b), to = ([u, out]: P2): P2 => [b.at[0] + front + out, b.at[1] - u], square = ([u, v]: P2, r: number) => block(u - r, v - r, u + r, v + r).map(to)
+  return [...snowTables.map((t) => round(to(t), 0.5)), ...snowBins.map((t) => square(t, 0.27)), ...snowPosts.map((t) => square(t, 0.07)), round(to(gas), 0.2)].map((r) => [r])
+}
+/** The navy kiosk north of Rishabh, after photographs from a student: a white hipped roof, a steel counter, and its name on a board over a blue awning on two posts. Sizes are estimates. */
 export function kiosk(ring: P2[], sink: Sink) {
-  const yaw = Math.PI / 2, { w, d, at } = spread(ring, yaw), f = frame(at, yaw, sink), { box, patch, say, sheet, ribs } = f
-  const hw = Math.min(w / 2, 2) - 0.15, front = d / 2 - 0.55, back = -d / 2 + 0.75, floor = 0.25, high = 2.6, hatch = [-0.75, 0.75, 1.15, 2.05], count = 15, step = hw * 2 / count
-  box(0, 0.05, (front + back) / 2, hw * 2 + 0.3, floor - 0.05, front - back + 0.3, slab, Surf.concrete)
-  ribs([-hw, back], [hw, back], floor, high, T.blueSheet); ribs([-hw, front], [-hw, back], floor, high, T.blueSheet); ribs([hw, back], [hw, front], floor, high, T.blueSheet)
-  for (let i = 0; i < count; i++) {
-    const x0 = -hw + i * step, x1 = x0 + step, tone = i % 2 ? white : T.stripe, open = x0 > hatch[0] - 0.02 && x1 < hatch[1] + 0.02
-    if (open) { patch(x0, x1, floor, hatch[2], front, tone); patch(x0, x1, hatch[3], high, front, tone) } else patch(x0, x1, floor, high, front, tone)
-  }
-  const [a, b] = [-hw + Math.ceil((hatch[0] + hw) / step - 0.05) * step, -hw + Math.floor((hatch[1] + hw) / step + 0.05) * step]
-  for (const [x, tone] of [[a, '#d9672f'], [b, '#d8b23a']] as const) box(x, hatch[2], front, 0.16, hatch[3] - hatch[2], 0.08, rgb(tone), smooth)
-  box((a + b) / 2, hatch[3] - 0.1, front, b - a, 0.14, 0.08, rgb('#3f93c4'), smooth); box((a + b) / 2, hatch[2] - 0.03, front + 0.12, b - a + 0.2, 0.05, 0.42, steel)
-  box(0, floor, back + 0.6, 1.5, 0.9, 0.6, rgb('#dfe2e0'), smooth) // the freezer an ice cream shop must have; a guess
-  box(0, 2.28, front + 0.05, 1.75, 0.3, 0.05, white, smooth); say('SNOW CUBE', 0, 2.43, front + 0.08, 1.5, 0.2, '#235f93')
-  for (const x of [-hw, hw]) box(x, floor, front + 0.02, 0.07, high - floor, 0.07, T.blueSheet)
-  // Dark blue from above in the picture of 2022, before the trees closed over it.
-  sheet(-hw - 0.2, hw + 0.2, [back - 0.2, 2.62], [front + 0.5, 2.92], T.snowRoof, rgb('#7d8790'))
+  const yaw = Math.PI / 2, size = spread(ring, yaw), f = frame(size.at, yaw, sink), { box, rod, say, sheet, p, n, solid } = f, { hw, front, back } = snowSize(size), floor = 0.25, high = 2.85, mid = (front + back) / 2
+  box(0, 0.05, mid, hw * 2 + 0.3, floor - 0.05, front - back + 0.3, slab, Surf.concrete)
+  box(0, floor, back + 0.05, hw * 2, high - floor, 0.1, T.snowNavy, smooth); for (const e of [-1, 1]) { box(e * (hw - 0.05), floor, mid, 0.1, high - floor, front - back, T.snowNavy, smooth); box(e * (hw - 0.2), floor, front - 0.06, 0.4, high - floor, 0.12, T.snowNavy, smooth) }
+  box(0, 2.35, front - 0.06, hw * 2, high - 2.35, 0.12, T.snowNavy, smooth)
+  // Pale wall and steel lids behind, the counter in front.
+  box(0, floor + 0.1, back + 0.13, hw * 2 - 0.3, 2.35, 0.05, rgb('#e9e6de'), smooth); for (let k = 0; k < 7; k++) { const c = p(-1.2 + k * 0.4, 1.65 + (k % 2) * 0.25, back + 0.165), at = (a: number): V3 => p(-1.2 + k * 0.4 + Math.cos(a) * 0.13, 1.65 + (k % 2) * 0.25 + Math.sin(a) * 0.13, back + 0.165); for (let i = 0; i < 12; i++) solid.quad(c, at(i * 0.5236), at((i + 1) * 0.5236), c, steel, smooth, n(0, 0, 1)) }
+  box(0.7, floor, back + 0.6, 1.3, 0.9, 0.6, rgb('#dfe2e0'), smooth)
+  box(0, floor, front - 0.27, hw * 2 - 0.2, 0.92, 0.46, T.snowNavy, smooth); box(0, floor + 0.92, front - 0.2, hw * 2 - 0.1, 0.05, 0.7, steel)
+  for (const [x, tone] of [[-1.2, '#f0efe9'], [-0.9, '#d98a94'], [1.1, '#f0efe9']] as const) rod(x, floor + 0.97, front - 0.2, 0.12, 0.2, rgb(tone), 12, 0.1, smooth)
+  say('snow cube', 0, floor + 0.46, front + 0.01, 2.5, 0.6, '#ffffff', 'sans')
+  // The white hipped roof.
+  const e = hw + 0.32, z0 = back - 0.32, z1 = front + 0.32, corners = [[-e, z0], [e, z0], [e, z1], [-e, z1]] as P2[], roof = (q: P2, y: number) => p(q[0], y, q[1])
+  corners.forEach((a, i) => { const b = corners[(i + 1) % 4], out: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - mid], l = Math.hypot(...out, 1.8); solid.quad(roof(a, high), roof(b, high), p(0, high + 0.85, mid), roof(a, high), T.snowRoof, smooth, n(out[0] / l, 1.8 / l, out[1] / l)); solid.quad(roof(a, high - 0.08), roof(b, high - 0.08), roof(b, high), roof(a, high), T.snowRoof, smooth, n(Math.sign(Math.round(out[0])), 0, Math.sign(Math.round(out[1])))) })
+  solid.quad(roof(corners[0], high - 0.08), roof(corners[1], high - 0.08), roof(corners[2], high - 0.08), roof(corners[3], high - 0.08), rgb('#cfc8b6'), smooth, [0, -1, 0], [0.7, 0.7, 0.8, 0.8])
+  // Its board stands over a blue awning of its own.
+  sheet(-1.62, 1.62, [front + 0.1, 2.74], [front + 2.4, 2.58], T.blueRoof, rgb('#7d8790'))
+  for (const [x, v] of snowPosts) box(x, ground, front + v, 0.09, 2.4, 0.09, post)
+  box(0, 2.66, front + 2.3, 3.2, 0.95, 0.08, T.snowNavy, smooth); say('snow cube', 0, 3.13, front + 2.345, 2.8, 0.75, '#ffffff', 'sans')
+  for (const [x, v] of snowTables) standing(f, x, ground, front + v)
+  for (const [i, [x, v]] of snowBins.entries()) bin(f, x, ground, front + v, rgb(i ? '#b23a34' : '#2f8a5a'))
+  rod(gas[0], ground, front + gas[1], 0.17, 0.62, rgb('#c8402f'), 14, 0.17, smooth); rod(gas[0], ground + 0.62, front + gas[1], 0.16, 0.12, rgb('#c8402f'), 14, 0.06, smooth)
 }
 
 /* ------------------------------------------------------------------ Fresh Crush */
@@ -343,15 +398,22 @@ export function snowSnacks({ ring }: { ring: P2[] }, sink: Sink) {
   const { w, d, at } = spread(ring, 0), { box, rod, ribs, sheet } = frame(at, 0, sink), hw = w / 2, back = -d / 2, front = d / 2, floor = 0.25
   box(0, 0.05, 0, w, floor - 0.05, d, slab, Surf.concrete)
   // The back runs on to Snow Cube's own wall, which stands a little inside its plot.
-  ribs([-hw + 0.1, back - 0.4], [-0.2, back - 0.4], floor, 2.6, T.blueSheet, white); ribs([-hw + 0.1, front - 0.5], [-hw + 0.1, back - 0.4], floor, 2.6, T.blueSheet, white)
-  for (const x of [-hw + 0.1, hw - 0.1]) rod(x, floor, front - 0.06, 0.035, 2.25, steel)
-  rod(hw - 0.1, floor, back + 0.06, 0.035, 2.4, steel)
-  sheet(-hw - 0.15, hw + 0.35, [back - 0.4, 2.68], [front + 0.45, 2.44], rgb('#e4e0d6'), rgb('#9aa0a3'))
+  ribs([-hw + 0.1, back - 0.4], [-0.2, back - 0.4], floor, 2.85, T.blueSheet, white); ribs([-hw + 0.1, front - 0.5], [-hw + 0.1, back - 0.4], floor, 2.85, T.blueSheet, white)
+  for (const x of [-hw + 0.1, hw - 0.1]) rod(x, floor, front - 0.06, 0.035, 2.5, steel)
+  rod(hw - 0.1, floor, back + 0.06, 0.035, 2.65, steel)
+  sheet(-hw - 0.15, hw + 0.35, [back - 0.4, 2.93], [front + 0.45, 2.69], rgb('#e4e0d6'), rgb('#9aa0a3'))
   box(-0.35, floor, front - 0.4, w - 0.9, 0.9, 0.5, T.snackCounter, smooth); box(-0.35, floor + 0.9, front - 0.38, w - 0.8, 0.04, 0.6, steel)
   box(-0.7, floor + 0.94, front - 0.42, 0.36, 0.3, 0.3, steel) // a small oven
   // The case, in a frame that looks east: x runs along it from Rishabh's end to Snow Cube's.
   const c = frame([at[0] + hw - 0.32, at[1]], Math.PI / 2, sink), half = d / 2 - 0.1, top = floor + 1.45, tray = (k: number) => floor + 0.86 + k * 0.28
   c.box(0, floor, 0, half * 2, 0.8, 0.56, T.snackCounter, smooth); c.box(0, top, 0, half * 2, 0.05, 0.56, steel); c.box(0, top - 0.03, 0.16, half * 1.9, 0.02, 0.04, glow, Surf.glow)
+  // A red and white striped awning over the case, seen in the same photographs as the kiosk.
+  const stripes = 9, step = half * 2 / stripes
+  for (let i = 0; i < stripes; i++) {
+    const x0 = -half + i * step, x1 = x0 + step, tone = i % 2 ? white : T.stripe, over = (up: number): [V3, V3, V3, V3] => [c.p(x0, 2.6 + up, 0.55), c.p(x1, 2.6 + up, 0.55), c.p(x1, 2.26 + up, 1.75), c.p(x0, 2.26 + up, 1.75)]
+    c.solid.quad(...over(0), tone, smooth, c.n(0, 0.96, 0.27)); c.solid.quad(...over(-0.02), tone, smooth, c.n(0, -0.96, -0.27), [0.7, 0.7, 0.8, 0.8]); c.box((x0 + x1) / 2, 2.08, 1.75, step, 0.19, 0.02, tone, smooth)
+  }
+  for (const x of [-half * 0.98, half * 0.98]) c.tube([x, 2.25, 1.7], [x, 1.75, 0.28], 0.016, steel)
   for (const x of [-half, half]) for (const z of [-0.26, 0.26]) c.box(x * 0.985, floor + 0.8, z, 0.03, 0.65, 0.03, steel)
   // No pane: clear glass this small is all but invisible, and the glass of this world is solid. Its polished edges stand for it.
   c.box(0, floor + 0.8, 0.27, half * 2, 0.025, 0.02, steel)

@@ -34,7 +34,7 @@ test('Metro Cafe, Rishabh and Snow Cube stand in that order going north, all bes
   assert.ok(cafe[1] > rishabh[1] + 20 && rishabh[1] > snow[1] + 6, 'the three are out of order')
   for (const [x] of [cafe, rishabh, snow]) assert.ok(x < -98 && x > -112)
   kiosk(world.buildings.find((b) => b.name === 'SNOW CUBE').polygons[0][0], s)
-  assert.equal(s.signs[0].text, 'SNOW CUBE'); assert.ok(Math.sin(s.signs[0].yaw) > 0.99)
+  assert.equal(s.signs[0].text, 'snow cube'); assert.ok(Math.sin(s.signs[0].yaw) > 0.99)
 })
 
 test('the ways past the food places are pale slabs, not asphalt, and can still be driven', () => {

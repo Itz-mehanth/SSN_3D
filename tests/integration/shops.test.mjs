@@ -15,7 +15,7 @@ before(async () => {
   const cafe = campus.scenicSpots.find((s) => s.id === 'metro-cafe'), temple = campus.scenicSpots.find((s) => s.id === 'vinayakar-temple')
   const court = world.buildings.find((b) => b.style === 'food').polygons[0][0], [store] = world.amenities.shopfronts, benches = world.amenities.towerBenches.at
   const spot = (id) => campus.scenicSpots.find((s) => s.id === id).position
-  fittings = furnish({ cafe: cafe.position, court, store, benches, parkBenches: world.amenities.gentsNine.benches, tower: spot('clock-tower'), library: spot('central-library') })
+  fittings = furnish({ cafe: cafe.position, court, snow: world.buildings.find((b) => b.style === 'kiosk').polygons[0][0], store, benches, parkBenches: world.amenities.gentsNine.benches, tower: spot('clock-tower'), library: spot('central-library') })
   // The real drawing code, so the test sees exactly what visitors see.
   const load = async (file) => {
     const { output } = (await build({ configFile: false, logLevel: 'silent', build: { write: false, minify: false, lib: { entry: join(root, 'apps/web/src/world', file), formats: ['es'] } } }))[0]
@@ -23,13 +23,13 @@ before(async () => {
   }
   const [landmarks, shops, { Mesher }, { amenitySolids }] = await Promise.all(['landmarks.ts', 'shops.ts', 'mesher.ts', 'amenities.ts'].map(load))
   const walls = makeWalkArea(campus.boundary.ring, [
-    ...world.buildings.filter((b) => b.id !== store.id).flatMap((b) => b.polygons), shops.shopRoom(store.ring), ...amenitySolids(world.amenities),
+    ...world.buildings.filter((b) => b.id !== store.id && b.style !== 'food').flatMap((b) => b.polygons), landmarks.courtRoom(court), shops.shopRoom(store.ring), ...amenitySolids(world.amenities),
     ...campus.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map((ring) => [ring])),
   ])
   const furniture = makeWalkArea(campus.boundary.ring, fittings.solids)
   walkFits = (x, z) => walls(x, z) && furniture(x, z)
   const middle = (ring) => { const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2] }
-  drawn = [['metro-cafe', cafe.position, (s) => landmarks.metroCafe(cafe.position, s)], ['rishabh', middle(court), (s) => landmarks.foodCourt(court, s)], ['vinayakar-temple', temple.position, (s) => landmarks.vinayakarTemple(temple.position, s)]].map(([id, position, draw]) => {
+  drawn = [['metro-cafe', cafe.position, (s) => landmarks.metroCafe(cafe.position, s)], ['rishabh', middle(court), (s) => landmarks.foodCourt(court, s)], ['snow-cube', [-103, 91], (s) => landmarks.kiosk(world.buildings.find((b) => b.style === 'kiosk').polygons[0][0], s)], ['vinayakar-temple', temple.position, (s) => landmarks.vinayakarTemple(temple.position, s)]].map(([id, position, draw]) => {
     const solid = new Mesher(), beds = []
     draw({ solid, glass: new Mesher(), signs: [], beds })
     const point = (i) => solid.position.slice(i * 3, i * 3 + 3), triangles = []
@@ -58,8 +58,8 @@ test('walking at furniture from any side stops outside it', () => {
 })
 
 test('every seat can be reached and every shopkeeper can be greeted', () => {
-  // Six cafe tables with four chairs, and two places on each marble bench and each red bench. The rest is the slab round the tower's red walk.
-  const slab = fittings.seats.length - 24 - (world.amenities.towerBenches.at.length + world.amenities.gentsNine.benches.length) * 2
+  // Six cafe tables with four chairs, three black tables with four places, and two places on each marble bench and each red bench. The rest is the slab round the tower's red walk.
+  const slab = fittings.seats.length - 24 - 12 - (world.amenities.towerBenches.at.length + world.amenities.gentsNine.benches.length) * 2
   assert.ok(slab > 40, `${slab} places on the slab`)
   const reach = (x, z, r) => Array.from({ length: 36 }, (_, i) => i * Math.PI / 18).some((a) => walkFits(x + Math.sin(a) * r, z + Math.cos(a) * r))
   for (const seat of fittings.seats) assert.ok(reach(seat.x, seat.z, 0.9), `no way to the seat at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}`)

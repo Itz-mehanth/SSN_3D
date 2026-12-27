@@ -58,3 +58,11 @@ Still guesses: how many tables stand at Rishabh, which wall its basin is on, Sno
 
 * **Nilavan's** moved out of the CSE block to (399, 141), beside the laundry. Students name the place; the satellite picture of 2026-06-30 shows a blue roof with a red canopy there that is absent in 2025. That the blue roof is Nilavan's is inferred. Counter, menu boards and tiled ceiling follow picture 8; the walls, board, heights and the side it faces are guesses.
 * **PR Canteen** is now drawn as a small canteen with a kitchen, counter, tables and stools. Still no picture: all but its name and point is a guess.
+
+## Changes of 2026-12-27
+
+A student who knows both places gave photographs of them, looked at for study and not copied here.
+
+* **Rishabh.** The student asked for a plain name board instead of the food pictures, two standing tables under the roof, and outside a mix of standing tables and black mesh tables with benches. The basin of picture 2 hangs on the right-hand side wall. The exact spot of each table is a guess. The ground under the roof can now be walked on, up to the counter.
+* **Snow Cube.** Seen: a navy kiosk with a white hipped roof, its name in white on the counter and on a board over a blue awning on two posts, and beside it a food stall under a red and white striped awning. The striped front of picture 4 was taken for Snow Cube itself; it belongs to this stall. Sizes, tables and bins are estimates. The dark blue roof in the satellite picture of 2022 is older than the photographs.
+* Guarded by `food-places.test.mjs` and `shops.test.mjs`.

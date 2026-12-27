@@ -9,7 +9,7 @@ import { atriumRoof, coveredWay, gents, heater, hostelOf, link, screed, sheetRoo
 export type P2 = [number, number]
 export type Polygon = P2[][]
 export interface StyledBuilding { id: string; style: string; floors: number; /** Ground to roof slab, where the college's papers give it. */ heightM?: number; /** The lowest level is open between pillars. */ stilt?: boolean; /** What stands on the roof, from data/campus/roofs.json; without it the roof is bare. */ roofwork?: Roofwork; /** What the flat terrace is coated with, where a picture from orbit shows it. */ roof?: 'red' | 'grey'; name?: string; estimated?: boolean; polygons: Polygon[] }
-export interface Sign { text: string; position: V3; yaw: number; width: number; height: number; color: string; /** The college's slanted letters, or capitals of two sizes. */ style?: 'logo' | 'small-caps' }
+export interface Sign { text: string; position: V3; yaw: number; width: number; height: number; color: string; /** The college's slanted letters, capitals of two sizes, or plain letters without serifs. */ style?: 'logo' | 'small-caps' | 'sans' }
 export interface ArchitectureResult { solid: Mesher; glass: Mesher; signs: Sign[]; height: number }
 
 const warm = rgb('#e9e4d6'), grey = rgb('#8d8c85'), slab = rgb('#bdb9ae'), dark = rgb('#26282a'), roofTone = rgb('#a29d92')
