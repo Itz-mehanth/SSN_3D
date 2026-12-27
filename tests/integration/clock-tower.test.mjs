@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { clockTower, discRadius, flights, floods, hedgeSections, plazaHeight, plazaRadius, plazaTop, poolRadius, stepLamps, towerSolids, towerTurn, towerWalls } from '../../apps/web/src/world/clock-tower.ts'
+import { clockTower, discRadius, flights, floods, hedgeSections, plazaHeight, plazaRadius, plazaTop, poolRadius, slabs, slotLights, stepLamps, towerSolids, towerTurn, towerWalls } from '../../apps/web/src/world/clock-tower.ts'
 import { Mesher, Surf } from '../../apps/web/src/world/mesher.ts'
 
 const read = async (name) => (await readFile(new URL(`../../${name}`, import.meta.url))).toString().replace(/\r/g, '')
@@ -42,6 +42,13 @@ test('four_floodlights_at_the_corners: they stand between the legs, outside the 
   floods.forEach((f, k) => { assert.ok(Math.hypot(f.x, f.z) > poolRadius + 0.5 && Math.hypot(f.x, f.z) < discRadius); const a = (Math.atan2(f.z, f.x) - towerTurn - (k + 0.5) * Math.PI / 2); assert.ok(Math.abs(Math.sin(a)) < 1e-6) })
   const lamps = stepLamps(); assert.ok(lamps.length > 400 && lamps.length < 900, String(lamps.length))
   for (const [r, y, a] of lamps) assert.ok(at(r + 0.02, a) < y && at(r - 0.02, a) > y, 'a step lamp is not on a riser')
+})
+test('blue strips stand in the corner slots, between the blocks, and only once it is dark', async () => {
+  const p = build().solid.build().getAttribute('position'), [{ p: place }] = slabs([0, 0])
+  assert.equal(slotLights.length, 3); assert.ok(slotLights.at(-1).bright)
+  // Nothing of the tower itself fills a slot where a strip stands, so the strip can be seen from outside.
+  for (const { from, to } of slotLights) { assert.ok(to - from > 2); for (let y = from + 0.1; y < to; y += 0.2) { const [x, h, z] = place(1.4, y, 1.4); for (let i = 0; i < p.count; i++) assert.ok(Math.hypot(p.getX(i) - x, p.getY(i) - h, p.getZ(i) - z) > 0.08) } }
+  const light = await read('apps/web/src/world/tower-light.ts'); assert.match(light, /group\.add\(wash, dots, \.\.\.strips\)/); assert.match(light, /group\.visible = on > 0\.01/)
 })
 test('the_pond_does_not_glow: nothing in the pool shines, and no lamp hangs over it', async () => {
   const { solid } = build(), g = solid.build(), p = g.getAttribute('position'), names = Object.keys(g.attributes), surf = names.map((n) => g.getAttribute(n)).find((a) => a.itemSize === 1 && Array.from(a.array).some((v) => Math.round(v) === Surf.stone))

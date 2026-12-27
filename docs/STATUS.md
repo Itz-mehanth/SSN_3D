@@ -3,6 +3,10 @@
 The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
 
 
+## Lights in the corner slots of the clock tower (27 December 2026)
+
+- Strips of blue light stand in the four corner slots at night, brighter beside the clock, from a contributor's night photo. Their exact colour and strength are estimates. By day they are not drawn.
+
 ## 2026-12-26: photos compared with the model
 
 Done: the low circular slab to sit on round the red walk at the clock tower, open at five paths; red tiles now reach it. Guard: `tower-ring-seat.test.mjs`. Its height and width are estimates.
