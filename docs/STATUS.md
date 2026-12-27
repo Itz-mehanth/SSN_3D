@@ -305,3 +305,7 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 ## Cars and the slab walks (27 December 2026)
 
 - The three pale slab walks past the Metro Cafe, Rishabhs and Snow Cube count as roads, so a visitor's own car used to be left standing on them. Now it waits on the nearest real road, about 80 m from the cafe. The walks can still be driven on. Guarded by `drive.test.mjs`.
+
+## The clock tower on the loading screen (27 December 2026)
+
+- The loading picture showed the earlier tower of two slabs with a round clock. Only that tower was replaced, by the present model traced in the same light; sky, trees and water are untouched. `scripts/art/splash/render.sh` still renders the whole picture anew and gives the same tower.
