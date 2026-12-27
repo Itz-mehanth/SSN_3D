@@ -32,6 +32,7 @@ import { footing, Treads } from './footing'
 import type { CarShape } from '../vehicle-models'
 import { ParkedCars } from './parked'
 import * as amenities from './amenities'
+import { groundLineMaterial, groundLines, laneLines, type GroundLine } from './ground-lines'
 import { boardFace } from './boards'
 import { walkFittings, walkSolids, type WalkFittings } from './walk-fittings'
 import walkData from '../../../../data/campus/walk-fittings.json'
@@ -495,17 +496,16 @@ export class CampusWorld extends Group {
   private edge(_median: Polygon, _district: unknown) { /* Medians are planted from the inventory layout. */ }
 
   private buildPitches(data: CampusData, track: amenities.Track, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number }) => Mesh) {
-    const line = own(new MeshBasicMaterial({ color: '#e9ece2', side: DoubleSide, transparent: true, opacity: 0.82, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }))
+    const lines: GroundLine[] = [], paint = (points: P2[], width: number) => { lines.push({ points, width }) }
     const court = own(pavingMaterial(this.shared, [0.09, 0.22, 0.36], 9, 'court', -4)), clay = own(pavingMaterial(this.shared, [0.45, 0.17, 0.08], 9, 'clay', -4))
     const slab = own(courtMaterial(this.shared, [0.34, 0.31, 0.27], 'court-slab', -4)), lime = own(courtMaterial(this.shared, [0.3, 0.36, 0.08], 'court-lime', -4)), sky = own(courtMaterial(this.shared, [0.05, 0.21, 0.5], 'court-sky', -5)), deep = own(courtMaterial(this.shared, [0.05, 0.12, 0.1], 'court-key', -6)), violet = own(courtMaterial(this.shared, [0.36, 0.35, 0.47], 'court-violet', -5)), cream = own(courtMaterial(this.shared, [0.52, 0.47, 0.38], 'court-cream', -6)), warm = own(courtMaterial(this.shared, [0.5, 0.43, 0.29], 'court-warm', -7)), dust = own(pavingMaterial(this.shared, [0.36, 0.23, 0.13], 9, 'dust', -4))
-    const loop = (points: P2[], width = 0.12) => ribbon(points, width / 2, 0.222)
     for (const area of data.areas.filter((a) => a.category === 'pitch')) {
       const ring = area.polygons[0][0] as P2[], xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1])
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs)
       const rect = (x0: number, x1: number, z0: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]
       const circle = (r: number, n = 48): P2[] => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(i / n * Math.PI * 2) * r, cz + Math.sin(i / n * Math.PI * 2) * r])
       if (w > 120) {
-        add(loop(circle(66, 90), 0.3), line, { order: -3 })
+        paint(circle(66, 90), 0.3)
         add(flat([[rect(cx - 1.5, cx + 1.5, cz - 10, cz + 10)]], 0.21), clay, { order: -4 })
       } else if (area.id === 'way/765612824') {
         const hx = Math.min(w * 0.44, 31), hz = Math.min(d * 0.47, 45)
@@ -513,18 +513,20 @@ export class CampusWorld extends Group {
         {
           const shut = (r: P2[]): P2[] => [...r, r[0]]
           add(flat([[shut(track.outer), shut(track.inner)]], 0.208), own(pavingMaterial(this.shared, [0.2, 0.095, 0.062], 9, 'track', -4)), { order: -5 })
-          for (let k = 0; k <= track.lanes; k++) add(loop(shut(track.inner.map((p, i) => [0, 1].map((q) => p[q] + (track.outer[i][q] - p[q]) * k / track.lanes) as P2)), 0.07), line, { order: -3 })
+          lines.push(...laneLines(track, 0.07))
         }
-        for (const shape of [rect(cx - hx, cx + hx, cz - hz, cz + hz), [[cx - hx, cz], [cx + hx, cz]] as P2[], circle(8.2), rect(cx - 16, cx + 16, cz - hz, cz - hz + 13), rect(cx - 16, cx + 16, cz + hz - 13, cz + hz)]) add(loop(shape, 0.16), line, { order: -3 })
+        for (const shape of [rect(cx - hx, cx + hx, cz - hz, cz + hz), [[cx - hx, cz], [cx + hx, cz]] as P2[], circle(8.2), rect(cx - 16, cx + 16, cz - hz, cz - hz + 13), rect(cx - 16, cx + 16, cz + hz - 13, cz + hz)]) paint(shape, 0.16)
       } else if (courts[area.id]) {
         const [sport] = courts[area.id], move = (points: P2[]): P2[] => points.map(([x, z]) => [cx + x, cz + z]), home = area.id === 'way/765619667'
         const pad: P2[] = sport === 'tennis' ? rect(cx - 9, cx + 9, cz - 18.3, cz + 18.3) : home ? rect(cx - 8.6, cx + 8.6, cz - 15.7, cz + 15.7) : ring
         add(flat([[pad]], 0.21), sport === 'tennis' ? lime : sport === 'volleyball' ? clay : slab, { order: -5 })
         if (sport === 'tennis') add(flat([[move(amenities.markings('tennis')[0])]], 0.213), court, { order: -4 })
         for (const { outer, tone } of amenities.courtFloor(sport, home)) { const layer = { end: 0, arc: 1, dot: 1, key: 2 }[tone]; add(flat([[move(outer)]], 0.2125 + layer * 0.0018), home ? { end: violet, arc: cream, dot: cream, key: warm }[tone] : tone === 'arc' ? sky : deep, { order: -4.6 + layer * 0.6 }) }
-        for (const shape of amenities.markings(sport)) add(loop(move(shape), sport === 'tennis' ? 0.06 : 0.055), line, { order: -2 })
+        for (const shape of amenities.markings(sport)) paint(move(shape), sport === 'tennis' ? 0.06 : 0.055)
       }
     }
+    const { material, measure } = groundLineMaterial('#e9ece2', 0.82)
+    add(groundLines(lines, 0.222), own(material), { order: -2 }).onBeforeRender = measure
   }
 
   private buildSurroundings(world: WorldData, assets: Assets, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number; cast?: boolean }) => Mesh, low: boolean) {
