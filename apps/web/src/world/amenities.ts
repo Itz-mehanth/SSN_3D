@@ -24,10 +24,10 @@ export interface Amenities {
   /** Standing water along the highway. */
   roadsideWater: { id: string; ring: P2[] }[]
   shopfronts: Shopfront[]
-  yards: { id: string; kind: 'red' | 'pavers' | 'concrete' | 'tarmac'; polygons: P2[][][] }[]
+  yards: { id: string; kind: 'red' | 'pavers' | 'concrete' | 'tarmac' | 'court'; polygons: P2[][][] }[]
   stands: { id: string }[]
   skylights: { on: string; kind: 'barrel' | 'box'; at: P2[]; size: P2 }[]
-  pergolas: { ring: P2[]; height: number }[]
+  pergolas: { ring: P2[]; height: number; /** A round lattice instead, cut off straight at the wall `to`. */ round?: { at: P2; radius: number; to: number } }[]
   portals: { id: string; at: P2; yaw: number; width: number; height: number; text: string; sub?: string }[]
   stalls: { id: string; name: string; colour: string; roof: string; yaw: number; ring: P2[]; as?: 'fresh-crush' | 'chai-truck' | 'juice-coffee' | 'snow-snacks' | 'nilavan' | 'canteen' | 'food-park' }[]
   sheds: { id: string; roof: string; ring: P2[]; as?: 'shops' | 'room' | 'block'; guess?: string }[]
@@ -230,7 +230,15 @@ export function portal(door: Amenities['portals'][number], sink: Sink) {
 }
 
 /** White steel frames with slats, standing against the wall the full height of the building. */
-export function pergola({ ring, height }: Amenities['pergolas'][number], solid: Mesher) {
+export function pergola({ ring, height, round }: Amenities['pergolas'][number], solid: Mesher) {
+  if (round) {
+    const { at: [cx, cz], radius: r, to } = round, bar = (x0: number, z0: number, x1: number, z1: number, t: number) => solid.box((x0 + x1) / 2, height, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) + 0.05, t, 0.12, white, Surf.plaster, -Math.atan2(z1 - z0, x1 - x0), { bottom: true })
+    const n = 40, rim = Array.from({ length: n + 1 }, (_, i): P2 => [cx + Math.cos(i * 2 * Math.PI / n) * r, Math.min(to, cz + Math.sin(i * 2 * Math.PI / n) * r)])
+    for (let i = 1; i <= n; i++) if (Math.hypot(rim[i][0] - rim[i - 1][0], rim[i][1] - rim[i - 1][1]) > 0.05) bar(...rim[i - 1], ...rim[i], 0.3)
+    for (let i = 0; i < n; i += 5) if (rim[i][1] < to - 0.5) solid.box(rim[i][0], ground, rim[i][1], 0.28, height - ground, 0.28, white, Surf.plaster)
+    for (let d = -r + 1.2; d < r - 0.3; d += 1.2) { const half = Math.sqrt(r * r - d * d); bar(cx + d, cz - half, cx + d, Math.min(to, cz + half), 0.16); if (cz + d < to) bar(cx - half, cz + d, cx + half, cz + d, 0.16) }
+    return
+  }
   const { w, d, at } = spread(ring, 0), f = frame(at, 0, solid)
   for (const x of [-1, 1]) for (const z of [-1, 0, 1]) f.box(x * (w / 2 - 0.2), ground, z * (d / 2 - 0.2), 0.3, height, 0.3, white, Surf.plaster)
   for (const z of [-1, 0, 1]) f.box(0, height, z * (d / 2 - 0.2), w, 0.4, 0.3, white, Surf.plaster); for (const x of [-1, 1]) f.box(x * (w / 2 - 0.2), height, 0, 0.3, 0.4, d, white, Surf.plaster)

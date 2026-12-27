@@ -2,13 +2,13 @@
 
 Written by `node scripts/write-building-evidence.mjs` from `data/campus/building-register/`. Do not edit by hand.
 
-114 buildings are drawn on campus.
+116 buildings are drawn on campus.
 
 | How well it is known | Buildings |
 |---|---|
 | Real, named, and its look follows a photograph | 24 |
 | Real and named, but only seen from above | 61 |
-| Real, but nobody has told us its name | 28 |
+| Real, but nobody has told us its name | 30 |
 | Not seen in any picture | 1 |
 
 ## Real, named, and its look follows a photograph
@@ -68,7 +68,7 @@ Place, outline and roof come from satellite pictures and the name from a listing
 | Ladies Hostel Block 1 | `relation/19682651` | Two courts and pale roof stand as drawn; the map outline sat 3 to 7 m north-west of the picture, and has been moved 4 m east and 3.2 m south (Esri World Imagery, newest at capture, 2026); Ladies Hostel (OpenStreetMap, 2026-12-16); Ladies Hostel Block-1 at (-104,-192) (Google Maps listing, 2026-12-26) |  |
 | Ladies Hostel Block 2 | `way/765619679` | Red terrace stands as drawn (Esri World Imagery, newest at capture, 2026); Ladies Hostel Block-2 at (-78,-142) (Google Maps listing, 2026-12-26); Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II (Environmental clearance filing of the SSN Trust, 2021) |  |
 | Ladies Hostel Block 3 | `way/765619678` | Red terrace stands as drawn (Esri World Imagery, newest at capture, 2026); Ladies Hostel Block-3 at (-48,-155) and Block 3 at (-38,-155) (Google Maps listing, 2026-12-26); Ground floor and three above, listed for every ladies' hostel and for Boys Hostel II (Environmental clearance filing of the SSN Trust, 2021) |  |
-| Main Canteen | `way/765619686` | L-shaped roof with a six-sided light well (Esri World Imagery Wayback, 2026); Building "SSN College of Engineering Canteen" at (-162,-121), with Sindoori The Cafe (open) and Main Canteen listed inside (Google Maps listing, 2026-12-26); MC, on the east side next to the ladies hostel (Student, 2026-12-26) |  |
+| Main Canteen | `way/765619686` | The north wing steps back twice on its east side; a working yard and a blue sheet roof behind; a white slatted strip along the front (Satellite picture sent by a student, 2026-12-27); L-shaped roof with a six-sided light well (Esri World Imagery Wayback, 2026); Building "SSN College of Engineering Canteen" at (-162,-121), with Sindoori The Cafe (open) and Main Canteen listed inside (Google Maps listing, 2026-12-26); MC, on the east side next to the ladies hostel (Student, 2026-12-26) |  |
 | Mechanical Engineering | `way/765612840` | Roof as drawn (Esri World Imagery Wayback, 2026); Mechanical Engineering, on the plan or in the tables (Site plan and building tables filed by the college for environmental clearance, 2023) |  |
 | Mechanical Engineering | `way/765612841` | Roof and courts as drawn, about 2 m off (Esri World Imagery Wayback, 2026); node/5147015166 MECHANICAL BLOCK (OpenStreetMap, 2017-10-04); Mechanical Engineering at (-195,38) (Google Maps listing, 2026-12-26) |  |
 | Mini Auditorium | `way/765612838` | Pitched roof, white lean-to about 8 m wide along the east wall with racks on it (Esri World Imagery Wayback, 2025-07-31); Workshop block at (-265,119), on the link between the halves; Mini Auditorium at (-258,165) and (-256,122) (Google Maps listing, 2026-12-26); The hall beside the road as you come in is the mini auditorium; the other is something else (Student, 2026-12-26) |  |
@@ -81,7 +81,7 @@ Place, outline and roof come from satellite pictures and the name from a listing
 | School of Advanced Career Education | `way/765612857` | Its roof stands where it is drawn (Esri World Imagery Wayback, 2025-07-31); SSN School of Advanced Career Education at (690,-45) (Google Maps listing, 2026-12-26) |  |
 | Snow Cube | `orbit/snow-cube` | Small roof beside Rishabh (Esri World Imagery Wayback, 2026) |  |
 | Sports Block | `way/1435782881` | Pale roof with a grey terrace along the east side (Esri World Imagery Wayback, 2025-07-31); Building SPORTS BLOCK at (-477,-46) (Google Maps listing, 2026-12-26) |  |
-| Sports Complex | `way/1435782880` | White roof 48 m wide with a glazed strip to the south and a stepped east side (Esri World Imagery Wayback, 2025-07-31); Sports Complex - Shiv Nadar University Chennai at (-197,-118) (Google Maps listing, 2026-12-26) |  |
+| Sports Complex | `way/1435782880` | White roof 46 m wide, a flat strip 14 m deep along the south, a round white lattice at the north wall (Satellite picture sent by a student, 2026-12-27); White roof 48 m wide with a glazed strip to the south and a stepped east side (Esri World Imagery Wayback, 2025-07-31); Sports Complex - Shiv Nadar University Chennai at (-197,-118) (Google Maps listing, 2026-12-26) |  |
 | Sports Store | `detected/b5977c39-476c` | Grey roof, its east half under trees (Esri World Imagery Wayback, 2025-07-31); Sports Store, on the plan or in the tables (Site plan and building tables filed by the college for environmental clearance, 2023) |  |
 | Staff Quarters | `detected/171cf7e0-db70` | A stepped flat roof, one of a pair, within about 5 m of our outline (Esri World Imagery Wayback, 2025-07-31); Staff Quarters - Sri Sivasubramaniya Nadar College of Engineering at (628,-244), in the middle of the group (Google Maps listing, 2026-12-26) |  |
 | Staff Quarters | `detected/1ec452a6-44bc` | A stepped flat roof, one of a pair, within about 5 m of our outline (Esri World Imagery Wayback, 2025-07-31); Staff Quarters - Sri Sivasubramaniya Nadar College of Engineering at (628,-244), in the middle of the group (Google Maps listing, 2026-12-26) |  |
@@ -124,6 +124,7 @@ The roof is plainly there in dated pictures. The front is an estimate.
 | Unnamed: east end of the UG Mess | `detected/f4a3bda6-5773` | Small roofs joined to the mess (Esri World Imagery Wayback, 2025-07-31) |  |
 | Unnamed: end hall of the CSE block, joined to it by a short neck | `detected/b02e3119-5e89` | Roof with solar panels, 13 by 10 m (Esri World Imagery Wayback, 2025-02-27 and 2026); Nilavan at (129,117) (Google Maps listing, 2026-12-26) | Is the small hall at the south end of the CSE block, where Nilavan is listed, used for anything else? |
 | Unnamed: end hall of the IT block, joined to it by a short neck | `detected/113c896f-5fb2` | Roof with solar panels, 12 by 10 m (Esri World Imagery Wayback, 2025-02-27 and 2026) | What is the small hall at the south end of the IT block used for? |
+| Unnamed: flat-roofed strip along the south of the sports hall | `orbit/sports-annexe` | Flat grey roof 46 by 14 m with a white parapet, lower than the hall (Satellite picture sent by a student, 2026-12-27) | What is in the flat-roofed strip along the south of the Sports Complex, and has it two floors? |
 | Unnamed: food stall | `stall/by-snow-cube` | A tiny pale roof beside Snow Cube (Esri World Imagery Wayback, 2026-06-30); The stall is part of Snow Cube, looks towards Rishabh and has a snacks showcase facing east (Student, in conversation, 2026-12-26) | Does the stall by Snow Cube have a name of its own? |
 | Unnamed: food stall | `stall/juice-coffee` | One of the shops in the row with Fresh Crush: a yellow post and a board (Google Maps photograph, 2026-10-14) | What is the shop next to Fresh Crush called? |
 | Unnamed: hall beside Gents Hostel 9 | `orbit/south-block-hall` | Low roof about 50 m by 16 m (Esri World Imagery Wayback, 2026-12-17) |  |
@@ -139,6 +140,7 @@ The roof is plainly there in dated pictures. The front is an estimate.
 | Unnamed: plain block | `way/765612854` | Outline as mapped (OpenStreetMap, 2026-12-16) | None: it stays plain and unnamed on purpose. Is anything on its outside wrong? |
 | Unnamed: plain block | `way/765619666` | Outline as mapped (OpenStreetMap, 2026-12-16) | None: it stays plain and unnamed on purpose. Is anything on its outside wrong? |
 | Unnamed: service rooms south of the grey-roofed hall | `detected/17542236-0254` | Flat grey roofs joined to the hall (Esri World Imagery, newest at capture, 2026) |  |
+| Unnamed: small block under a blue sheet, behind the canteen | `shed/canteen-store` | Blue sheet roof 6.5 by 4 m at the south end of a working yard (Satellite picture sent by a student, 2026-12-27) | What is the blue-roofed shed behind the Main Canteen used for? |
 | Unnamed: small block with a dark middle to its roof | `shed/gate-tank` | Pale rim round a dark square on the roof; no tanks can be seen on it (Esri World Imagery Wayback, 2022-06-08); Same block (Esri World Imagery Wayback, 2023-06-13); Same block, blurred (Esri World Imagery Wayback, 2025-02-27); Same block; a wall or narrow lane runs past its east side (Esri World Imagery Wayback, 2025-07-31) | What is the small block with the dark roof middle, about 25 m south of the car park? |
 | Unnamed: small flat-roofed room | `orbit/ladies-store` | Pale flat roof 11 m by 6 m (Esri World Imagery, newest at capture, 2026) |  |
 | Unnamed: small red-roofed building | `way/765619664` | Red roof 14 m square (Esri World Imagery Wayback, 2025-07-31) |  |

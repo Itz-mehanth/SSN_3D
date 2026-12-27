@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const root = new URL('../../', import.meta.url), json = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 
 test('hostel walls, gates and entry checks, and the plants that run the campus, are not mapped', () => {
-  const kept = ['data/campus/boundaries.json', 'data/campus/utilities.json', 'data/campus/places.json', 'data/campus/amenities.json', 'data/campus/orbit-survey.json', 'data/campus/building-register/hostels.json', 'data/campus/building-register/north-east.json', 'data/campus/building-register/west-centre.json', 'apps/web/public/world/phase-1/world.json', 'apps/web/public/world/phase-1/campus.json']
+  const kept = ['data/campus/boundaries.json', 'data/campus/utilities.json', 'data/campus/places.json', 'data/campus/amenities.json', 'data/campus/canteen-and-courts.json', 'data/campus/orbit-survey.json', 'data/campus/building-register/hostels.json', 'data/campus/building-register/north-east.json', 'data/campus/building-register/west-centre.json', 'apps/web/public/world/phase-1/world.json', 'apps/web/public/world/phase-1/campus.json']
   for (const path of kept) assert.doesNotMatch(readFileSync(new URL(path, root), 'utf8'), /biometric|finger|warden|sewage treatment|substation|"(ladies|gents|gents-office)\/|power-plant|electric-yard|water-works/i, path)
   const { leftOut } = json('data/campus/world-extras.json'), { buildings } = json('apps/web/public/world/phase-1/world.json')
   assert.deepEqual(buildings.filter((b) => leftOut.includes(b.id)).map((b) => b.id), [])
