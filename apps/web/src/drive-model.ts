@@ -4,6 +4,8 @@ export interface DriveRoad {
   id: string
   lines: Point[][]
   widthM?: number
+  /** A pale slab walk that a vehicle may use, but where none is left standing. */
+  slab?: boolean
 }
 
 export interface DriveState {
@@ -116,6 +118,7 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
   let best = Infinity
   let spawn: DriveState | undefined
   for (const road of roads) {
+    if (road.slab) continue
     const maxOffset = road.widthM ? Math.max(0, road.widthM / 2 - 1.2) : 0
     const laterals = [0]
     for (const step of [2.3, 4.0, 5.6]) {

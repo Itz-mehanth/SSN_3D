@@ -892,7 +892,7 @@ if (landscape.cdcPergola) {
 }
 const roadGround = polygonClipping.difference([roadLand], ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines, widthM }) => ({
-  id, widthM, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
+  id, widthM, ...(slabRoads.ids.includes(id) && { slab: true }), lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 

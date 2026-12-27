@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { arriveNear, driveStarts, findDriveSpawn, makeDriveArea, makeRideHeight, stepDrive } from '../../apps/web/src/drive-model.ts'
 
@@ -87,4 +88,11 @@ test('on a divided road a car faces the way traffic runs on its side', () => {
     assert.equal(Math.sign(spawn.z), Math.sign(z))
     assert.equal(Math.round(Math.sin(spawn.yaw)), way)
   }
+})
+
+test('no vehicle is left standing on a slab walk, such as the one past Rishabhs and the Metro Cafe', async () => {
+  const campus = JSON.parse(await readFile(new URL('../../apps/web/public/world/phase-1/campus.json', import.meta.url), 'utf8')), slabs = campus.driveRoads.filter((r) => r.slab)
+  assert.equal(new Set(slabs.map((r) => r.id)).size, 3)
+  const beside = ([x, z], lines) => Math.min(...lines.flatMap((l) => l.slice(1).map(([bx, bz], i) => { const [ax, az] = l[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z) })))
+  for (const { name, position } of campus.places) for (const { x, z } of [findDriveSpawn(campus.driveRoads, position, () => true)]) assert.ok(beside([x, z], slabs.flatMap((r) => r.lines)) > 2.4, `${name}: a car on the walk at ${x.toFixed(0)}, ${z.toFixed(0)}`)
 })

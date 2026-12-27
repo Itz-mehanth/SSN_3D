@@ -301,3 +301,7 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 - On a seat the body plays the calm standing movement. Before, a crouch started again every 0.4 s and threw the head about 30 cm.
 - Long skirts and coats fold over the lap, and the camera glides instead of jumping when something passes behind it.
 - This holds for the chairs of the cafe, the food court and the store, and for the benches in the park and at the clock tower. Guarded by `shops.test.mjs`. Not checked with a second online player.
+
+## Cars and the slab walks (27 December 2026)
+
+- The three pale slab walks past the Metro Cafe, Rishabhs and Snow Cube count as roads, so a visitor's own car used to be left standing on them. Now it waits on the nearest real road, about 80 m from the cafe. The walks can still be driven on. Guarded by `drive.test.mjs`.
