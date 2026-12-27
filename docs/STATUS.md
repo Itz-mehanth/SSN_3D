@@ -286,3 +286,10 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 - Ladies' hostels and Gents 2 now have four floors, as the 2021 filing lists them.
 - Seats, small lamps, bins, washing lines, notice boards and the guard's cabin between the hostels are guesses; none is seen in a picture.
 - Filing and model still differ, and need a look before changing: ECE (filing 2 floors, drawn 3), PG mess (2, drawn 1), CSE building of 2018 (4, the annexe is drawn with 3).
+
+## Place names on the first screen
+
+- A name is hidden while a building stands between it and the camera. A building never hides its own name. Trees do not hide names. The rule is in `apps/web/src/sight.ts`.
+- Rishabhs and Ashwins are listed under Landmarks as well as Food: a place in `data/campus/places.json` may name further groups in `also`.
+- A marker and the list may shorten a name ("Fountain", "CDC", "Temple"), but only to part of the full name or its initials, never to another name: `short` in `places.json`. A name gives way when it would cover a nearer one.
+- The two auditoriums read "Main Auditorium" and "Mini Auditorium". Guarded by `pins.test.mjs`.

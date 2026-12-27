@@ -1,19 +1,23 @@
 import { timeNames, times, type Lighting } from './world/clock'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { Place } from './campus-scene'
+import { behindWalls, othersThan, type Wall } from './sight'
 import { DevelopmentTag, SourceLink } from './notice'
 import { moment } from './analytics'
 import { copyText, hasShareSheet, home, openShareSheet } from './share'
 
-export type Pin = Place & { short: string; group: string }
+export type Pin = Place & { short: string; group: string; /** Other groups that list this place too. */ also?: string[] }
+export const inGroup = (place: Pin, group: string) => place.group === group || Boolean(place.also?.includes(group))
 const heights: Record<string, number> = { 'clock-tower': 27, 'main-entrance': 15, 'vinayakar-temple': 7.8, 'water-fountain': 7, 'metro-cafe': 6, 'orbit/snow-cube': 5, 'detected/1062b44d-06cb': 7, 'stall/fresh-crush': 6, 'stall/chai-truck': 6, 'cse-parking': 4, 'shed/gate-long-shed': 5, 'stall/pr-canteen': 6, 'rakki-cinemas': 19, wonderla: 82 }
 
 /** Projects place names into DOM labels; the elements are written directly, never through React state. */
-export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObject<HTMLDivElement | null>; onSelect: (place: Pin) => void }) {
+export function Pins({ places, walls, host, onSelect }: { places: Pin[]; walls?: Wall[]; host: RefObject<HTMLDivElement | null>; onSelect: (place: Pin) => void }) {
   const { camera, size } = useThree()
   const nodes = useRef<HTMLButtonElement[]>([])
+  const sizes = useRef<[number, number][]>([])
+  const others = useMemo(() => places.map(({ position }) => othersThan(position, walls ?? [])), [places, walls])
   const select = useRef(onSelect)
   select.current = onSelect
   useEffect(() => {
@@ -28,22 +32,25 @@ export function Pins({ places, host, onSelect }: { places: Pin[]; host: RefObjec
       root.append(button)
       return button
     })
+    // Measured once: names differ in width.
+    sizes.current = nodes.current.map((n) => [n.offsetWidth, n.offsetHeight])
     return () => { nodes.current.forEach((n) => n.remove()); nodes.current = [] }
   }, [places, host])
   useFrame(() => {
-    const kept: [number, number][] = []
-    places.map((place, i) => ({ place, node: nodes.current[i], distance: Math.hypot(place.position[0] - camera.position.x, place.position[1] - camera.position.z) }))
+    const kept: [number, number, number, number][] = []
+    places.map((place, i) => ({ place, node: nodes.current[i], box: sizes.current[i], others: others[i], distance: Math.hypot(place.position[0] - camera.position.x, place.position[1] - camera.position.z) }))
       .sort((a, b) => a.distance - b.distance)
-      .forEach(({ place, node, distance }) => {
+      .forEach(({ place, node, box, others, distance }) => {
         if (!node) return
-        point.set(place.position[0], heights[place.id] ?? 16, place.position[1]).project(camera)
+        const tip: [number, number, number] = [place.position[0], heights[place.id] ?? 16, place.position[1]]
+        point.set(...tip).project(camera)
         const x = (point.x + 1) / 2 * size.width, y = (1 - point.y) / 2 * size.height
-        const clash = kept.some(([kx, ky]) => Math.abs(kx - x) < 92 && Math.abs(ky - y) < 34)
-        const visible = point.z < 1 && x > 40 && x < size.width - 40 && y > 70 && y < size.height - 150 && distance < (place.group === 'near' ? 3600 : 1300) && !clash
+        const [wide, high] = box, clash = kept.some(([kx, ky, kw, kh]) => Math.abs(kx - x) < (kw + wide) / 2 + 6 && y - high < ky + 6 && ky - kh < y + 6)
+        const visible = point.z < 1 && x > wide / 2 && x < size.width - wide / 2 && y > 70 && y < size.height - 150 && distance < (place.group === 'near' ? 3600 : 1300) && !clash && !behindWalls(camera.position.toArray(), tip, others)
         node.style.opacity = visible ? '1' : '0'
         node.style.pointerEvents = visible ? 'auto' : 'none'
         node.tabIndex = visible ? 0 : -1
-        if (visible) { kept.push([x, y]); node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)` }
+        if (visible) { kept.push([x, y, wide, high]); node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)` }
       })
   })
   return null
@@ -102,7 +109,7 @@ export function Landing({ places, groups, group, onGroup, focus, lighting, overv
         <nav aria-label="Places">
           <button type="button" className="landing-step" aria-label="Previous place" onClick={() => step(at < 0 ? 0 : -1)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6" /></svg></button>
           <div className="landing-places" ref={strip}>
-            {places.filter((p) => p.group === group).map((place) => <button key={place.id} type="button" aria-pressed={place.id === focus?.id} onClick={() => onSelect(place)}>{place.short}</button>)}
+            {places.filter((p) => inGroup(p, group)).map((place) => <button key={place.id} type="button" aria-pressed={place.id === focus?.id} onClick={() => onSelect(place)}>{place.short}</button>)}
           </div>
           <button type="button" className="landing-step" aria-label="Next place" onClick={() => step(1)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6" /></svg></button>
           <button type="button" className="landing-overview" aria-pressed={overview} onClick={onOverview}>{overview ? 'Back to centre' : 'Whole campus'}</button>

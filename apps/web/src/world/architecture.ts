@@ -211,6 +211,13 @@ export function cap(mesher: Mesher, polygon: Polygon, y: number, color: V3, surf
 /** Which way a tiled slope looks: up, and out over its eave. */
 const slope = (eave: P2, crest: P2, rise: number): V3 => { const x = eave[0] - crest[0], z = eave[1] - crest[1], l = Math.hypot(x, z) || 1, y = l / Math.max(0.3, rise), k = Math.hypot(1, y); return [x / l / k, y / k, z / l / k] }
 
+const storeyOf = ({ heightM, floors, style }: Pick<StyledBuilding, 'heightM' | 'floors' | 'style'>) => heightM ? heightM / floors : style === 'hostel' ? 3.25 : style === 'tile' ? 3.2 : style === 'sports' ? 4.4 : style === 'admin' ? 4.2 : 3.75
+/** How high a building's walls reach, without what stands on its roof. */
+export function wallsReach(given: StyledBuilding) {
+  const hostel = hostelOf(given.id), floors = hostel?.floors ?? given.floors
+  return 0.17 + floors * storeyOf({ ...given, floors, style: hostel ? 'hostel' : given.style })
+}
+
 /** The nearest point of any road or path, wherever along it that falls. */
 export function nearestAccess(x: number, z: number, lines: P2[][]): P2 {
   let best: P2 = [x, z + 1], least = Infinity
@@ -393,8 +400,7 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
   const hostel = hostelOf(given.id), building: StyledBuilding = hostel ? { ...given, style: 'hostel', floors: hostel.floors ?? given.floors, roof: hostel.roof ?? given.roof, name: undefined } : given
   const random = randomFrom(building.id)
   const b = new Builder(solid, glass, random, simple); b.paved = paved ?? null
-  const { style, floors } = building
-  const storey = building.heightM ? building.heightM / floors : style === 'hostel' ? 3.25 : style === 'tile' ? 3.2 : style === 'sports' ? 4.4 : style === 'admin' ? 4.2 : 3.75
+  const { style, floors } = building, storey = storeyOf(building)
   const height = storey * floors
   if (style === 'auditorium') return raiseAuditorium(building, b, signs)
   // One draw is kept for the shade so that every window sequence stays as it was.

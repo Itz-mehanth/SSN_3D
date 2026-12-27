@@ -1,16 +1,16 @@
 {
-  "note": "Every place a visitor can pick. Names come from OpenStreetMap, the college site and students. `at` is used only where no mapped outline or landmark carries the id.",
+  "note": "Every place a visitor can pick. Names come from OpenStreetMap, the college site and students. `at` is used only where no mapped outline or landmark carries the id. `short` is what the marker and the list show: the full name, part of it or its initials, never another name. The two auditoriums always say which they are. `also` names further groups that list the place.",
   "groups": [
     { "id": "main", "name": "Landmarks", "places": [
-      {"id":"main-entrance","short":"Main gate"},
-      {"id":"node/5147015167","short":"Auditorium"},
+      {"id":"main-entrance","short":"Main entrance"},
+      {"id":"node/5147015167","short":"Main Auditorium"},
       {"id":"clock-tower","short":"Clock tower"},
       {"id":"water-fountain","short":"Fountain"},
       {"id":"central-library","short":"Library"},
       {"id":"way/1435780748","short":"CDC","name":"Career Development Centre"},
       {"id":"node/5147015165","short":"Admin"},
       {"id":"open-air-theatre","short":"Open-air theatre","name":"Open-air Theatre","at":[192,88]},
-      {"id":"way/765612838","short":"Mini auditorium","name":"Mini Auditorium"},
+      {"id":"way/765612838","short":"Mini Auditorium","name":"Mini Auditorium"},
         {"id":"way/765619670","short":"Drivers' shed","name":"Drivers' Shed"},
         {"id":"detected/ef6760d5-a303","short":"Waiting hall","name":"Parents' Waiting Hall"},
       {"id":"well/physics-west","short":"Well 1","name":"Well 1","at":[-323.2,208.9]},
@@ -18,8 +18,8 @@
       {"id":"well/west","short":"Well 3","name":"Well 3","at":[-573.5,63.4]},
       {"id":"bus-bay","short":"Bus bay","name":"Bus Bay","at":[794,-50]},
       {"id":"vinayakar-temple","short":"Temple"},
-      {"id":"gate-parking","short":"Gate parking","name":"Car and Two-wheeler Parking","at":[824,-2]},
-      {"id":"cse-parking","short":"CSE parking","name":"SSN College Car Parking","at":[158,30]}
+      {"id":"gate-parking","short":"Gate parking","name":"Gate Parking","at":[824,-2]},
+      {"id":"cse-parking","short":"College parking","name":"SSN College Car Parking","at":[158,30]}
     ] },
     { "id": "study", "name": "Departments", "places": [
       {"id":"way/1435780741","short":"CSE","name":"Computer Science and Engineering"},
@@ -46,12 +46,12 @@
     ] },
     { "id": "food", "name": "Food", "places": [
       {"id":"metro-cafe","short":"Metro Cafe"},
-      {"id":"detected/1062b44d-06cb","short":"Rishabh","name":"Rishabh Food Court"},
+      {"id":"detected/1062b44d-06cb","short":"Rishabhs","name":"Rishabhs","also":["main"]},
       {"id":"orbit/snow-cube","short":"Snow Cube","name":"Snow Cube"},
       {"id":"way/1435780745","short":"UG mess","name":"UG Mess"},
       {"id":"way/1435780749","short":"PG mess","name":"PG Mess"},
       {"id":"way/765619686","short":"MC","name":"Main Canteen (MC)"},
-      {"id":"detected/9311d0e8-b5dc","short":"Ashwin's","name":"Ashwin's, Ladies Hostel 4"},
+      {"id":"detected/9311d0e8-b5dc","short":"Ashwins","name":"Ashwins","also":["main"]},
       {"id":"stall/chai-truck","short":"Chai truck","name":"Chai Truck","at":[27.3,18.6]},
       {"id":"stall/nilavan","short":"Nilavan's","name":"Nilavan's","at":[399.2,140.8]},
       {"id":"stall/pr-canteen","short":"PR canteen","name":"PR Canteen","at":[98.5,328.5]},

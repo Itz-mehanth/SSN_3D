@@ -18,7 +18,7 @@ import { live } from './life/live'
 import { savedRide, saveRide, type RideId } from './rides'
 import { splashReady, splashStep } from './splash'
 import './hud.css'
-import { Landing, Pins } from './landing'
+import { Landing, Pins, inGroup } from './landing'
 import { worldObstacles } from './world/world'
 import { moment, watchPlay } from './analytics'
 import { alwaysFilming, Filming, KeepsakeCard, PhotoCapture, type Filmed, type Keepsake } from './keepsake'
@@ -291,7 +291,7 @@ export function CampusApp() {
   const pins = data?.places ?? noPlaces
   const [group, setGroup] = useState<string>()
   const shownGroup = group ?? pins.find((p) => p.id === selected)?.group ?? 'main'
-  const shownPins = useMemo(() => view === 'landscape' ? pins.filter((p) => p.group === shownGroup || p.id === selected) : pins, [pins, view, shownGroup, selected])
+  const shownPins = useMemo(() => view === 'landscape' ? pins.filter((p) => inGroup(p, shownGroup) || p.id === selected) : pins, [pins, view, shownGroup, selected])
   const driving = view === 'drive'
   const nearbyBuilding=useMemo(()=>{
     if(!driving||!drive.position||!data)return undefined
@@ -673,7 +673,7 @@ export function CampusApp() {
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
                   onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
-                {!driving && worldReady && !photoMode && !building && <Pins places={shownPins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setGroup(place.group);setView('landscape')}}/>}
+                {!driving && worldReady && !photoMode && !building && <Pins places={shownPins} walls={data?.walls} host={pinHost} onSelect={(place)=>{setSelected(place.id);setGroup(inGroup(place,shownGroup)?shownGroup:place.group);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} place={nearbyBuilding?.place.name??'SSN campus'} onDone={setKeepsake} onError={setPhotoError}/>
                 {driving && canRecord() && <Filming press={clipPress} keep={alwaysFilming(effectiveQuality)} place={nearbyBuilding?.place.name??'SSN campus'} onState={setFilmed} onDone={setKeepsake} onError={onClipError}/>}
                 {showPerformance && <PerformanceMonitor continuous onReport={setMetrics}/>}

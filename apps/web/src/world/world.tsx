@@ -15,7 +15,7 @@ import type { Scene } from 'three'
 import { mirrorUniforms, overWater, PuddleMirror } from './puddles'
 import { architectureMaterial, asphaltMaterial, glassMaterial, marshMaterial, courtMaterial, pavingMaterial, shoulderMaterial, terrainMaterial, townMaterial, waterMaterial, yardMaterial, type GroundShared } from './materials'
 import { Mesher, Surf, rgb } from './mesher'
-import { nearestAccess, raise, randomFrom, type P2, type Polygon, type Sign, type StyledBuilding } from './architecture'
+import { nearestAccess, raise, wallsReach, randomFrom, type P2, type Polygon, type Sign, type StyledBuilding } from './architecture'
 import { auditoriumGarden } from './auditorium'
 import { fountainWalk, walkEnd } from './fountain-walk'
 import * as landmarks from './landmarks'
@@ -134,7 +134,7 @@ function streetPlan(data: CampusData, { world, forest }: Pick<Assets, 'world' | 
 }
 
 /** Everything the generated world adds that a visitor should not walk or drive through. */
-export async function worldObstacles(data: CampusData): Promise<{ solid: Polygon[]; trunks: P2[]; roofs: { ring: P2[]; top: number }[]; grounds: P2[][]; fittings: Fittings }> {
+export async function worldObstacles(data: CampusData): Promise<{ solid: Polygon[]; trunks: P2[]; roofs: { ring: P2[]; top: number }[]; walls: { ring: P2[]; top: number }[]; grounds: P2[][]; fittings: Fittings }> {
   const { world, forest } = await loadWorld(compactAssets())
   const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n)))
   const trunks: P2[] = []
@@ -145,12 +145,14 @@ export async function worldObstacles(data: CampusData): Promise<{ solid: Polygon
   const box = (x0: number, x1: number, z0: number, z1: number): Polygon => [[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]]
   // Tall enough to clear the parapets, tanks and sloping roofs that stand on each block.
   const roofs = world.buildings.map((b) => ({ ring: b.polygons[0][0] as P2[], top: b.floors * 4 + 3 }))
+  const library = data.scenicSpots.find((s) => s.id === 'central-library')?.position as P2 | undefined
+  const walls = [...world.buildings, ...library ? landmarks.libraryParts(library) : []].map((b) => ({ ring: b.polygons[0][0] as P2[], top: wallsReach(b) }))
   roofs.push({ ring: world.theatre.stage, top: theatre.canopyTop + 1 })
   const court = world.buildings.find((b) => b.style === 'food')
-  const fittings = furnish({ cafe: data.scenicSpots.find((s) => s.id === 'metro-cafe')?.position as P2 | undefined, court: court?.polygons[0][0] as P2[] | undefined, store: world.amenities.shopfronts[0], benches: world.amenities.towerBenches?.at, parkBenches: world.amenities.gentsNine.benches, tower: data.scenicSpots.find((s) => s.id === 'clock-tower')?.position as P2 | undefined, library: data.scenicSpots.find((s) => s.id === 'central-library')?.position as P2 | undefined })
+  const fittings = furnish({ cafe: data.scenicSpots.find((s) => s.id === 'metro-cafe')?.position as P2 | undefined, court: court?.polygons[0][0] as P2[] | undefined, store: world.amenities.shopfronts[0], benches: world.amenities.towerBenches?.at, parkBenches: world.amenities.gentsNine.benches, tower: data.scenicSpots.find((s) => s.id === 'clock-tower')?.position as P2 | undefined, library })
   const walks = walkSolids(walkData as unknown as WalkFittings)
   fittings.solids.push(...walks.solids); fittings.floors.push(...walks.floors)
-  return { fittings, trunks, roofs, grounds: world.boundaries.grounds ?? [], solid: [...world.amenities.sites.flatMap((s) => construction.siteSolids(s)) as Polygon[], ...boundaries.boundarySolids(world.boundaries) as Polygon[], ...theatre.theatreSolids(world.theatre) as Polygon[], ...shops.shopSolids(world.amenities.flagGround) as Polygon[], ...management.managementSolids() as Polygon[], ...amenities.amenitySolids(world.amenities) as Polygon[], ...utilities.utilitySolids(world.utilities) as Polygon[], ...construction.worksSolids(world.amenities.construction) as Polygon[], ...world.buildings.filter((b) => b.estimated).flatMap((b) => world.amenities.shopfronts.some((s) => s.id === b.id) ? [shops.shopRoom(b.polygons[0][0] as P2[])] : b.polygons), [world.theatre.stage], ...landmarks.coachPlaces(world.busBay).map(({ x, z, yaw }) => gateWorks.turned([x, z], yaw, 5.7, 1.4)), ...data.scenicSpots.filter((s) => s.id === 'main-entrance').flatMap((s) => gateWorks.gateSolids(world.amenities, s.position as P2, s.model.yaw)),
+  return { fittings, trunks, roofs, walls, grounds: world.boundaries.grounds ?? [], solid: [...world.amenities.sites.flatMap((s) => construction.siteSolids(s)) as Polygon[], ...boundaries.boundarySolids(world.boundaries) as Polygon[], ...theatre.theatreSolids(world.theatre) as Polygon[], ...shops.shopSolids(world.amenities.flagGround) as Polygon[], ...management.managementSolids() as Polygon[], ...amenities.amenitySolids(world.amenities) as Polygon[], ...utilities.utilitySolids(world.utilities) as Polygon[], ...construction.worksSolids(world.amenities.construction) as Polygon[], ...world.buildings.filter((b) => b.estimated).flatMap((b) => world.amenities.shopfronts.some((s) => s.id === b.id) ? [shops.shopRoom(b.polygons[0][0] as P2[])] : b.polygons), [world.theatre.stage], ...landmarks.coachPlaces(world.busBay).map(({ x, z, yaw }) => gateWorks.turned([x, z], yaw, 5.7, 1.4)), ...data.scenicSpots.filter((s) => s.id === 'main-entrance').flatMap((s) => gateWorks.gateSolids(world.amenities, s.position as P2, s.model.yaw)),
     ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2)), ...furniture.solidPosts(streetPlan(data, { world, forest }).pieces), ...data.scenicSpots.filter((s) => s.id === 'clock-tower').flatMap((s) => landmarks.towerSolids(s.position as P2) as Polygon[])] }
 }
 /** Phones get the 1K foliage atlas whatever the tier. */

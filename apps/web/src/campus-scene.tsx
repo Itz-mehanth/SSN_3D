@@ -56,7 +56,7 @@ export interface CampusData {
   landscape: LandscapeData
   driveRoads: DriveRoad[]
   /** Filled in when the generated world loads: extra structures and every tree trunk. */
-  places: (Place & { short: string; group: string })[]
+  places: (Place & { short: string; group: string; also?: string[] })[]
   placeGroups: { id: string; name: string }[]
   solid?: Polygon[]
   /** Seats, tables and shopkeepers at the food places. */
@@ -64,6 +64,8 @@ export interface CampusData {
   trunks?: Point[]
   /** How high the drone must be to pass over each building, in metres. */
   roofs?: { ring: Point[]; top: number }[]
+  /** How high each building's walls reach. A place name behind them is hidden. */
+  walls?: { ring: Point[]; top: number }[]
   /** Land inside a compound wall but outside the mapped campus edge. */
   grounds?: Point[][]
   dividedRoad?: { median: Polygon[]; verge: Polygon[]; sidewalk: Polygon[]; /** The part of the sidewalk that is brick; the rest is the lid of the drain. */ brick?: Polygon[]; trees: Point[] }
