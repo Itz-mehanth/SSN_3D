@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { wallsReach } from '../../apps/web/src/world/architecture.ts'
-import { libraryParts } from '../../apps/web/src/world/landmarks.ts'
+import { libraryParts, towerShaft } from '../../apps/web/src/world/landmarks.ts'
 import { behindWalls, othersThan } from '../../apps/web/src/sight.ts'
 
 const json = async (file) => JSON.parse(await readFile(new URL(`../../apps/web/public/world/phase-1/${file}`, import.meta.url), 'utf8'))
@@ -45,4 +45,10 @@ test('a marker may shorten the name of a place, but never calls it something els
   assert.equal(place('water-fountain').short, 'Fountain'); assert.equal(place('way/1435780748').short, 'CDC'); assert.equal(place('vinayakar-temple').short, 'Temple')
   const landing = await readFile(new URL('../../apps/web/src/landing.tsx', import.meta.url), 'utf8')
   assert.match(landing, /button\.textContent = place\.short/); assert.match(landing, /<h1>\{focus \? focus\.name/); assert.match(landing, /onSelect\(place\)\}>\{place\.short\}</)
+})
+
+test('the clock tower hides the names behind it, but not its own or those beside it', () => {
+  const at = campus.scenicSpots.find((s) => s.id === 'clock-tower').position, tower = [towerShaft(at)], eye = [at[0] + 60, 14, at[1]]
+  assert.ok(behindWalls(eye, [at[0] - 80, 8, at[1]], tower)); assert.ok(!behindWalls(eye, [at[0] - 80, 8, at[1] + 20], tower))
+  assert.equal(othersThan(at, tower).length, 0, 'the tower hides its own name')
 })

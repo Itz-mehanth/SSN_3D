@@ -125,6 +125,9 @@ export const slabs = ([x, z]: P2) => [0, 1, 2, 3].map((k) => {
   return { p: (o: number, y: number, v: number): V3 => [x + c * o - s * v, plazaTop + y, z + s * o + c * v], n: (o: number, y: number, v: number): V3 => [c * o - s * v, y, s * o + c * v], yaw: -a }
 })
 
+/** The upright part of the shaft from above and how high it reaches: what a name standing behind it is hidden by. */
+export const towerShaft = (at: P2) => ({ ring: slabs(at).flatMap(({ p }) => [-1, 1].map((side): P2 => { const [x, , z] = p(face, 0, side * wide / 2); return [x, z] })), top: plazaTop + shaft })
+
 export function clockTower([x, z]: P2, sink: Sink, low = false) {
   const { solid, beds } = sink
   solid.ring(x, z, base, plazaRadius, walkRadius, 0, TAU, walkTile, Surf.paving)

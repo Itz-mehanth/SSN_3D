@@ -13,7 +13,7 @@ export interface Bed { species: 'hedge' | 'bougainvillea' | 'flower' | 'croton' 
 /** `paint` takes what lies flat on a road, drawn so that the road never covers it. */
 export interface Sink { solid: Mesher; glass: Mesher; signs: Sign[]; beds: Bed[]; paint?: Mesher }
 
-export { clockTower, plazaHeight, plazaRadius, towerSolids, towerWalls, walkRadius, walkTile } from './clock-tower.ts'
+export { clockTower, plazaHeight, plazaRadius, towerShaft, towerSolids, towerWalls, walkRadius, walkTile } from './clock-tower.ts'
 export { vinayakarTemple } from './vinayakar-temple.ts'
 export { cafeLamps, courtLamps, foodCourt, kiosk, metroCafe } from './food-places.ts'
 

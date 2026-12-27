@@ -147,6 +147,7 @@ export async function worldObstacles(data: CampusData): Promise<{ solid: Polygon
   const roofs = world.buildings.map((b) => ({ ring: b.polygons[0][0] as P2[], top: b.floors * 4 + 3 }))
   const library = data.scenicSpots.find((s) => s.id === 'central-library')?.position as P2 | undefined
   const walls = [...world.buildings, ...library ? landmarks.libraryParts(library) : []].map((b) => ({ ring: b.polygons[0][0] as P2[], top: wallsReach(b) }))
+  for (const spot of data.scenicSpots) if (spot.id === 'clock-tower') walls.push(landmarks.towerShaft(spot.position as P2))
   roofs.push({ ring: world.theatre.stage, top: theatre.canopyTop + 1 })
   const court = world.buildings.find((b) => b.style === 'food')
   const fittings = furnish({ cafe: data.scenicSpots.find((s) => s.id === 'metro-cafe')?.position as P2 | undefined, court: court?.polygons[0][0] as P2[] | undefined, store: world.amenities.shopfronts[0], benches: world.amenities.towerBenches?.at, parkBenches: world.amenities.gentsNine.benches, tower: data.scenicSpots.find((s) => s.id === 'clock-tower')?.position as P2 | undefined, library })
