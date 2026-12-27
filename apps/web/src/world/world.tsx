@@ -35,6 +35,8 @@ import * as amenities from './amenities'
 import { boardFace } from './boards'
 import { walkFittings, walkSolids, type WalkFittings } from './walk-fittings'
 import walkData from '../../../../data/campus/walk-fittings.json'
+import { drawFronts, type Fronts } from './fronts'
+import frontData from '../../../../data/campus/fronts.json'
 import * as management from './management.ts'
 import * as boundaries from './boundaries'
 import * as gateWorks from './gate-works'
@@ -416,6 +418,8 @@ export class CampusWorld extends Group {
     { const { garden, benches } = extra.gentsNine; gentsNine.garden(garden, sinkAt(garden.at), low); hostelPark.seats(benches, sinkAt(garden.at), low) }
     amenities.hexagon(extra.hexagon, sinkAt(extra.hexagon.at))
     walkFittings(walkData as unknown as WalkFittings, sinkAt)
+    const joints = new Mesher(), jointMaterial = own(architectureMaterial(this.shared)); Object.assign(jointMaterial, { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -28 })
+    drawFronts(frontData as unknown as Fronts, sinkAt, joints); add(joints.build(), jointMaterial, { order: -3 })
     for (const board of (walkData as unknown as WalkFittings).boards) {
       const map = own(boardFace(board, { ring: data.boundary.ring, roads: world.roads, paths: world.paths, lake: world.lake, buildings: world.buildings, places: data.scenicSpots }, board.shows !== 'map' ? 512 : low ? 1024 : 2048))
       const face = new PlaneGeometry(board.width, board.height).rotateY(board.yaw).translate(board.at[0], 0.17 + board.low + 0.03 + board.height / 2, board.at[1])

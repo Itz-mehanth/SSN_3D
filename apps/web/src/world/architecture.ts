@@ -240,21 +240,10 @@ function footing(b: Builder, w: Wall, ground: number) {
 }
 
 /**
- * The way into the Administration Block. The project's owner, 2026-12-26: it is at the round tiles, set slightly inside the building. The picture of 2026-06-30 shows those tiles at the
- * south-east corner and the roof running on above them, so the corner is cut away under the roof. How deep, the pillar and the doors are estimates.
+ * The way into the Administration Block. The project's owner, 2026-12-26: it is at the round tiles, set slightly inside the building. Photographs a contributor supplied on the same day
+ * show the rest: a wide roof on paired columns, black steps round a planted corner, and an arched glass door in the wall behind them. The corner of the roof and the two ends of that wall:
  */
-export const adminEntrance = { building: 'way/765612844', corner: [-65.331, 66.597] as P2, north: [-65.41, 62] as P2, west: [-69.9, 66.68] as P2, clear: 3.1 }
-function recess({ solid }: Builder, height: number, parapet: number, paint: V3, name: string, signs: Sign[]) {
-  const { corner: c, north: a, west: d, clear } = adminEntrance, low = 0.17 + clear, top = 0.17 + height, high = top + parapet, at = ([x, z]: P2, y: number): V3 => [x, y, z]
-  solid.quad(at(a, low), at(c, low), at(c, high), at(a, high), paint, Surf.plaster, [1, 0, 0]); solid.quad(at(c, low), at(d, low), at(d, high), at(c, high), paint, Surf.plaster, [0, 0, 1])
-  solid.tri(at(a, top), at(c, top), at(d, top), roofTone, Surf.roof, true); solid.quad(at(a, low), at(c, low), at(d, low), at(d, low), paint, Surf.plaster, [0, -1, 0], [0.7, 0.8, 0.7, 0.7])
-  for (const [p, q, n] of [[a, c, [-1, 0]], [c, d, [0, -1]]] as [P2, P2, P2][]) {
-    const inner = ([x, z]: P2): P2 => [x + n[0] * 0.22, z + n[1] * 0.22]
-    solid.quad(at(inner(p), top), at(inner(q), top), at(inner(q), high), at(inner(p), high), paint, Surf.plaster, [n[0], 0, n[1]]); solid.quad(at(p, high), at(q, high), at(inner(q), high), at(inner(p), high), slab, Surf.concrete, [0, 1, 0])
-  }
-  solid.box(c[0] - 0.36, 0.1, c[1] - 0.36, 0.42, low - 0.1, 0.42, paint, Surf.plaster)
-  signs.push({ text: name, position: [c[0] + 0.06, top + 0.42, c[1] - 6.4], yaw: Math.PI / 2, width: 9, height: 0.62, color: '#1e2a44' })
-}
+export const adminEntrance = { building: 'way/765612844', corner: [-65.3, 66.6] as P2, north: [-72.2, 57.6] as P2, west: [-74.6, 61.6] as P2 }
 
 /** Which bays a tall doorway takes, on the buildings that have one: Shiv Nadar University and the hostels. */
 function portalOf(style: string, look: string | null, floors: number, bays: number, name?: string) {
@@ -385,11 +374,87 @@ function tiled(b: Builder, eave: P2[], outer: P2[], top: number, tone = clay) {
 const longest = (list: Wall[]) => list.reduce((a, b) => b.length > a.length ? b : a)
 
 const crowned = new Set(['relation/19682650', 'relation/19682649'])
+/** A roof on columns, wider than the walls under it. */
+export interface Shelter {
+  /** The outer edge of the roof, how far above the ground its underside is, and the height of its raised edge. */
+  roof: P2[]; under: number; parapet: number
+  /** Upper rooms that stand out over the ground floor but stay behind the edge of the roof. */
+  rooms?: { ring: P2[]; under: number }[]
+  /** Rows of dark glass, laid on the wall nearest to the line `from`-`to`. */
+  glazing: { from: P2; to: P2; low: number; high: number; count: number; gap: number; bars: number; door?: boolean; arch?: boolean }[]
+  columns: { at: P2[]; size: number; round?: boolean; under?: number }[]
+  /** A grey stripe round the edge of the roof, a brown lip under it and a dark ceiling. */
+  striped?: boolean
+  /** Raised letters on a wall under the roof. */
+  badge?: { at: P2; text: string; y: number; height: number }
+  name?: { at: P2; lines: string[]; y: number; height: number; color?: string }
+}
+/**
+ * A building whose roof stands out over its walls, on columns, so people can walk in under the edge.
+ * `polygons` holds the walls at the ground. Everything above them follows the edge of the roof.
+ */
+function shelterOver(building: StyledBuilding, { roof, under, parapet, rooms = [], glazing, columns, striped, badge, name }: Shelter, top: number, b: Builder, signs: Sign[], paint: V3) {
+  const { solid } = b, ground = 0.17, close = (ring: P2[]) => orient([...ring, ring[0]], true)
+  const edge = close(roof), base = ground + under, high = top + parapet
+  const soffit = (ring: P2[], y: number) => {
+    const points = ring.slice(0, -1)
+    for (const [i, j, k] of ShapeUtils.triangulateShape(points.map(([x, z]) => new Vector2(x, z)), [])) solid.quad([points[i][0], y, points[i][1]], [points[j][0], y, points[j][1]], [points[k][0], y, points[k][1]], [points[i][0], y, points[i][1]], striped ? rgb('#77707a') : paint, Surf.concrete, [0, -1, 0], [0.74, 0.74, 0.74, 0.74])
+  }
+  const low = building.polygons.flatMap((polygon) => walls(polygon)), raised = rooms.map(({ ring, under: from }) => ({ from, ring: close(ring), list: walls([close(ring)]) })), rim = walls([edge])
+  for (const w of low) b.panel(w, 0, w.length, ground, base, 0, paint, Surf.concrete, [0.84, 0.84, 1, 1])
+  for (const { from, ring, list } of raised) { soffit(ring, ground + from); for (const w of list) b.panel(w, 0, w.length, ground + from, base, 0, paint, Surf.concrete) }
+  soffit(edge, base)
+  for (const w of rim) {
+    b.panel(w, 0, w.length, base, high, 0, paint, Surf.concrete)
+    if (striped) { b.panel(w, 0, w.length, top - 0.02, top + 0.16, 0.02, rgb('#74838f'), Surf.concrete); b.block(w, 0, w.length, base - 0.02, base + 0.1, 0, 0.05, rgb('#8d6257')) }
+    solid.quad(b.at(w, 0, top, -0.24), b.at(w, w.length, top, -0.24), b.at(w, w.length, high, -0.24), b.at(w, 0, high, -0.24), paint, Surf.concrete, [-w.n[0], 0, -w.n[1]], [0.7, 0.7, 1, 1])
+    solid.quad(b.at(w, 0, high, 0), b.at(w, w.length, high, 0), b.at(w, w.length, high, -0.26), b.at(w, 0, high, -0.26), paint, Surf.concrete, [0, 1, 0])
+  }
+  for (const { from, to, low: y0, high: y1, count, gap, bars, door, arch } of glazing) {
+    const mx = (from[0] + to[0]) / 2, mz = (from[1] + to[1]) / 2
+    // Glass above the underside of the roof is on its edge; above a raised room's, on that room; otherwise at the ground.
+    const list = y0 >= under ? rim : [...low, ...raised.filter((r) => y0 >= r.from).flatMap((r) => r.list)]
+    const along = (w: Wall, [x, z]: P2) => (x - w.a[0]) * w.u[0] + (z - w.a[1]) * w.u[1]
+    const away = (w: Wall) => { const t = Math.max(0, Math.min(w.length, along(w, [mx, mz]))); return Math.hypot(w.a[0] + w.u[0] * t - mx, w.a[1] + w.u[1] * t - mz) }
+    const w = list.reduce((p, q) => away(q) < away(p) ? q : p), [s0, s1] = [along(w, from), along(w, to)].sort((p, q) => p - q).map((s) => Math.max(0.05, Math.min(w.length - 0.05, s)))
+    const wide = (s1 - s0 - gap * (count - 1)) / count, a = ground + y0, z = ground + y1
+    for (let i = 0; i < count; i++) {
+      const x = s0 + i * (wide + gap), bar = 0.05
+      if (arch) {
+        // A flat arch over straight sides, cut into narrow strips.
+        const spring = a + (z - a) * 0.66, strips = b.simple ? 12 : 24, rise = (t: number) => spring + (z - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2))
+        for (let k = 0; k < strips; k++) { const l = x + wide * k / strips, r = x + wide * (k + 1) / strips, yl = rise(k / strips), yr = rise((k + 1) / strips), n: V3 = [w.n[0], 0, w.n[1]]
+            b.glass.quad(b.at(w, l, a, 0.03), b.at(w, r, a, 0.03), b.at(w, r, yr, 0.03), b.at(w, l, yl, 0.03), glassTone, 90 as SurfId, n, [1, 1, 1, 1], [0.1, 0, 0.2, 0.3])
+            solid.quad(b.at(w, l, yl - 0.05, 0.05), b.at(w, r, yr - 0.05, 0.05), b.at(w, r, yr + 0.05, 0.05), b.at(w, l, yl + 0.05, 0.05), dark, Surf.metal, n) }
+        for (const t of [0, 0.27, 0.5, 0.73, 1]) b.panel(w, x + t * wide - 0.04, x + t * wide + 0.04, a, Math.max(spring, rise(t)), 0.05, dark, Surf.metal)
+        b.panel(w, x, x + wide, spring - 0.04, spring + 0.04, 0.05, dark, Surf.metal)
+        continue
+      }
+      b.pane(w, x, x + wide, a, z, 0.03, glassTone)
+      for (let k = 0; k <= bars; k++) { const at = x + (wide - bar) * k / bars; b.panel(w, at, at + bar, a, z, 0.05, dark, Surf.metal) }
+      for (const y of [a, a + (z - a) * 0.68, z - bar]) b.panel(w, x, x + wide, y, y + bar, 0.05, dark, Surf.metal)
+      if (door) { const m = x + wide / 2; for (const e of [-0.95, -0.03, 0.89]) b.panel(w, m + e, m + e + 0.07, a, a + (z - a) * 0.68, 0.06, dark, Surf.metal); for (const e of [-0.16, 0.12]) b.block(w, m + e, m + e + 0.04, a + 0.8, a + 1.35, 0.06, 0.13, steel, Surf.metal) }
+    }
+  }
+  for (const { at, size, round, under: to = under } of columns) for (const [x, z] of at) {
+    if (round) { solid.cylinder(x, ground, z, size / 2, size / 2, to, b.simple ? 10 : 18, striped ? rgb('#aaa8a2') : paint, Surf.concrete, false); if (striped) solid.cylinder(x, ground + to - 0.09, z, size / 2 + 0.04, size / 2 + 0.08, 0.09, b.simple ? 10 : 18, rgb('#aaa8a2'), Surf.concrete, false) }
+    else solid.box(x, ground, z, size, to, size, paint, Surf.concrete)
+  }
+  const lettering = (list: Wall[], at: P2, lines: string[], y: number, tall: number, color: string) => {
+    const wall = list.reduce((p, q) => { const far = (w: Wall) => { const t = Math.max(0, Math.min(w.length, (at[0] - w.a[0]) * w.u[0] + (at[1] - w.a[1]) * w.u[1])); return Math.hypot(w.a[0] + w.u[0] * t - at[0], w.a[1] + w.u[1] * t - at[1]) }; return far(q) < far(p) ? q : p })
+    const s = (at[0] - wall.a[0]) * wall.u[0] + (at[1] - wall.a[1]) * wall.u[1]
+    lines.forEach((text, i) => signs.push({ text, position: b.at(wall, s, ground + y - i * tall * 1.3, 0.07), yaw: Math.atan2(wall.n[0], wall.n[1]), width: text.length * tall * 0.66, height: tall, color }))
+  }
+  if (name) lettering(rim, name.at, name.lines, name.y, name.height, name.color ?? '#1e2a44')
+  if (badge) lettering(low, badge.at, [badge.text], badge.y, badge.height, '#22335e')
+  return edge
+}
+
 /**
  * Raises one footprint into a finished building. Every wall is divided into structural bays
  * so window rhythm, not texture stretching, carries the scale.
  */
-export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs: Sign[], facing: (w: Wall) => number, simple = false, paved?: (x: number, z: number) => boolean) {
+export function raise(given: StyledBuilding & { shelter?: Shelter }, solid: Mesher, glass: Mesher, signs: Sign[], facing: (w: Wall) => number, simple = false, paved?: (x: number, z: number) => boolean) {
   const hostel = hostelOf(given.id), building: StyledBuilding = hostel ? { ...given, style: 'hostel', floors: hostel.floors ?? given.floors, roof: hostel.roof ?? given.roof, name: undefined } : given
   const random = randomFrom(building.id)
   const b = new Builder(solid, glass, random, simple); b.paved = paved ?? null
@@ -404,13 +469,19 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
   if (style === 'tank') return openTank(building, b)
   const ground = 0.17, look = style === 'academic' ? lookOf(building.id, floors) : null
 
+  if (given.shelter) {
+    const edge = shelterOver(building, given.shelter, ground + height, b, signs, paint)
+    cap(solid, [tidy(edge)], ground + height + 0.02, terrace, Surf.roof)
+    if (building.roofwork) { const along = longest(walls([edge])).u; drawRoofwork(solid, building.roofwork, ground + height + 0.02, Math.atan2(-along[1], along[0]), paint, simple) }
+    return ground + height
+  }
   const lists = building.polygons.map(walls), doorways = hostel ? placeDoors(hostel, lists.flat()) : null
   if (given.id === 'relation/19682616') { coveredWay(solid, simple); if (simple) signs.push({ text: 'GENTS HOSTEL - 1', position: [(link.west + link.east) / 2, link.height + 0.31, link.north - 0.03], yaw: Math.PI, width: 7.4, height: 0.5, color: gents }) }
   for (const [index, polygon] of building.polygons.entries()) {
     const list = lists[index]
     if (!list.length) continue
-    const main = longest(list), cut = given.id === adminEntrance.building ? list.find((w) => w.outer && w.n[0] > 0.5 && w.n[1] > 0.5) : undefined
-    const front = cut ?? list.filter((w) => w.outer && w.length > Math.min(9, main.length * 0.45)).sort((p, q) => facing(q) - facing(p))[0] ?? main
+    const main = longest(list)
+    const front = list.filter((w) => w.outer && w.length > Math.min(9, main.length * 0.45)).sort((p, q) => facing(q) - facing(p))[0] ?? main
     const top = ground + height
     // The Career Development Centre: its projecting western wall is glass, the wall set back beside it carries the name.
     const westward = style === 'cdc' ? list.filter((w) => w.outer && w.n[0] < -0.75 && w.length > 5).sort((p, q) => p.a[0] - q.a[0]) : []
@@ -425,7 +496,7 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
       const step = w.length / bays
       // Plinth, parapet and the coping line every flat-roofed block shares.
       b.block(w, -0.05, w.length + 0.05, ground - 0.15, ground + 0.42, 0, 0.07, grey, Surf.concrete)
-      if (parapet && w !== cut) {
+      if (parapet) {
         const lip = look === 'block' ? granite : hostel ? white : slab
         b.washed(w, 0, w.length, top, top + parapet, 0, paint)
         b.washed(w, 0, w.length, top, top + parapet, -0.22, paint, true)
@@ -583,7 +654,6 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
       }
       if (way?.text && door) signs.push({ text: way.text, position: b.at(w, (door.from + door.to) / 2 * step, ground + door.floors * storey - 0.42, 0.63), yaw: Math.atan2(w.n[0], w.n[1]), width: Math.min((door.to - door.from) * step - 0.5, way.text.length * 0.42), height: 0.62, color: way.color ?? gents })
       if (hostel?.pergola && w.outer && w.n[0] > 0.9 && w.length > 6) pergola(b, w, top + parapet - 0.42)
-      if (w === cut) recess(b, height, parapet, paint, building.name ?? '', signs)
       else if (isFront && building.name && polygon === building.polygons[0]) {
         const width = Math.min(w.length * 0.72, building.name.length * 0.62)
         const y = style === 'hall' ? ground + height * 0.72 : style === 'cdc' ? top + 0.75 : door ? ground + door.floors * storey - (door.floors === floors ? 1.0 : 0.25) : floors > 1 ? ground + storey + (look === 'classic' ? 0.32 : 0.36) : top + 0.45

@@ -19,7 +19,7 @@ const survey = await read('data/campus/orbit-survey.json'), amenities = await re
 const osm = await read('data/campus/osm-snapshot.json')
 const locality = await read('data/campus/locality.json')
 const { roofs } = await read('data/campus/roofs.json')
-const utilities = await read('data/campus/utilities.json')
+const utilities = await read('data/campus/utilities.json'), fronts = await read('data/campus/fronts.json')
 const out = join(root, 'apps/web/public/world/phase-1')
 await mkdir(out, { recursive: true })
 
@@ -123,8 +123,13 @@ for (const [id, { floors, heightM, stilt, wing }] of Object.entries(papers.build
   const polygon = b.polygons[wing.polygon], annexe = { ...b, id: wing.id, name: undefined, floors: wing.floors, heightM: undefined, polygons: [polygon], roofwork: roofs[wing.id] }
   b.polygons = b.polygons.filter((q) => q !== polygon); styled.push(annexe)
 }
+// A roof on columns: the outline is the edge of the roof, and people walk up to the walls set back under it.
+for (const [id, { walls, ...shelter }] of Object.entries(fronts.shelters)) {
+  const b = styled.find((q) => q.id === id); assert.ok(b, `${id} has a front but is not drawn`)
+  Object.assign(b, { shelter, polygons: [[close(walls)]] })
+}
 // A paved inner court counts as built on: nothing grows there.
-const allFootprints = [...styled.flatMap((b) => b.polygons), ...survey.buildings.filter((b) => b.pavedCourt).flatMap((b) => b.holes.map((h) => [close(h)]))]
+const allFootprints = [...styled.flatMap((b) => b.shelter ? [[close(b.shelter.roof)]] : b.polygons), ...survey.buildings.filter((b) => b.pavedCourt).flatMap((b) => b.holes.map((h) => [close(h)]))]
 
 // ---------------------------------------------------------------- surroundings from OpenStreetMap
 const theatreLawn = close(survey.theatre.lawn)
@@ -179,7 +184,7 @@ function crowded(x, z, crown, factor) {
   return false
 }
 const bySpecies = { 'Clipped shrub': 'hedge', 'Rain tree': 'rain', Tamarind: 'rain', 'Yanai Gundumoni': 'neem', Neem: 'neem', Othiyan: 'neem', Thespesia: 'pungan', Pungan: 'pungan', Lagerstroemia: 'bougainvillea', Plumeria: 'pungan', Tabebuia: 'peltophorum', Peltophorum: 'peltophorum', Gulmohar: 'gulmohar', Spathodea: 'pungan', Alstonia: 'alstonia', 'Areca palm': 'areca', 'Fishtail palm': 'coconut', 'Washingtonia palm': 'fan', 'Phoenix dactylifera': 'date', Cycas: 'cycad' }
-const foodYards = [survey.foodYard.front, survey.foodYard.cafe, ...survey.foodYard.soil, ...extras.soil.filter(([p]) => p[0] > 700), ...amenities.soil, ...amenities.yards.map(({ ring }) => ring), ...amenities.open].map(close)
+const foodYards = [survey.foodYard.front, survey.foodYard.cafe, ...survey.foodYard.soil, ...extras.soil.filter(([p]) => p[0] > 700), ...amenities.soil, ...amenities.yards.map(({ ring }) => ring), ...amenities.open, ...fronts.terraces.map(({ ring }) => ring)].map(close)
 const glade = close(JSON.parse(await readFile(join(root, 'data/campus/park-landscape.json'), 'utf8')).glade)
 const tower = scenic('clock-tower'), fountain = scenic('water-fountain'), temple = scenic('vinayakar-temple')
 // Narrow footpath connecting main road north edge to the temple east entrance (2-person width, estimated).
