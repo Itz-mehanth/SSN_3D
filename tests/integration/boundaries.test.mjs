@@ -62,9 +62,9 @@ test('the_school_of_law_is_two_storeys_in_front_and_four_behind', () => {
   const floors = (id) => world.buildings.find((b) => b.id === id).floors
   assert.equal(floors('detected/b6e5042a-b200'), 2); assert.equal(floors('orbit/law-main'), 4)
 })
-test('academic_block_1_is_the_south_one_and_block_2_the_north_one', () => {
+test('academic_block_1_is_the_south_one_and_block_3_the_north_one', () => {
   const name = (id) => world.buildings.find((b) => b.id === id).name
-  assert.equal(name('way/1435782882'), 'ACADEMIC BLOCK 1'); assert.equal(name('estimate/snu-twin'), 'ACADEMIC BLOCK 2')
+  assert.equal(name('way/1435782882'), 'ACADEMIC BLOCK 1'); assert.equal(name('estimate/snu-twin'), 'ACADEMIC BLOCK 3')
   assert.ok(places.groups.flatMap((g) => g.places).some((p) => p.id === 'estimate/snu-twin'))
 })
 test('the_two_long_blocks_stand_on_their_roofs: moved together, with a walk to each door, and chemical engineering is named', () => {

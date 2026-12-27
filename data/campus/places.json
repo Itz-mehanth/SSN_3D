@@ -39,9 +39,9 @@
       {"id":"way/765612835","short":"Physics lab","name":"Chemistry and Physics Laboratory"},
       {"id":"way/765612836","short":"Incubation","name":"Incubation Centre"},
       {"id":"way/765612839","short":"Civil block","name":"Civil Block"},
-      {"id":"way/1435785701","short":"SNU Block 3","name":"Shiv Nadar University, Academic Block 3 (Humanities)"},
-      {"id":"way/1435782882","short":"SNU Block 1","name":"Shiv Nadar University, Academic Block 1"},
-      {"id":"estimate/snu-twin","short":"SNU Block 2","name":"Shiv Nadar University, Academic Block 2","at":[-380,-48]},
+      {"id":"way/1435782882","short":"AB1","name":"Academic Block 1, Shiv Nadar University","also":["main"]},
+      {"id":"way/1435785701","short":"AB2","name":"Academic Block 2 (Humanities), Shiv Nadar University","also":["main"]},
+      {"id":"estimate/snu-twin","short":"AB3","name":"Academic Block 3, Shiv Nadar University","at":[-380,-48],"also":["main"]},
       {"id":"way/765612857","short":"Career Education","name":"School of Advanced Career Education"}
     ] },
     { "id": "food", "name": "Food", "places": [

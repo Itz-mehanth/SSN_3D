@@ -317,9 +317,14 @@
     {
       "id": "estimate/snu-twin",
       "drawn": true,
-      "name": "Shiv Nadar University, Academic Block 2",
+      "name": "Shiv Nadar University, Academic Block 3",
       "kind": "second university academic block, four floors",
       "evidence": [
+        {
+          "what": "This, the northern block, is called AB3, Academic Block 3",
+          "source": "Student, in conversation",
+          "date": "2026-12-27"
+        },
         {
           "what": "Roof as drawn, within 3 m",
           "source": "Esri World Imagery Wayback",
@@ -343,7 +348,7 @@
       ],
       "certainty": "proven",
       "action": "keep",
-      "note": "No third university block was found in any picture, listing or page."
+      "note": "The architects' page calls a block of ground and three floors Academic Block 2, which fits this one; the student's names are followed."
     },
     {
       "id": "detected/0886a2ae-e80f",
@@ -365,9 +370,14 @@
     {
       "id": "way/1435785701",
       "drawn": true,
-      "name": "Shiv Nadar University, Academic Block 3 (Humanities)",
+      "name": "Shiv Nadar University, Academic Block 2 (Humanities)",
       "kind": "academic block, three floors, solar roof",
       "evidence": [
+        {
+          "what": "This small block south-east of the other two is called AB2, Academic Block 2",
+          "source": "Student, in conversation",
+          "date": "2026-12-27"
+        },
         {
           "what": "Stepped roof with two skylights and solar panels",
           "source": "Esri World Imagery Wayback",
@@ -386,7 +396,7 @@
       ],
       "certainty": "likely",
       "action": "reshape",
-      "note": "The project owner, 2026-12-26: thinks it serves as Block 3 of Shiv Nadar nowadays. Two names are listed on one roof. Was drawn 6 m too far north-west."
+      "note": "The project owner, 2026-12-26, thought it serves as Block 3; a student corrected this to Block 2 on 2026-12-27. Two names are listed on one roof. Was drawn 6 m too far north-west."
     },
     {
       "id": "detected/5475ece7-775e",
