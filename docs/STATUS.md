@@ -293,3 +293,11 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 - Rishabhs and Ashwins are listed under Landmarks as well as Food: a place in `data/campus/places.json` may name further groups in `also`.
 - A marker and the list may shorten a name ("Fountain", "CDC", "Temple"), but only to part of the full name or its initials, never to another name: `short` in `places.json`. A name gives way when it would cover a nearer one.
 - The two auditoriums read "Main Auditorium" and "Mini Auditorium". Guarded by `pins.test.mjs`.
+
+## Sitting down (27 December 2026)
+
+- People walk round to clear ground beside a chair, turn and then sit, and get up the same way. Before, they slid straight through the chair and its table in 0.45 s.
+- Moving stands people up, but only a new push does: the one that walked them to the chair has to be let go first.
+- On a seat the body plays the calm standing movement. Before, a crouch started again every 0.4 s and threw the head about 30 cm.
+- Long skirts and coats fold over the lap, and the camera glides instead of jumping when something passes behind it.
+- This holds for the chairs of the cafe, the food court and the store, and for the benches in the park and at the clock tower. Guarded by `shops.test.mjs`. Not checked with a second online player.

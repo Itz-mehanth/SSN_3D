@@ -5,8 +5,8 @@ import { benchBoxes, benchPlaces, type Bench } from './gents-nine.ts'
 import { libraryPlinths } from './landmarks.ts'
 import { cafeChairs, cafeSolids, courtSolids } from './food-places.ts'
 
-/** Somewhere to sit: the middle of the seat, how high it is, and the way a sitter faces. */
-export interface Seat { x: number; y: number; z: number; yaw: number }
+/** Somewhere to sit: the middle of the seat, how high it is, and the way a sitter faces. A backless one can be sat on from either side. */
+export interface Seat { x: number; y: number; z: number; yaw: number; backless?: boolean }
 export interface Keeper { name: string; voice: string; x: number; z: number; yaw: number; color: string }
 export interface Fittings { solids: P2[][][]; seats: Seat[]; floors: { height: number; polygons: P2[][][] }[]; staff: Keeper[] }
 interface Places { cafe?: P2; court?: P2[]; store?: { ring: P2[]; yaw: number }; benches?: BenchSpot[]; parkBenches?: Bench[]; tower?: P2; library?: P2 }

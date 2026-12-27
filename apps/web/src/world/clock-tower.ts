@@ -86,8 +86,8 @@ const ringRuns = ringOpenings.map(([, end], i) => {
   return { from, to, line: [...bend(from, -1).reverse(), ...run, ...bend(to, 1)] }
 })
 export const ringSolids = (at: P2): P2[][][] => ringRuns.map(({ line }) => { const ring = [...beside(line, seatHalf), ...beside(line, -seatHalf).reverse()].map(([x, z]): P2 => [x + at[0], z + at[1]]); return [[...ring, ring[0]]] })
-/** Places to sit, looking in at the tower. */
-export const ringSeats = (at: P2) => ringRuns.flatMap(({ from, to }) => { const n = Math.floor((to - from) * seatMiddle / 1.5); return Array.from({ length: n }, (_, k) => { const a = from + (to - from) * (k + 0.5) / n, [x, z] = on(seatMiddle, a); return { x: x + at[0], y: ringSeat.top, z: z + at[1], yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) } }) })
+/** Places to sit, looking in at the tower. Someone who comes from outside the ring sits looking out. */
+export const ringSeats = (at: P2) => ringRuns.flatMap(({ from, to }) => { const n = Math.floor((to - from) * seatMiddle / 1.5); return Array.from({ length: n }, (_, k) => { const a = from + (to - from) * (k + 0.5) / n, [x, z] = on(seatMiddle, a); return { x: x + at[0], y: ringSeat.top, z: z + at[1], yaw: Math.atan2(-Math.cos(a), -Math.sin(a)), backless: true } }) })
 
 /** Four floodlights stand at the corners of the pool, one between each pair of legs. */
 export const floods = [0, 1, 2, 3].map((k) => { const a = towerTurn + (k + 0.5) * Math.PI / 2; return { x: Math.cos(a) * 8.1, y: plazaTop + 0.62, z: Math.sin(a) * 8.1, a } })

@@ -138,6 +138,8 @@ function RemotePlayerItem({
   const bikeState = useRef<RideableState[]>([])
   const [bike, setBike] = useState<RideableKind | null>(null)
   const fists = useRef(createCombatState())
+  /** How far they have sat down, from 0 to 1. */
+  const settled = useRef(0)
   const swung = useRef<number | undefined>(undefined)
   const heard = useRef<number | undefined>(undefined)
   const carGroupRef = useRef<Group | null>(null)
@@ -187,11 +189,12 @@ function RemotePlayerItem({
     } else {
       const now = performance.now(), b = target.bike, felt = (now - (remote.hurtAt ?? -1e9)) / 1000
       poseRef.current = { x: current.x, y: current.y, z: current.z, yaw: current.yaw, speed: b ? 0 : current.speed, airborne: target.airborne, seated: target.seated, emote: remote.activeEmote }
+      settled.current = target.seated && !b ? Math.min(1, settled.current + delta / 0.4) : 0
       if (b) {
         bikeState.current[0] = { ...makeRideable(b.id, current), occupied: true, lean: b.lean, steer: b.steer, wheelAngle: ((bikeState.current[0]?.wheelAngle ?? 0) + current.speed * delta / rideableProfiles[b.id].wheelRadius) % (Math.PI * 2), crankAngle: b.crank, suspensionHeight: current.y }
         poseRef.current.ride = { id: b.id, lean: b.lean, steer: b.steer, crank: b.crank, blend: 1 }
       } else if (target.seated) {
-        Object.assign(poseRef.current, { speed: 0, emote: null, ride: { id: 'chair', lean: 0, steer: 0, crank: 0, blend: 1 } })
+        Object.assign(poseRef.current, { speed: 0, emote: null, ride: { id: 'chair', lean: 0, steer: 0, crank: 0, blend: settled.current * settled.current * (3 - 2 * settled.current) } })
       } else if (target.down) {
         const { tilt, lift } = tumble((now - (remote.downAt ?? now - 1000)) / 1000, true)
         Object.assign(poseRef.current, { reactionTilt: tilt, y: current.y + lift, speed: 0 })

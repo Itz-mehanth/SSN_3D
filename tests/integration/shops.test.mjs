@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { before, test } from 'node:test'
 import { build } from 'vite'
-import { insideRing, makeWalkArea, stepWalk } from '../../apps/web/src/drive-model.ts'
+import { bodyClip, facingFrom, insideRing, makeWalkArea, stepToSeat, stepWalk, wantsUp, wayToSeat } from '../../apps/web/src/drive-model.ts'
+import { lap } from '../../apps/web/src/outfits.ts'
 import { furnish } from '../../apps/web/src/world/seating.ts'
 import { root } from '../../scripts/sculta.mjs'
 
@@ -13,7 +14,8 @@ before(async () => {
   ;[campus, world] = await Promise.all([read('campus.json'), read('world.json')])
   const cafe = campus.scenicSpots.find((s) => s.id === 'metro-cafe'), temple = campus.scenicSpots.find((s) => s.id === 'vinayakar-temple')
   const court = world.buildings.find((b) => b.style === 'food').polygons[0][0], [store] = world.amenities.shopfronts, benches = world.amenities.towerBenches.at
-  fittings = furnish({ cafe: cafe.position, court, store, benches })
+  const spot = (id) => campus.scenicSpots.find((s) => s.id === id).position
+  fittings = furnish({ cafe: cafe.position, court, store, benches, parkBenches: world.amenities.gentsNine.benches, tower: spot('clock-tower'), library: spot('central-library') })
   // The real drawing code, so the test sees exactly what visitors see.
   const load = async (file) => {
     const { output } = (await build({ configFile: false, logLevel: 'silent', build: { write: false, minify: false, lib: { entry: join(root, 'apps/web/src/world', file), formats: ['es'] } } }))[0]
@@ -56,8 +58,9 @@ test('walking at furniture from any side stops outside it', () => {
 })
 
 test('every seat can be reached and every shopkeeper can be greeted', () => {
-  // Six cafe tables with four chairs, and two places on each marble bench.
-  assert.equal(fittings.seats.length, 24 + world.amenities.towerBenches.at.length * 2)
+  // Six cafe tables with four chairs, and two places on each marble bench and each red bench. The rest is the slab round the tower's red walk.
+  const slab = fittings.seats.length - 24 - (world.amenities.towerBenches.at.length + world.amenities.gentsNine.benches.length) * 2
+  assert.ok(slab > 40, `${slab} places on the slab`)
   const reach = (x, z, r) => Array.from({ length: 36 }, (_, i) => i * Math.PI / 18).some((a) => walkFits(x + Math.sin(a) * r, z + Math.cos(a) * r))
   for (const seat of fittings.seats) assert.ok(reach(seat.x, seat.z, 0.9), `no way to the seat at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}`)
   assert.deepEqual(fittings.staff.map(({ name }) => name), ['Anna', 'Anna'])
@@ -96,4 +99,67 @@ test('every place where the crowd gathers is on the map', async () => {
   const known = new Set([...campus.scenicSpots, ...campus.landmarks, ...campus.geoEvidence.referencePoints, ...campus.places].map((p) => p.id))
   assert.ok(ids.length > 8)
   assert.deepEqual(ids.filter((id) => !known.has(id)), [])
+})
+
+test('walking up to a chair with the key still held does not throw people straight off it', () => {
+  const sat = { t: 0, rested: false }
+  assert.equal(wantsUp(sat, true), false)
+  sat.t = 1
+  assert.equal(wantsUp(sat, true), false, 'still the push that brought them here')
+  assert.equal(wantsUp(sat, false), false)
+  assert.equal(wantsUp(sat, true), true, 'a new push stands them up')
+  assert.equal(wantsUp({ t: 0, rested: true }, true), true, 'or stops them on the way to the chair')
+  assert.equal(wantsUp({ t: 0.5, rested: true }, true), false, 'but not halfway down')
+})
+
+test('people walk round to a chair or bench before they sit, from wherever they were standing', () => {
+  let tried = 0; const cramped = new Set()
+  for (const place of fittings.seats) for (let k = 0; k < 24; k++) {
+    const a = k * Math.PI / 12, from = { x: place.x + Math.sin(a) * 0.95, z: place.z + Math.cos(a) * 0.95 }, seat = facingFrom(place, from)
+    if (!walkFits(from.x, from.z)) continue
+    const way = wayToSeat(from, seat, walkFits), walker = { ...from, yaw: a + Math.PI, speed: 0 }, sat = { way, seat }
+    tried++
+    assert.ok(way.length, `no way round to the seat at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}`)
+    let steps = 0, last = walker.yaw
+    while (!stepToSeat(walker, sat, 1 / 60)) {
+      assert.ok(walkFits(walker.x, walker.z), 'walks through something on the way')
+      assert.ok(Math.abs(walker.yaw - last) < 0.25, 'turns in one jump'); last = walker.yaw
+      assert.ok(++steps < 240, 'takes over four seconds')
+    }
+    // Beside or in front of the seat rather than behind its back, and facing the way it does.
+    const dx = walker.x - seat.x, dz = walker.z - seat.z
+    assert.equal(walker.yaw, seat.yaw); assert.ok(Math.hypot(dx, dz) < 1.12)
+    if (dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw) < 0.2) cramped.add(place)
+  }
+  assert.ok(tried > 1500)
+  assert.ok(cramped.size <= 2, `${cramped.size} seats can only be reached from behind`)
+})
+
+test('a bench without a back is sat on from the side people come from, and a chair is not', () => {
+  const bench = { x: 0, z: 0, yaw: 0, backless: true }
+  assert.equal(facingFrom(bench, { x: 0.3, z: 0.7 }).yaw, 0); assert.equal(facingFrom(bench, { x: 0.3, z: -0.7 }).yaw, Math.PI)
+  assert.equal(facingFrom({ x: 0, z: 0, yaw: 0 }, { x: 0, z: -0.7 }).yaw, 0)
+})
+
+test('someone on a chair keeps a calm back, and a rider leans to the handlebar', () => {
+  assert.equal(bodyClip({ ride: { id: 'chair' }, seated: true, speed: 0 }, false, false), 'idle')
+  assert.equal(bodyClip({ ride: { id: 'chair' }, speed: 2 }, false, false), 'idle', 'already calm on the way down')
+  assert.equal(bodyClip({ ride: { id: 'bicycle' }, seated: true, speed: 0 }, false, false), 'crouch')
+  assert.equal(bodyClip({ seated: true, speed: 0 }, false, false), 'crouch')
+  assert.equal(bodyClip({ speed: 0 }, true, false), 'crouch')
+  assert.deepEqual([bodyClip({ airborne: true, speed: 3 }, false, true), bodyClip({ speed: 3 }, false, true), bodyClip({ speed: 1 }, false, false), bodyClip({ speed: 0 }, false, false)], ['jump', 'run', 'walk', 'idle'])
+})
+
+test('a long skirt or coat lies over the lap instead of hanging through the chair', () => {
+  // The cone the cloth is made from, waist at the top. The seat is about 23 cm below the waist and ends 13 cm in front of it.
+  const ring = Array.from({ length: 24 }, (_, i) => i * Math.PI / 12), standing = []
+  for (let d = 0; d <= 0.5; d += 0.05) for (const a of ring) standing.push(Math.sin(a) * (0.18 + d * 0.2), -d, Math.cos(a) * (0.155 + d * 0.2))
+  const seated = lap(standing)
+  assert.equal(seated.length, standing.length)
+  for (let i = 0; i < seated.length; i += 3) {
+    assert.ok(Number.isFinite(seated[i] + seated[i + 1] + seated[i + 2]))
+    if (seated[i + 2] < 0.05) assert.ok(seated[i + 1] > -0.27, `cloth ${(-seated[i + 1]).toFixed(2)} m down, inside the seat`)
+  }
+  const hem = seated.slice(-72).filter((_, i) => i % 3 === 2)
+  assert.ok(Math.min(...hem) > 0.13, `the hem hangs ${Math.min(...hem).toFixed(2)} m out, inside the edge of the seat`)
 })

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { useFrame, useThree } from '@react-three/fiber'
 import { aimBeam } from './world/night'
 import { Group, PerspectiveCamera, Vector3, Raycaster, type Object3D } from 'three'
-import { arriveNear, driveStarts, findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, type WalkState, type DriveState } from './drive-model'
+import { arriveNear, driveStarts, facingFrom, findDriveSpawn, insideRing, makeDriveArea, makeRideHeight, stepDrive, makeWalkArea, stepWalk, stepToSeat, wantsUp, wayToSeat, type WalkState, type DriveState } from './drive-model'
 import { beginPunch, createCombatState, punchTargets, stepCombat } from './combat-model'
 import { DOWN_S, pushShare, tumble } from './multiplayer/clash'
 import { RideableModel } from './rideable-models'
@@ -195,8 +195,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const walkHeading = useRef(0)
   const walked = useRef(0)
   const jump = useRef<JumpState>({height:0,velocity:0,held:false})
-  /** Sitting down, sitting, or getting up: `t` runs from 0 on foot to 1 on the seat. */
-  const sitting = useRef<{ seat: Seat; stand: { x: number; z: number; yaw: number }; t: number; leaving: boolean; x: number; z: number } | null>(null)
+  /** Walking round to a chair, sitting down, sitting, or getting up: `t` runs from 0 on foot beside it to 1 on the seat. */
+  const sitting = useRef<{ seat: Seat; way: [number, number][]; stand: { x: number; z: number; yaw: number }; t: number; leaving: boolean; rested: boolean; x: number; z: number } | null>(null)
   const drone = useRef<DroneState | null>(null)
   /** Where the drone is filmed from. The walking camera moves the real one towards the pilot every frame, so flight keeps its own place. */
   const chase = useRef<Vector3 | null>(null)
@@ -511,14 +511,15 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       }
       return best
     }
+    const clearGround = (x: number, z: number) => walkFits(x, z) && outsideVehicles(x, z)
     const standUp = () => {
       const s = sitting.current
       if (!s || s.leaving) return
-      const free = (x: number, z: number) => walkFits(x, z) && outsideVehicles(x, z)
-      // Back to where they came from, or the nearest clear ground if something is there now.
-      if (!free(s.stand.x, s.stand.z)) for (let i = 0; i < 60; i++) {
+      if (!s.t) { sitting.current = null; return }
+      // Back beside the chair, or the nearest clear ground if something is there now.
+      if (!clearGround(s.stand.x, s.stand.z)) for (let i = 0; i < 60; i++) {
         const a = i * 2.4, r = 0.6 + i * 0.04, x = s.seat.x + Math.sin(a) * r, z = s.seat.z + Math.cos(a) * r
-        if (free(x, z)) { s.stand = { ...s.stand, x, z }; break }
+        if (clearGround(x, z)) { s.stand = { ...s.stand, x, z }; break }
       }
       s.leaving = true
     }
@@ -568,7 +569,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       if (fall.current?.down) { /* Flat on the ground. */ }
       else if (host.current) climbOut()
       else if (sitting.current) standUp()
-      else if (chair) { const { x, z, yaw } = walker.current; sitting.current = { seat: chair, stand: { x, z, yaw }, t: 0, leaving: false, x, z } }
+      else if (chair) { const { x, z, yaw } = walker.current, seat = facingFrom(chair, { x, z }); sitting.current = { seat, way: wayToSeat({ x, z }, seat, clearGround), stand: { x, z, yaw }, t: 0, leaving: false, rested: false, x, z } }
       else if (lift && (!own || lift.distance + rides.hatch.width / 2 <= Math.hypot(walker.current.x - own.pose.x, walker.current.z - own.pose.z))) climbIn(lift.id)
       else if (transition.current) {
         // Ignore repeated interaction during a door sequence.
@@ -670,12 +671,15 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       const w = walker.current
       const bx = w.x, bz = w.z, knocked = fall.current, sat = sitting.current
       if (sat) {
-        if (sat.t === 1 && (Math.hypot(throttle, steering) > 0.3 || actions.has('brake'))) standUp()
-        sat.t = Math.max(0, Math.min(1, sat.t + (sat.leaving ? -dt : dt) / 0.45))
-        const e = sat.t * sat.t * (3 - 2 * sat.t), turn = sat.seat.yaw - sat.stand.yaw
-        sat.x = w.x = sat.stand.x + (sat.seat.x - sat.stand.x) * e; sat.z = w.z = sat.stand.z + (sat.seat.z - sat.stand.z) * e
-        w.yaw = sat.stand.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * e; w.speed = 0
-        if (sat.leaving && !sat.t) sitting.current = null
+        if (wantsUp(sat, Math.hypot(throttle, steering) > 0.3 || actions.has('brake'))) standUp()
+        if (sat.t || sat.leaving || (sitting.current && stepToSeat(w, sat, dt))) {
+          if (!sat.t) sat.stand = { x: w.x, z: w.z, yaw: w.yaw }
+          sat.t = Math.max(0, Math.min(1, sat.t + (sat.leaving ? -dt : dt) / 0.7))
+          const e = sat.t * sat.t * (3 - 2 * sat.t)
+          w.x = sat.stand.x + (sat.seat.x - sat.stand.x) * e; w.z = sat.stand.z + (sat.seat.z - sat.stand.z) * e; w.speed = 0
+          if (sat.leaving && !sat.t) sitting.current = null
+        }
+        sat.x = w.x; sat.z = w.z
       } else if (knocked) {
         knocked.t += dt; w.speed = 0
         const x = w.x + knocked.vx * dt, z = w.z + knocked.vz * dt, slow = Math.exp(-dt * (knocked.down ? 2.6 : 6))
@@ -796,7 +800,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       const { t, down, hard } = fall.current, lean = down ? tumble(t, hard) : { tilt: -0.3 * Math.sin(t / 0.32 * Math.PI), lift: 0 }
       pose.current.reactionTilt = lean.tilt; pose.current.y += lean.lift
     }
-    if (sitting.current) {
+    if (sitting.current?.t) {
       const { t, seat } = sitting.current, e = t * t * (3 - 2 * t), y = pose.current.y
       Object.assign(pose.current, { y: y + (seat.y - chairHeight - y) * e, seated: e > 0.4, emote: null, ride: { id: 'chair', lean: 0, steer: 0, crank: 0, blend: e } })
     }
@@ -915,7 +919,9 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         }
       }
     }
-    cameraSafeDistance.current = Math.min(safeDistance, cameraSafeDistance.current + dt * 5)
+    // Around a chair people move only a step or two, so the camera glides past a post or a trunk instead of jumping in front of it.
+    const seated = sitting.current !== null
+    cameraSafeDistance.current = Math.max(seated ? cameraSafeDistance.current - dt * 3 : 0, Math.min(safeDistance, cameraSafeDistance.current + dt * 5))
     cameraDesired.copy(cameraOrigin).addScaledVector(cameraDirection, cameraSafeDistance.current)
     const lookTarget = target.set(px + sx + Math.sin(heading) * lead, onFoot || ridden ? feet+1.25 : rideHeight(px,pz)+seen.eye + 0.1, pz + sz + Math.cos(heading) * lead)
     if (!cameraInitialized.current || camera.position.distanceTo(cameraDesired) > 120) {
@@ -923,7 +929,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       smoothTarget.copy(lookTarget)
       cameraInitialized.current = true
     } else {
-      if (safeDistance < desiredDistance) camera.position.copy(cameraDesired)
+      if (safeDistance < desiredDistance && !seated) camera.position.copy(cameraDesired)
       // A captured mouse must turn the view at once; only a dragged or drifting camera glides.
       else camera.position.lerp(cameraDesired, 1 - Math.exp(-dt * (input.locked ? 45 : 12)))
       smoothTarget.lerp(lookTarget, 1 - Math.exp(-dt * (input.locked ? 45 : 16)))

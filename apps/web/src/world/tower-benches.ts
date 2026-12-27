@@ -22,5 +22,5 @@ export function marbleBench(m: Mesher, [x, z, yaw]: BenchSpot, low: boolean) {
   box(0, ground + high, long + 0.06, slab, wide + 0.06, marble, Surf.tile); if (!low) box(0, ground + high + slab, long + 0.045, 0.004, wide + 0.045, shine, Surf.tile)
 }
 /** Two places to sit on each, side by side, facing away from its long side. */
-export const benchSeats = (at: BenchSpot[]) => at.flatMap(([x, z, yaw]) => [-0.45, 0.45].map((k) => ({ x: x + k * Math.cos(yaw), y: ground + benchSize.high + benchSize.slab, z: z - k * Math.sin(yaw), yaw })))
+export const benchSeats = (at: BenchSpot[]) => at.flatMap(([x, z, yaw]) => [-0.45, 0.45].map((k) => ({ x: x + k * Math.cos(yaw), y: ground + benchSize.high + benchSize.slab, z: z - k * Math.sin(yaw), yaw, backless: true })))
 export const benchSolids = (at: BenchSpot[]): P2[][][] => at.map(([x, z, yaw]) => { const c = Math.cos(yaw), s = Math.sin(yaw), a = benchSize.long / 2, b = benchSize.wide / 2, p = (lx: number, lz: number): P2 => [x + lx * c + lz * s, z - lx * s + lz * c]; return [[p(-a, -b), p(a, -b), p(a, b), p(-a, b), p(-a, -b)]] })
