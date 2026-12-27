@@ -1118,5 +1118,628 @@
 "mood": "welcome",
 "text": "Welcome to SSN World! This campus is still being built, so things may look a little different. Go and explore!",
 "seconds": 7.15
+},
+{
+"id": "nila-tour-gate-1",
+"who": "nila",
+"mood": "tour-gate",
+"text": "Welcome to the campus tour. I am Nila. This is the main gate, and the long road from here leads you in.",
+"seconds": 6.17
+},
+{
+"id": "nila-tour-auditorium-1",
+"who": "nila",
+"mood": "tour-auditorium",
+"text": "This is the main auditorium, also listed as Justice Pratap Singh Auditorium.",
+"seconds": 5.14
+},
+{
+"id": "nila-tour-clock-1",
+"who": "nila",
+"mood": "tour-clock",
+"text": "The clock tower. It is the tallest thing on this campus model, so use it to find your way.",
+"seconds": 5.46
+},
+{
+"id": "nila-tour-academic-1",
+"who": "nila",
+"mood": "tour-academic",
+"text": "These two blocks are Computer Science, and Information Technology.",
+"seconds": 4.1
+},
+{
+"id": "nila-tour-cdc-1",
+"who": "nila",
+"mood": "tour-cdc",
+"text": "This is the Career Development Centre. Everyone calls it CDC.",
+"seconds": 4.39
+},
+{
+"id": "nila-tour-fountain-1",
+"who": "nila",
+"mood": "tour-fountain",
+"text": "The water fountain garden, with its rings of columns and flowers. A lovely place to meet.",
+"seconds": 5.53
+},
+{
+"id": "nila-tour-library-1",
+"who": "nila",
+"mood": "tour-library",
+"text": "This is the Central Library.",
+"seconds": 1.88
+},
+{
+"id": "nila-tour-cafe-1",
+"who": "nila",
+"mood": "tour-cafe",
+"text": "Metro Cafe. A good time for a filter coffee, no?",
+"seconds": 3.14
+},
+{
+"id": "nila-tour-sports-1",
+"who": "nila",
+"mood": "tour-sports",
+"text": "The sports complex. The courts and playing fields are further west.",
+"seconds": 4.16
+},
+{
+"id": "nila-tour-gate-parking-1",
+"who": "nila",
+"mood": "tour-gate-parking",
+"text": "Parking for cars and two wheelers, close to the gate.",
+"seconds": 3.22
+},
+{
+"id": "nila-tour-bus-bay-1",
+"who": "nila",
+"mood": "tour-bus-bay",
+"text": "The bus bay, where the college buses stand.",
+"seconds": 2.39
+},
+{
+"id": "nila-tour-temple-1",
+"who": "nila",
+"mood": "tour-temple",
+"text": "This is the Vinayakar Temple.",
+"seconds": 1.94
+},
+{
+"id": "nila-tour-drivers-shed-1",
+"who": "nila",
+"mood": "tour-drivers-shed",
+"text": "The drivers' shed.",
+"seconds": 1.19
+},
+{
+"id": "nila-tour-open-air-1",
+"who": "nila",
+"mood": "tour-open-air",
+"text": "The open air theatre, with its stage under the sky.",
+"seconds": 3.11
+},
+{
+"id": "nila-tour-college-parking-1",
+"who": "nila",
+"mood": "tour-college-parking",
+"text": "This is the college car parking.",
+"seconds": 1.94
+},
+{
+"id": "nila-tour-park-1",
+"who": "nila",
+"mood": "tour-park",
+"text": "Vama Sundari Park. A green corner of the campus.",
+"seconds": 3.48
+},
+{
+"id": "nila-tour-waiting-hall-1",
+"who": "nila",
+"mood": "tour-waiting-hall",
+"text": "The waiting hall for parents.",
+"seconds": 1.71
+},
+{
+"id": "nila-tour-admin-1",
+"who": "nila",
+"mood": "tour-admin",
+"text": "This is the Administration Block.",
+"seconds": 2.18
+},
+{
+"id": "nila-tour-mini-auditorium-1",
+"who": "nila",
+"mood": "tour-mini-auditorium",
+"text": "The Mini Auditorium.",
+"seconds": 1.49
+},
+{
+"id": "nila-tour-well-one-1",
+"who": "nila",
+"mood": "tour-well-one",
+"text": "This is one of the campus wells. Well number one.",
+"seconds": 3.16
+},
+{
+"id": "nila-tour-well-two-1",
+"who": "nila",
+"mood": "tour-well-two",
+"text": "Well number two.",
+"seconds": 1.09
+},
+{
+"id": "nila-tour-well-three-1",
+"who": "nila",
+"mood": "tour-well-three",
+"text": "And well number three.",
+"seconds": 1.32
+},
+{
+"id": "nila-tour-snu-one-1",
+"who": "nila",
+"mood": "tour-snu-one",
+"text": "Now the departments. This is Academic Block 1 of Shiv Nadar University.",
+"seconds": 5.06
+},
+{
+"id": "nila-tour-snu-two-1",
+"who": "nila",
+"mood": "tour-snu-two",
+"text": "Academic Block 2 of Shiv Nadar University.",
+"seconds": 3.03
+},
+{
+"id": "nila-tour-snu-three-1",
+"who": "nila",
+"mood": "tour-snu-three",
+"text": "Academic Block 3 of Shiv Nadar University, for the Humanities.",
+"seconds": 4.35
+},
+{
+"id": "nila-tour-civil-block-1",
+"who": "nila",
+"mood": "tour-civil-block",
+"text": "This is the Civil Block.",
+"seconds": 1.58
+},
+{
+"id": "nila-tour-mechanical-1",
+"who": "nila",
+"mood": "tour-mechanical",
+"text": "The Mechanical Block.",
+"seconds": 1.37
+},
+{
+"id": "nila-tour-mechanical-east-1",
+"who": "nila",
+"mood": "tour-mechanical-east",
+"text": "The East Wing of Mechanical Engineering.",
+"seconds": 2.43
+},
+{
+"id": "nila-tour-incubation-1",
+"who": "nila",
+"mood": "tour-incubation",
+"text": "The Incubation Centre.",
+"seconds": 1.51
+},
+{
+"id": "nila-tour-labs-1",
+"who": "nila",
+"mood": "tour-labs",
+"text": "The Chemistry and Physics Laboratory.",
+"seconds": 2.45
+},
+{
+"id": "nila-tour-ece-1",
+"who": "nila",
+"mood": "tour-ece",
+"text": "Electronics and Communication Engineering, or ECE.",
+"seconds": 3.61
+},
+{
+"id": "nila-tour-ece-annexe-1",
+"who": "nila",
+"mood": "tour-ece-annexe",
+"text": "The ECE Annexe.",
+"seconds": 1.41
+},
+{
+"id": "nila-tour-eee-civil-1",
+"who": "nila",
+"mood": "tour-eee-civil",
+"text": "EEE and Civil Engineering.",
+"seconds": 1.98
+},
+{
+"id": "nila-tour-clinic-1",
+"who": "nila",
+"mood": "tour-clinic",
+"text": "The clinic is here, in the Biomedical block.",
+"seconds": 2.9
+},
+{
+"id": "nila-tour-chemical-1",
+"who": "nila",
+"mood": "tour-chemical",
+"text": "This is Chemical Engineering.",
+"seconds": 1.92
+},
+{
+"id": "nila-tour-biomedical-1",
+"who": "nila",
+"mood": "tour-biomedical",
+"text": "Biomedical Engineering.",
+"seconds": 1.62
+},
+{
+"id": "nila-tour-it-1",
+"who": "nila",
+"mood": "tour-it",
+"text": "Information Technology.",
+"seconds": 1.66
+},
+{
+"id": "nila-tour-cse-annexe-1",
+"who": "nila",
+"mood": "tour-cse-annexe",
+"text": "The CSE Annexe.",
+"seconds": 1.43
+},
+{
+"id": "nila-tour-law-1",
+"who": "nila",
+"mood": "tour-law",
+"text": "The School of Law.",
+"seconds": 1.15
+},
+{
+"id": "nila-tour-management-1",
+"who": "nila",
+"mood": "tour-management",
+"text": "The School of Management.",
+"seconds": 1.62
+},
+{
+"id": "nila-tour-bank-1",
+"who": "nila",
+"mood": "tour-bank",
+"text": "The Tamilnad Mercantile Bank, inside the Management block.",
+"seconds": 3.78
+},
+{
+"id": "nila-tour-career-education-1",
+"who": "nila",
+"mood": "tour-career-education",
+"text": "The School of Advanced Career Education.",
+"seconds": 2.58
+},
+{
+"id": "nila-tour-food-park-1",
+"who": "nila",
+"mood": "tour-food-park",
+"text": "Now for the food. This is the Food Park.",
+"seconds": 2.54
+},
+{
+"id": "nila-tour-ug-mess-1",
+"who": "nila",
+"mood": "tour-ug-mess",
+"text": "The UG Mess.",
+"seconds": 1.13
+},
+{
+"id": "nila-tour-nilavan-1",
+"who": "nila",
+"mood": "tour-nilavan",
+"text": "Nilavan's.",
+"seconds": 0.87
+},
+{
+"id": "nila-tour-pg-mess-1",
+"who": "nila",
+"mood": "tour-pg-mess",
+"text": "The PG Mess.",
+"seconds": 1.19
+},
+{
+"id": "nila-tour-pr-canteen-1",
+"who": "nila",
+"mood": "tour-pr-canteen",
+"text": "The PR Canteen.",
+"seconds": 1.37
+},
+{
+"id": "nila-tour-rishabh-1",
+"who": "nila",
+"mood": "tour-rishabh",
+"text": "Rishabh Food Court.",
+"seconds": 1.34
+},
+{
+"id": "nila-tour-snow-cube-1",
+"who": "nila",
+"mood": "tour-snow-cube",
+"text": "Snow Cube.",
+"seconds": 0.9
+},
+{
+"id": "nila-tour-fresh-crush-1",
+"who": "nila",
+"mood": "tour-fresh-crush",
+"text": "Fresh Crush.",
+"seconds": 0.9
+},
+{
+"id": "nila-tour-chai-truck-1",
+"who": "nila",
+"mood": "tour-chai-truck",
+"text": "The chai truck.",
+"seconds": 1.0
+},
+{
+"id": "nila-tour-ashwins-1",
+"who": "nila",
+"mood": "tour-ashwins",
+"text": "Ashwin's, at Ladies Hostel 4.",
+"seconds": 2.24
+},
+{
+"id": "nila-tour-canteen-1",
+"who": "nila",
+"mood": "tour-canteen",
+"text": "The Main Canteen, which everyone calls MC.",
+"seconds": 2.84
+},
+{
+"id": "nila-tour-central-perk-1",
+"who": "nila",
+"mood": "tour-central-perk",
+"text": "Central Perk.",
+"seconds": 1.05
+},
+{
+"id": "nila-tour-pg-ladies-1",
+"who": "nila",
+"mood": "tour-pg-ladies",
+"text": "Now the hostels and homes. This is Block A of the postgraduate ladies hostel.",
+"seconds": 5.06
+},
+{
+"id": "nila-tour-ladies-one-1",
+"who": "nila",
+"mood": "tour-ladies-one",
+"text": "Ladies Hostel, Block 1.",
+"seconds": 1.77
+},
+{
+"id": "nila-tour-ladies-two-1",
+"who": "nila",
+"mood": "tour-ladies-two",
+"text": "Ladies Hostel, Block 2.",
+"seconds": 1.75
+},
+{
+"id": "nila-tour-ladies-three-1",
+"who": "nila",
+"mood": "tour-ladies-three",
+"text": "Ladies Hostel, Block 3.",
+"seconds": 1.81
+},
+{
+"id": "nila-tour-ladies-four-1",
+"who": "nila",
+"mood": "tour-ladies-four",
+"text": "Ladies Hostel 4.",
+"seconds": 1.45
+},
+{
+"id": "nila-tour-ladies-six-1",
+"who": "nila",
+"mood": "tour-ladies-six",
+"text": "Ladies Hostel 6.",
+"seconds": 1.43
+},
+{
+"id": "nila-tour-staff-c-1",
+"who": "nila",
+"mood": "tour-staff-c",
+"text": "Staff Quarters, Block C.",
+"seconds": 1.73
+},
+{
+"id": "nila-tour-staff-b-1",
+"who": "nila",
+"mood": "tour-staff-b",
+"text": "Staff Quarters, Block B.",
+"seconds": 1.79
+},
+{
+"id": "nila-tour-staff-quarters-1",
+"who": "nila",
+"mood": "tour-staff-quarters",
+"text": "The Staff Quarters.",
+"seconds": 1.34
+},
+{
+"id": "nila-tour-guest-house-1",
+"who": "nila",
+"mood": "tour-guest-house",
+"text": "The Guest House.",
+"seconds": 1.07
+},
+{
+"id": "nila-tour-staff-houses-1",
+"who": "nila",
+"mood": "tour-staff-houses",
+"text": "The houses of the Staff Quarters.",
+"seconds": 2.13
+},
+{
+"id": "nila-tour-gents-one-1",
+"who": "nila",
+"mood": "tour-gents-one",
+"text": "Gents Hostel 1.",
+"seconds": 1.32
+},
+{
+"id": "nila-tour-old-building-1",
+"who": "nila",
+"mood": "tour-old-building",
+"text": "The old building. It is no longer in use.",
+"seconds": 2.71
+},
+{
+"id": "nila-tour-laundry-1",
+"who": "nila",
+"mood": "tour-laundry",
+"text": "The hostel laundry.",
+"seconds": 1.32
+},
+{
+"id": "nila-tour-gents-three-1",
+"who": "nila",
+"mood": "tour-gents-three",
+"text": "Gents Hostel 3.",
+"seconds": 1.37
+},
+{
+"id": "nila-tour-gents-six-1",
+"who": "nila",
+"mood": "tour-gents-six",
+"text": "Gents Hostel 6.",
+"seconds": 1.39
+},
+{
+"id": "nila-tour-gents-five-1",
+"who": "nila",
+"mood": "tour-gents-five",
+"text": "Gents Hostel 5.",
+"seconds": 1.41
+},
+{
+"id": "nila-tour-gents-four-1",
+"who": "nila",
+"mood": "tour-gents-four",
+"text": "Gents Hostel 4.",
+"seconds": 1.34
+},
+{
+"id": "nila-tour-gents-two-1",
+"who": "nila",
+"mood": "tour-gents-two",
+"text": "Gents Hostel 2.",
+"seconds": 1.34
+},
+{
+"id": "nila-tour-gents-nine-1",
+"who": "nila",
+"mood": "tour-gents-nine",
+"text": "Gents Hostel 9, with its two blocks, 9 A and 9 B.",
+"seconds": 3.84
+},
+{
+"id": "nila-tour-international-1",
+"who": "nila",
+"mood": "tour-international",
+"text": "Gents Hostel 7 and 8, the International Hostel.",
+"seconds": 3.48
+},
+{
+"id": "nila-tour-hostel-ground-1",
+"who": "nila",
+"mood": "tour-hostel-ground",
+"text": "Time for sports. This is the hostel ground.",
+"seconds": 2.82
+},
+{
+"id": "nila-tour-hostel-court-1",
+"who": "nila",
+"mood": "tour-hostel-court",
+"text": "The basketball court by the hostels.",
+"seconds": 2.33
+},
+{
+"id": "nila-tour-ug-ground-1",
+"who": "nila",
+"mood": "tour-ug-ground",
+"text": "The UG cricket ground.",
+"seconds": 1.64
+},
+{
+"id": "nila-tour-pg-ground-1",
+"who": "nila",
+"mood": "tour-pg-ground",
+"text": "The PG cricket ground.",
+"seconds": 1.73
+},
+{
+"id": "nila-tour-gym-1",
+"who": "nila",
+"mood": "tour-gym",
+"text": "The SSN Gym.",
+"seconds": 1.26
+},
+{
+"id": "nila-tour-tennis-1",
+"who": "nila",
+"mood": "tour-tennis",
+"text": "The tennis courts.",
+"seconds": 1.17
+},
+{
+"id": "nila-tour-basketball-1",
+"who": "nila",
+"mood": "tour-basketball",
+"text": "The basketball court.",
+"seconds": 1.47
+},
+{
+"id": "nila-tour-volleyball-1",
+"who": "nila",
+"mood": "tour-volleyball",
+"text": "The volleyball court.",
+"seconds": 1.32
+},
+{
+"id": "nila-tour-sports-block-1",
+"who": "nila",
+"mood": "tour-sports-block",
+"text": "The Sports Block.",
+"seconds": 1.19
+},
+{
+"id": "nila-tour-football-1",
+"who": "nila",
+"mood": "tour-football",
+"text": "The football ground.",
+"seconds": 1.3
+},
+{
+"id": "nila-tour-sports-store-1",
+"who": "nila",
+"mood": "tour-sports-store",
+"text": "The sports store.",
+"seconds": 1.13
+},
+{
+"id": "nila-tour-cricket-1",
+"who": "nila",
+"mood": "tour-cricket",
+"text": "The cricket ground.",
+"seconds": 1.26
+},
+{
+"id": "nila-tour-rakki-1",
+"who": "nila",
+"mood": "tour-rakki",
+"text": "Now two places near the campus. First, Rakki Cinemas.",
+"seconds": 3.5
+},
+{
+"id": "nila-tour-wonderla-1",
+"who": "nila",
+"mood": "tour-wonderla",
+"text": "And Wonderla Chennai. That is the end of our tour. Now go and explore!",
+"seconds": 4.31
 }
 ]

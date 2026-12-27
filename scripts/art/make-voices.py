@@ -57,6 +57,7 @@ for raw in (root / 'scripts/art/voice-script.txt').read_text(encoding='utf8').sp
     name = re.sub(r'[^a-z0-9]+', '-', f'{who}-{mood}-{count[key]}'.lower())
     shown = re.sub(r'\{([^|]*)\|[^}]*\}', r'\1', text)
     shown = shown.replace('S S N', 'SSN').replace('C S E', 'CSE').replace('I T', 'IT').replace('I D', 'ID')
+    shown = re.sub(r'\b([A-Z]) (?=[A-Z]\b)', r'\1', shown)  # any other letters read one by one
     mp3 = out / f'{name}.mp3'
     if only and not re.search(only, name) and mp3.exists():
         seconds = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(mp3)], capture_output=True, text=True).stdout)

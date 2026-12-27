@@ -177,7 +177,8 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, facing, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide, building, onBuildTick, onBuilt }: {
+export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, facing, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide, building, onBuildTick, onBuilt, goal }: {
+  goal?: Place
   building?: { rate: number; delay: number; skip: boolean } | null
   onBuildTick?: (t: number) => void
   onBuilt?: () => void
@@ -217,7 +218,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
       {driving ? (
         <Suspense fallback={null}>
           <CampusDrive data={data} destination={driveDestination} facing={facing} walkEntry={walkEntry} controls={driveControls}
-            night={night} quality={quality} onRide={onRide} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
+            night={night} quality={quality} goal={goal} onRide={onRide} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
       ) : <DroneCamera {...{ view, focus, reset, onZoom }} building={Boolean(building)} />}
       {building && !driving && <Reveal rate={building.rate} delay={building.delay} skip={building.skip} coarse={quality === 'low'} onTick={onBuildTick} onDone={() => onBuilt?.()} />}

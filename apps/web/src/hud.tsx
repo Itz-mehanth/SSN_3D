@@ -7,6 +7,7 @@ import type { Filmed } from './keepsake'
 import { MovementStick } from './movement-stick'
 import { DevelopmentTag } from './notice'
 import { rideName } from './rides'
+import { arrival } from './wayfinding/store'
 import { bindable, canBind, defaultBindings, keyName, modeOf, modes, rebind, type Bindable, type Bindings, type LookSettings, type Mode } from './play-model'
 import { LifeHud } from './life/hud-life'
 
@@ -73,7 +74,7 @@ export function ExploreHud({ data, drive, places, near, controls, input, keys, c
   controls: RefObject<DriveControls>; input: InputKind; keys: Bindings; captured: boolean; sound: boolean; sprint: boolean; travelled: boolean
   /** What the clip button is doing; missing where the browser can't film. */
   filmed?: Filmed
-  target?: { place: Place; distance: number; angle: number; job?: boolean }; blocked: boolean
+  target?: { place: Place; distance: number; angle: number; job?: boolean; /** Set when the distance is along a route. */ by?: 'path' | 'road'; short?: boolean }; blocked: boolean
   /** Who we ride with, who we could join, and who rides with us. */
   company?: { driver?: string; lift?: { name: string; thing: string }; riders: string[] }
   act: (action: HudAction) => void; onNotice: () => void; onStopNavigation: () => void
@@ -103,7 +104,7 @@ export function ExploreHud({ data, drive, places, near, controls, input, keys, c
       <LifeHud keys={keys} input={input} angle={target?.job ? target.angle : 0} distance={target?.job ? target.distance : null} />
       {target && !target.job && <div className="hud-guide" role="status">
         <svg viewBox="0 0 32 32" style={{ transform: `rotate(${target.angle}rad)` }} aria-hidden="true"><path d="M16 4 26 26 16 21 6 26Z" /></svg>
-        <span><strong>{target.place.name}</strong>{target.distance <= 22 ? 'You have arrived' : `${Math.round(target.distance / 5) * 5} m away`}</span>
+        <span><strong>{target.place.name}</strong>{target.distance <= (target.by ? arrival : 22) ? (target.short ? 'As near as the ground allows' : 'You have arrived') : `${Math.round(target.distance / 5) * 5} m ${target.by ? `by ${target.by}` : 'away'}`}</span>
         <button type="button" aria-label="Stop guiding me" onClick={onStopNavigation}>×</button>
       </div>}
 

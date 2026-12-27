@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { aimBeam } from './world/night'
 import { Group, PerspectiveCamera, Vector3, Raycaster, type Object3D } from 'three'
@@ -10,6 +10,7 @@ import { findRideableParking, cycleFootprint, followGround, rideableProfiles, se
 import { CampusLife } from './life/campus-life'
 import { live } from './life/live'
 import { buildDrone } from './drone-craft'
+import { RouteLine } from './wayfinding/route-line'
 import { droneSight, launchDrone, settle, stepDrone, stepJump, type DroneState, type JumpState } from './play-model'
 import { PlayerCharacter, type PlayerPose } from './player-character'
 import type { CampusData, Place, Point } from './campus-scene'
@@ -116,12 +117,14 @@ function parkingSide(pose: DriveState, vehicles: RideableState[]) {
 export const idleDrive: DriveReport = { speed: 0, distance: 0, position: null, yaw: 0, blocked: false,
   cameraDistance: defaultView.distance, cameraOrbit: defaultView.orbit }
 
-export function CampusDrive({ data, destination, walkEntry, controls, reset, onReport, onZoom, night = false, quality = 'balanced', onRide, multiplayer, facing }: {
+export function CampusDrive({ data, destination, walkEntry, controls, reset, onReport, onZoom, night = false, quality = 'balanced', onRide, multiplayer, facing, goal }: {
   data: CampusData
   night?: boolean
   quality?: 'low' | 'balanced' | 'ultra'
   destination?: Point
   facing?: Point
+  /** The place to draw directions to. */
+  goal?: Place
   walkEntry?: Place['walkEntry']
   controls: RefObject<DriveControls>
   reset: number
@@ -175,6 +178,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     const furniture = makeWalkArea(data.boundary.ring, shopFittings.solids, [], [...verge.walk, ...(data.grounds ?? [])])
     return (x: number, z: number) => wallFits(x, z) && furniture(x, z)
   }, [data, wallFits, shopFittings])
+  /** Where a car could stand, for directions by road. */
+  const driveFits = useCallback((x: number, z: number) => fits({ x, z, yaw: 0 }), [fits])
   /** Long bodies are checked at several points along their length. */
   const fitsRide = (pose: Pick<DriveState, 'x' | 'z' | 'yaw'>, body: RideId) => {
     const reach = Math.max(0, rides[body].length / 2 - 1.9), count = Math.ceil(reach / 1.5)
@@ -1017,6 +1022,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     <primitive object={rig.root} />
     <primitive object={craft.root} />
     <group ref={playerGroup}><InVehicle vehicle={inside}><PlayerCharacter pose={pose} avatar={appearance?.avatar} skinId={appearance?.skin} shirtColor={appearance?.shirtColor}/></InVehicle></group>
+    <RouteLine {...{ data, goal, walkFits, driveFits, walkHeight, rideHeight }} onBicycle={() => occupied.current === 'bicycle'} />
     <CampusLife {...{ data, spawn, night, quality, walkFits, walkHeight, rideHeight }} staff={shopFittings.staff} carFits={(x, z, yaw) => fits({ x, z, yaw })} />
     {startingRideables.map(vehicle => <RideableModel key={vehicle.id} id={vehicle.id} vehicles={vehicles} height={vehicle.id === 'bicycle' ? walkHeight : rideHeight} />)}
   </> : null
