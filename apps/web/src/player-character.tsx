@@ -22,6 +22,8 @@ import type { ActiveEmote, AvatarId, KenneySkinId } from './multiplayer/types'
 import { createRiderRig, type RiderPose } from './rider-pose'
 import { dress } from './outfits'
 import { litByLamps } from './world/night'
+import { createEating } from './food/eating'
+import type { Meal } from './food/store'
 
 export interface PlayerPose {
   x: number
@@ -39,6 +41,8 @@ export interface PlayerPose {
   at?: { x: number; z: number }
   /** Moves the hands as if in conversation. */
   talking?: boolean
+  /** What the character is eating or drinking. */
+  meal?: Meal | null
 }
 
 const skin = '#b98460'
@@ -109,6 +113,13 @@ function applyProceduralEmote(
       group.rotation.z = 0
       break
   }
+}
+
+/** The food in this character's hands, made when there is some and thrown away with the character. */
+function useEating(body?: 'student' | 'tall') {
+  const eating = useMemo(() => createEating(body), [body])
+  useEffect(() => () => eating.dispose(), [eating])
+  return eating
 }
 
 function Capsule({ radius, length, color, y = 0 }: { radius: number; length: number; color: string; y?: number }) {
@@ -269,6 +280,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     return { model, mixer, clips }
   }, [source, shirtColor])
   const rider = useMemo(() => createRiderRig(model), [model])
+  const eating = useEating('tall')
   const current = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
   const running = useRef(false)
   useEffect(() => () => {
@@ -335,7 +347,9 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }
-    if (p.talking && !p.ride && p.speed <= 0.2) { root.current.updateMatrixWorld(true); rider.gesture(root.current, 'talk', Date.now() / 1000 + root.current.id, 1) }
+    const hands = eating.step(p.meal, performance.now())
+    if (hands) { root.current.updateMatrixWorld(true); rider.reach(root.current, hands, hands.weight) }
+    else if (p.talking && !p.ride && p.speed <= 0.2) { root.current.updateMatrixWorld(true); rider.gesture(root.current, 'talk', Date.now() / 1000 + root.current.id, 1) }
     else if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
       const seconds = (Date.now() - p.emote.startedAt) / 1000, left = p.emote.durationMs / 1000 - seconds
       if (left > 0) { root.current.updateMatrixWorld(true); rider.gesture(root.current, p.emote.emote, seconds, Math.min(1, seconds * 5, left * 4)) }
@@ -346,6 +360,7 @@ function RiggedHoodieCharacter({ pose, shirtColor }: { pose: RefObject<PlayerPos
       <group ref={bodyRef}>
         <primitive object={model} />
       </group>
+      <primitive object={eating.group} />
     </group>
   )
 }
@@ -426,6 +441,7 @@ function KenneyCharacter({
   }, [gltf, idleGltf, walkGltf, runGltf, jumpGltf, crouchGltf, skinTexture, skinId, tint])
 
   const rider = useMemo(() => createRiderRig(model), [model])
+  const eating = useEating()
   const currentAction = useRef<ReturnType<AnimationMixer['clipAction']> | null>(null)
   const running = useRef(false)
   useEffect(() => () => {
@@ -484,7 +500,9 @@ function KenneyCharacter({
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }
-    if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
+    const hands = eating.step(p.meal, performance.now())
+    if (hands) { root.current.updateMatrixWorld(true); rider.reach(root.current, hands, hands.weight) }
+    else if (p.emote && !p.ride && p.speed <= 0.2 && !p.airborne) {
       const seconds = (Date.now() - p.emote.startedAt) / 1000, left = p.emote.durationMs / 1000 - seconds
       if (left > 0) { root.current.updateMatrixWorld(true); rider.gesture(root.current, p.emote.emote, seconds, Math.min(1, seconds * 5, left * 4)) }
     }
@@ -495,6 +513,7 @@ function KenneyCharacter({
       <group ref={bodyRef}>
         <primitive object={model} />
       </group>
+      <primitive object={eating.group} />
     </group>
   )
 }

@@ -45,6 +45,7 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Invites and sharing | Invite links that work for a day or two, video clips and photos made in the browser |
 | Opening | The campus draws itself as a blueprint, then turns real. Add `?build` to the address to replay it |
 | News | A news list, with notifications for people who turn them on |
+| Food counters | Walk up to any of ten food places for its menu, buy with the money earned from jobs and watch the food being eaten. Menus and prices are made up for the game |
 | Campus life | Traffic, students who talk, six jobs, campus security, car radio, monsoon rain and a passing day |
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |

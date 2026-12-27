@@ -59,7 +59,7 @@ function Hold({ label, action, controls, className = '', children }: { label: st
     onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}>{children}</button>
 }
 
-export type HudAction = 'interact' | 'camera' | 'horn' | 'map' | 'menu' | 'sound' | 'help' | 'punch' | 'run' | 'leave' | 'ignition' | 'talk' | 'job' | 'radio' | 'clip' | 'photo' | Mode
+export type HudAction = 'food' | 'interact' | 'camera' | 'horn' | 'map' | 'menu' | 'sound' | 'help' | 'punch' | 'run' | 'leave' | 'ignition' | 'talk' | 'job' | 'radio' | 'clip' | 'photo' | Mode
 
 const modeNames: Record<Mode, string> = { walk: 'Walk', cycle: 'Cycle', car: 'Drive', drone: 'Drone' }
 /** One slot for each way of getting about, like the quick bar of a game. */

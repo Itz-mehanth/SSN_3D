@@ -13,6 +13,8 @@ import { buildDrone } from './drone-craft'
 import { RouteLine } from './wayfinding/route-line'
 import { droneSight, launchDrone, settle, stepDrone, stepJump, type DroneState, type JumpState } from './play-model'
 import { PlayerCharacter, type PlayerPose } from './player-character'
+import { FoodCounters } from './food/counters'
+import { food } from './food/store'
 import type { CampusData, Place, Point } from './campus-scene'
 import type { MultiplayerManager } from './multiplayer/network'
 import type { MovementState } from './multiplayer/types'
@@ -198,6 +200,8 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
   const lastPunch = useRef(0)
   const jolt = useRef(0)
   const walkHeading = useRef(0)
+  /** The camera's turn to watch a meal: which meal it has turned for, and how far round it is. */
+  const watching = useRef({ meal: 0, on: false, mix: 0 })
   const walked = useRef(0)
   const jump = useRef<JumpState>({height:0,velocity:0,held:false})
   /** Sitting down, sitting, or getting up: `t` runs from 0 on foot to 1 on the seat. */
@@ -846,6 +850,19 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         ride:transitionRideable ? {id:transitionRideable.id,lean:0,steer:transitionRideable.steer,crank:transitionRideable.crankAngle,blend:seated} : undefined,
       }
     }
+    // Food in hand: the camera comes round to the front to show it. Walking off or looking about gives the view back.
+    const meal = onFoot && !flying ? food.get().meal : null, watch = watching.current
+    pose.current.meal = meal
+    if (meal && watch.meal !== meal.started) {
+      watch.meal = meal.started; watch.on = true
+      if (!sitting.current) {
+        const open = (yaw: number) => [0.8, 1.6, 2.4].every((d) => walkFits(w.x + Math.sin(yaw) * d, w.z + Math.cos(yaw) * d))
+        w.yaw += [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, -Math.PI / 4, Math.PI * 0.75, -Math.PI * 0.75].find((turn) => open(w.yaw + turn)) ?? 0
+      }
+    }
+    if (!meal || Math.hypot(throttle, steering) > 0.2 || (input.looked ?? 0) > meal.started) watch.on = false
+    watch.mix += ((watch.on ? 1 : 0) - watch.mix) * (1 - Math.exp(-dt * 5))
+    if (watch.mix < 0.002) watch.mix = 0
     Object.assign(live.player, {
       x: px, z: pz, yaw: onFoot ? w.yaw : controlled.yaw, speed: onFoot ? w.speed : controlled.speed, mode: onFoot || carried ? 'walk' : ridden ? 'bike' : 'car', body: ride, slip: onFoot || ridden || carried ? 0 : car.slipAngle ?? 0,
       handbrake: driven && (actions.has('handbrake') || actions.has('brake')) && Math.abs(car.speed) > 2, steer: steering, blocked: controlled.blocked, airborne: j.height > 0, impact: Math.abs(impact), ready: true,
@@ -887,19 +904,22 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     }
     const behind = Boolean(input.behind) && !flying
     if (behind !== wasBehind.current) { wasBehind.current = behind; cameraInitialized.current = false }
-    const cameraYaw = heading - view.orbit + (behind ? Math.PI : 0)
+    const toFront = heading - walker.current.yaw - Math.PI - view.orbit
+    const orbit = view.orbit + Math.atan2(Math.sin(toFront), Math.cos(toFront)) * watch.mix, pitch = view.pitch + (0.1 - view.pitch) * watch.mix
+    const cameraYaw = heading - orbit + (behind ? Math.PI : 0)
     const viewportLead = Math.min(1, size.width / Math.max(1, size.height))
-    const followDistance = onFoot ? view.distance * (input.aim ? 0.55 : 1) : view.distance * (1 + (1 - viewportLead) * 0.6)
-    const planarDistance = Math.cos(view.pitch) * followDistance
+    const usual = onFoot ? view.distance * (input.aim ? 0.55 : 1) : view.distance * (1 + (1 - viewportLead) * 0.6)
+    const followDistance = usual + (2.4 - usual) * watch.mix
+    const planarDistance = Math.cos(pitch) * followDistance
     const lead = onFoot || behind ? 0 : Math.max(0, 1 - Math.abs(view.orbit) / 1.05) * (ridden ? 2.4 : 7) * Math.cos(view.pitch) ** 4 * viewportLead
     // On foot the camera looks past the right shoulder, so the player never hides what is ahead. It moves in where there is no room.
-    const wide = onFoot && !behind && (input.locked || input.aim) ? (input.aim ? 0.62 : 0.48) : 0
+    const wide = onFoot && !behind && (input.locked || input.aim) ? (input.aim ? 0.62 : 0.48) * (1 - watch.mix) : 0
     const across = shoulder.current + (wide - shoulder.current) * (1 - Math.exp(-dt * 8)), shiftX = -Math.cos(cameraYaw) * across, shiftZ = Math.sin(cameraYaw) * across
     shoulder.current = !across || walkFits(px + shiftX, pz + shiftZ) ? across : 0
     const sx = shoulder.current ? shiftX : 0, sz = shoulder.current ? shiftZ : 0
     dip.current *= Math.exp(-dt * 9)
     const feet = footing.current - (calm ? 0 : dip.current)
-    cameraDesired.set(px + sx - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot || ridden ? feet+1.5 : seen.eye) + Math.sin(view.pitch) * followDistance),
+    cameraDesired.set(px + sx - Math.sin(cameraYaw) * planarDistance, Math.max(rideHeight(px - Math.sin(cameraYaw) * planarDistance, pz - Math.cos(cameraYaw) * planarDistance) + 0.12, (onFoot || ridden ? feet+1.5 : seen.eye) + Math.sin(pitch) * followDistance),
       pz + sz - Math.cos(cameraYaw) * planarDistance)
     cameraOrigin.set(px + sx, onFoot || ridden ? feet+(onFoot ? 1.45 : 1.15) : rideHeight(px,pz)+1.15, pz + sz)
     cameraDirection.copy(cameraDesired).sub(cameraOrigin)
@@ -1023,6 +1043,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     <primitive object={craft.root} />
     <group ref={playerGroup}><InVehicle vehicle={inside}><PlayerCharacter pose={pose} avatar={appearance?.avatar} skinId={appearance?.skin} shirtColor={appearance?.shirtColor}/></InVehicle></group>
     <RouteLine {...{ data, goal, walkFits, driveFits, walkHeight, rideHeight }} onBicycle={() => occupied.current === 'bicycle'} />
+    <FoodCounters height={walkHeight} />
     <CampusLife {...{ data, spawn, night, quality, walkFits, walkHeight, rideHeight }} staff={shopFittings.staff} carFits={(x, z, yaw) => fits({ x, z, yaw })} />
     {startingRideables.map(vehicle => <RideableModel key={vehicle.id} id={vehicle.id} vehicles={vehicles} height={vehicle.id === 'bicycle' ? walkHeight : rideHeight} />)}
   </> : null

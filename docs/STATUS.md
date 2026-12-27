@@ -3,6 +3,18 @@
 The campus viewer includes a drivable compact car, walkable free-roam mode, and Sculta-reconstructed buildings grounded in the supplied aerial and ground-level references.
 
 
+## 2026-12-27: food counters
+
+Done: ten food places sell 74 dishes for the game's money, each with its own drawn-in-code model that is eaten bite by bite (`apps/web/src/food/`, guard `food.test.mjs`).
+
+Not settled:
+
+- Menus, prices and the kind of food at each place are made up for the game. Fresh Crush sells candy here, though its sign says sugarcane juice.
+- Central Perk and Ashwin's have no counter in the model: the spot is on the open ground nearest to them.
+- Other players do not see you eating. The bought food is saved in the browser only.
+- UG Mess, PG Mess and Food Park have no menu yet.
+- Checked in headless Chromium with software rendering, not on a real phone or graphics card.
+
 ## 2026-12-27: directions and guided tour
 
 Done: arrows on the ground and a line on the map to the chosen place (`apps/web/src/wayfinding/`), and a guided tour of all 89 listed places (`apps/web/src/tour/`), with a list to jump to any of them. The arrows and the yellow mark go once the player is within 10 m. Guard: `wayfinding.test.mjs`. `makeWalkArea` and `makeDriveArea` now settle the outline test once per small square, with the same answers, because a route asks it very often.

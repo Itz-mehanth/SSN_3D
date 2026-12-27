@@ -9,7 +9,9 @@ import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
 import { BigMap, ExploreHud, type HudAction } from './hud'
 import { rumble, useGamepad, useInputKind } from './input'
-import { letGo, heldActions, isMode, look, readBindings, readLook, whichAction, type Bindings, type LookSettings } from './play-model'
+import { keyName, letGo, heldActions, isMode, look, readBindings, readLook, whichAction, type Bindings, type LookSettings } from './play-model'
+import { FoodShops } from './food/shop-ui'
+import { food } from './food/store'
 import { Menu, type MenuTab } from './menu'
 import { DevelopmentNotice, noticeSeen } from './notice'
 import { commands } from './life/campus-life'
@@ -556,9 +558,12 @@ export function CampusApp() {
     setView('drive')
     setSettingsOpen(false)
   }
+  /** Gives the mouse back without pausing the game, for a panel that is clicked. */
+  const freeMouse = useRef(() => {})
   const act = (action: HudAction) => {
     const input = driveControls.current
-    if (isMode(action)) input.want = { how: action, until: performance.now() + 6000 }
+    if (action === 'food') food.toggle()
+    else if (isMode(action)) input.want = { how: action, until: performance.now() + 6000 }
     else if (action === 'photo') { calm(); setPhotoMode(true) }
     else if (action === 'interact') input.interact = (input.interact ?? 0) + 1
     else if (action === 'camera') input.camera = (input.camera ?? 0) + 1
@@ -605,7 +610,7 @@ export function CampusApp() {
     const keydown = (event: KeyboardEvent) => {
       if (event.code === keys.map && mapOpen && !event.repeat) { setMapOpen(false); return }
       if (inputBlocked || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
-      if (event.code === 'Escape') { if (!event.repeat) actRef.current('menu'); return }
+      if (event.code === 'Escape') { if (!event.repeat) { const open = food.get(); if (open.short || open.panel) food.close(); else actRef.current('menu') } return }
       const bound = whichAction(keys, event.code)
       if (bound === 'sprint' || event.code === 'ShiftRight') { input.sprint = true; return }
       if (bound === 'behind') { event.preventDefault(); input.behind = true; return }
@@ -635,6 +640,7 @@ export function CampusApp() {
     let pressed: [number, number, number] | null = null, released = false
     const capture = () => { try { const asked = (activeGraphicsCanvas.current as { requestPointerLock?: () => Promise<void> | void } | null)?.requestPointerLock?.(); if (asked) asked.catch(() => {}) } catch { /* Dragging still works. */ } }
     const free = () => { released = true; if (document.pointerLockElement) document.exitPointerLock() }
+    freeMouse.current = free
     const lockChange = () => {
       const on = document.pointerLockElement !== null && document.pointerLockElement === activeGraphicsCanvas.current
       if (on && inputBlocked) { free(); return }
@@ -827,6 +833,8 @@ export function CampusApp() {
             {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} keys={keys} captured={captured} company={company} sound={audio.enabled} sprint={sprintEnabled} filmed={canRecord()?filmed:undefined} travelled={travelled}
               target={guide && guideDistance !== null && !(tour?.mode === 'walk' && !jobGoal) ? { place: guide, distance: way?.left ?? guideDistance, angle: guideAngle, job: guide === jobGoal, by: way?.by, short: way ? !way.reached : false } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}
+            {data && driving && <FoodShops at={drive.mode==='walk'&&drive.drone===undefined?drive.position??undefined:undefined} hidden={settingsOpen||mapOpen||noticeOpen||onboarding||wardrobeOpen} hotkey={inputKind==='keys'?keyName(keys.food):undefined}
+              onOpen={()=>freeMouse.current()} onJobs={()=>openMenu('jobs')}/>}
             {tour && tourStop && !settingsOpen && !mapOpen && !noticeOpen && !onboarding && !wardrobeOpen && !jobGoal && <TourCard tour={tour} stop={tourStop} name={tourStop.place.name} stops={stops} onPick={showStop} onBrowse={()=>setTour(old=>old&&{...old,playing:false})}
               left={guidance?.to===tourStop.place.id?guidance.left:undefined} sound={audio.enabled} onSound={audio.toggle} onBack={()=>showStop(tour.at-1)} onNext={()=>showStop(tour.at+1)} onPause={()=>setTour({...tour,playing:!tour.playing})}
               onWalk={()=>startTour('walk',tour.at)} onJump={()=>{setTour({...tour,heard:tour.at});setNavigationTarget(undefined);goTo(tourStop.place)}} onEnd={endTour}/>}
