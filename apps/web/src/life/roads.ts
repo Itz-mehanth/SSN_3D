@@ -1,6 +1,6 @@
 import type { CampusData, Point } from '../campus-scene'
 
-export interface RoadNode { x: number; z: number; links: { to: number; length: number; width: number }[] }
+export interface RoadNode { x: number; z: number; links: { to: number; length: number; width: number; /** A walk, not a road: people keep to its paving. */ walk?: boolean }[] }
 export interface Track { points: Float32Array; at: Float32Array; limit: Float32Array; length: number; end: number; before: number }
 
 /** The mapped roads as a graph. OpenStreetMap ways share vertices at junctions, so equal points are one node. */
@@ -17,7 +17,7 @@ export class Roads {
       const a = id(line[i - 1]), b = id(line[i])
       if (a === b || this.nodes[a].links.some((l) => l.to === b)) continue
       const length = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z), width = route.widthM
-      this.nodes[a].links.push({ to: b, length, width }); this.nodes[b].links.push({ to: a, length, width })
+      const walk = route.kind === 'path'; this.nodes[a].links.push({ to: b, length, width, walk }); this.nodes[b].links.push({ to: a, length, width, walk })
     }
   }
   /** Closest point on any road, with the nodes at either end. */

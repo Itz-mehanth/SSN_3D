@@ -368,7 +368,7 @@ const strung = locality.power.flatMap(({ line }) => line.slice(1).map((b, i) => 
 const inTheWay = ({ x, z, height, crown }) => pylonFeet.some(([a, b]) => Math.hypot(a - x, b - z) < 4.5 + crown * 0.3) || (height > 11 && strung.some(([a, b]) => segDistance([x, z], a, b) < 7))
   || locality.busStops.some((b) => Math.hypot(b.at[0] - x, b.at[1] - z) < 11) || nearEdge(x, z, landmarksOutside, 5) || landmarksOutside.some((p) => inRing([x, z], p[0]))
 // Channels and wells, each with the covers its crossings need.
-const services = { channels: utilities.channels.map((c) => ({ ...c, covers: c.lid ? lid(c, campus.routes) : crossings(c, campus.routes) })), outlet: utilities.outlet, wells: utilities.wells }
+const services = { channels: utilities.channels.map((c) => ({ ...c, covers: c.lid ? lid(c, campus.routes) : [...crossings(c, campus.routes), ...(c.slabs ?? []).map(([from, to]) => ({ from, to, routes: [] }))].sort((a, b) => a.from - b.from) })), outlet: utilities.outlet, wells: utilities.wells }
 const ditch = (x, z, reach) => services.channels.some((c) => c.line.slice(1).some((b, i) => segDistance([x, z], c.line[i], b) < c.half + reach))
 const inService = ({ x, z, crown }) => amenities.roadsideWater.some(({ ring }) => inRing([x, z], close(ring))) || ditch(x, z, 0.6 + Math.min(1, crown * 0.12)) || services.wells.some((w) => Math.hypot(x - w.at[0], z - w.at[1]) < w.radius + 1)
 const standing = plants.filter((p) => !indoors(p) && !inTheWay(p) && !inService(p))

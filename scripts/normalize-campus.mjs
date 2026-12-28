@@ -804,6 +804,11 @@ for (const { ring } of survey.forecourts) {
   const paving = landscape.surfaces.find(({ kind }) => kind === 'paving')
   paving.polygons = roundPolygons(polygonClipping.union(paving.polygons, polygonClipping.difference([[...ring, ring[0]]], ...buildings.map(({ polygons }) => polygons))))
 }
+// Lawn that runs right up to a wall, where the mapped paving stops short of it.
+{
+  const strips = survey.lawnEdges.map(({ ring }) => [[...ring, ring[0]]]), paving = landscape.surfaces.find(({ kind }) => kind === 'paving'), grass = landscape.surfaces.find(({ kind }) => kind === 'lawn')
+  paving.polygons = roundPolygons(polygonClipping.difference(paving.polygons, ...strips)); grass.polygons = roundPolygons(polygonClipping.union(grass.polygons, ...strips))
+}
 // The planted island in the forecourt: lawn, with a dark line of trees along the road.
 {
   const islands = survey.islands.map((ring) => [[...ring, ring[0]]]), paving = landscape.surfaces.find(({ kind }) => kind === 'paving'), grass = landscape.surfaces.find(({ kind }) => kind === 'lawn')
