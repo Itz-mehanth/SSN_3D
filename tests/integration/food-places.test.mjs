@@ -49,18 +49,42 @@ test('Metro Cafe has oblong white tables and red, yellow and olive chairs on a d
   assert.ok(food.cafeTables.length >= 4 && food.cafeTables.length <= 8)
 })
 
-test('Rishabh has its board of food pictures standing on the edge of a blue roof', () => {
-  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), board = faces(s, tones.board), roof = faces(s, tones.blueRoof).filter((f) => f.n[1] > 0.8)
-  assert.ok(board.length && roof.length); const front = roof.filter((f) => f.at[0] > -103)
+test('Rishabh has the long yellow board of food pictures in front, and a navy name board over the counter on its left-hand side', () => {
+  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), board = faces(s, tones.board), side = faces(s, tones.sideBoard), roof = faces(s, tones.blueRoof).filter((f) => f.n[1] > 0.8)
+  assert.ok(board.length && side.length && roof.length && food.boardPictures >= 18); const front = roof.filter((f) => f.at[0] > -103)
   assert.ok(front.length && Math.min(...board.map((f) => f.at[1])) > Math.min(...front.map((f) => f.at[1])), 'the board hangs below the eave')
-  assert.ok(food.boardPictures >= 18); assert.equal(s.signs.length, 1); assert.equal(s.signs[0].text, 'RISHABH FOOD COURT')
+  // Whoever faces the front looks west, so the left-hand side is the south.
+  assert.ok(board.every((f) => f.at[0] > -102)); assert.ok(side.some((f) => f.n[2] > 0.9 && f.at[2] > 109.5 && f.at[1] > 2.7), 'no name board on the left-hand side')
+  assert.deepEqual(s.signs.map((g) => g.text), ['RISHABH FOOD COURT', 'RISHABH FOOD COURT']); assert.deepEqual(s.signs.map((g) => Math.round(g.yaw * 100)).sort((a, b) => a - b), [0, 157])
+  assert.ok(faces(s, tones.panel).some((f) => f.n[2] > 0.9 && f.at[2] > 107), 'no counter on the left-hand side')
 })
 
-test('Rishabh has the stone-pattern wall under blue sheet, a white basin and a few steel standing tables', () => {
-  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k))
-  assert.ok(faces(s, tones.stones[0]).length > 20 && faces(s, tones.blueSheet).length > 6 && faces(s, tones.basin).length)
-  const stone = faces(s, tones.stones[0]); for (const f of stone) assert.ok(f.at[1] < 1.4, 'the stone pattern is a low wall')
-  assert.ok(food.courtTables.length <= 4, 'only a few tables are seen')
+test('Rishabh has its stone-pattern wall under blue sheet, and a basin outside on either side wall', () => {
+  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), basin = faces(s, tones.basin)
+  assert.ok(faces(s, tones.stones[0]).length > 20 && faces(s, tones.blueSheet).length > 6 && basin.length)
+  for (const f of faces(s, tones.stones[0])) assert.ok(f.at[1] < 1.4, 'the stone pattern is a low wall')
+  // Whoever faces the shop looks west, so their right hand is north.
+  const right = basin.filter((f) => f.at[2] < 98.8), left = basin.filter((f) => f.at[2] > 107.3); assert.ok(right.length && left.length && right.length + left.length === basin.length, 'a basin is missing, or stands somewhere else')
+  assert.ok(left.every((f) => f.at[0] < -110.5), 'the basin on the left is not near the back')
+})
+
+test('the left of Rishabh’s front is an open counter, with someone behind it who takes the orders', () => {
+  const court = ring('RISHABH FOOD COURT'), s = draw((k) => foodCourt(court, k)), who = food.courtKeeper(court), front = Math.max(...court.map((p) => p[0])) - 4.1
+  // Whoever takes orders looks out of the front, east, and stands in the southern half, which is the left as people come.
+  assert.ok(Math.abs(who.yaw - Math.PI / 2) < 0.01 && who.z > (Math.min(...court.map((p) => p[1])) + Math.max(...court.map((p) => p[1]))) / 2 && who.x < front - 0.5 && who.x > front - 1.6)
+  // Nothing hangs between the counter and the band over it, seen from in front.
+  const p = s.solid.position; for (let i = 0; i < p.length; i += 9) { const at = [0, 1, 2].map((a) => (p[i + a] + p[i + 3 + a] + p[i + 6 + a]) / 3); if (Math.abs(at[0] - front) < 0.25 && at[1] > 1.65 && at[1] < 2.5) assert.ok(Math.abs(at[2] - who.z) > 0.8, `something shuts the counter at ${at}`) }
+})
+
+test('two standing tables are under Rishabh’s roof, and outside stand more of them mixed with black tables to sit at', () => {
+  assert.equal(food.courtTables.filter(([, out]) => out < 0).length, 2); assert.ok(food.courtTables.filter(([, out]) => out > 0).length >= 2 && food.courtPicnics.length >= 2)
+  const court = ring('RISHABH FOOD COURT'), seats = food.courtSeats(court), s = draw((k) => foodCourt(court, k)), top = s.solid.position
+  assert.equal(seats.length, food.courtPicnics.length * 4)
+  for (const seat of seats) {
+    let near = false; for (let i = 0; i < top.length; i += 3) if (Math.abs(top[i + 1] - seat.y) < 0.02 && Math.hypot(top[i] - seat.x, top[i + 2] - seat.z) < 0.2) near = true
+    assert.ok(near, 'a seat hangs in the air')
+    const across = [seat.x + Math.sin(seat.yaw) * 0.74, seat.z + Math.cos(seat.yaw) * 0.74]; assert.ok(food.courtSolids(court).some(([r]) => across[0] > Math.min(...r.map((p) => p[0])) && across[0] < Math.max(...r.map((p) => p[0])) && across[1] > Math.min(...r.map((p) => p[1])) && across[1] < Math.max(...r.map((p) => p[1]))), 'a sitter has no table before them')
+  }
 })
 
 test('Snow Cube is a navy kiosk with a white hipped roof, and its name on the counter and on a board over a blue awning', () => {

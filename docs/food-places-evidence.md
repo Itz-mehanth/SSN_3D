@@ -61,7 +61,8 @@ Still guesses: how many tables stand at Rishabh, which wall its basin is on, Sno
 
 ## Changes of 2026-12-27
 
-A student who knows the place gave photographs of it, looked at for study and not copied here.
+A student who knows both places gave photographs of them, looked at for study and not copied here.
 
+* **Rishabh.** The front keeps the long yellow board of picture 3. A contributor's four photographs of 2026 show the left-hand side: a blue roof on posts along the whole length, a navy name board on its edge, an open counter over a cream panel and a stone-pattern wall under blue sheet. How far that roof reaches out (2.5 m) and where the counter starts are read by eye. The student asked for two standing tables under the roof in front, and outside a mix of standing tables and black mesh tables with benches. The student also asked for the left of the front to be open, with someone taking orders, and for a basin like that of picture 2 on the right-hand wall and another at the back of the left-hand wall. The door is drawn at the back, which is a guess. The exact spot of each table is a guess. The ground under the roof can now be walked on, up to the counter.
 * **Snow Cube.** Seen: a navy kiosk with a white hipped roof, its name in white on the counter and on a board over a blue awning on two posts, and beside it a food stall under a red and white striped awning. The striped front of picture 4 was taken for Snow Cube itself; it belongs to this stall. Sizes, tables and bins are estimates. The dark blue roof in the satellite picture of 2022 is older than the photographs.
 * Guarded by `food-places.test.mjs` and `shops.test.mjs`.

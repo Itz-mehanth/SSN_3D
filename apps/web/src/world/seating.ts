@@ -3,7 +3,7 @@ import { ringSeats, ringSolids } from './clock-tower.ts'
 import { benchSeats, type BenchSpot } from './tower-benches.ts'
 import { benchBoxes, benchPlaces, type Bench } from './gents-nine.ts'
 import { libraryPlinths } from './landmarks.ts'
-import { cafeChairs, cafeSolids, courtSolids, snowSolids } from './food-places.ts'
+import { cafeChairs, cafeSolids, courtFloor, courtKeeper, courtSeats, courtSolids, kitchenFloor, snowSolids } from './food-places.ts'
 
 /** Somewhere to sit: the middle of the seat, how high it is, and the way a sitter faces. A backless one can be sat on from either side. */
 export interface Seat { x: number; y: number; z: number; yaw: number; backless?: boolean }
@@ -18,7 +18,7 @@ interface Places { cafe?: P2; court?: P2[]; snow?: P2[]; store?: { ring: P2[]; y
 export function furnish({ cafe, court, snow, store, benches, parkBenches, tower, library }: Places): Fittings {
   const out: Fittings = { solids: [], seats: [], floors: [], staff: [] }
   if (cafe) { out.seats.push(...cafeChairs(cafe)); out.solids.push(...cafeSolids(cafe)) }
-  if (court) out.solids.push(...courtSolids(court))
+  if (court) { out.solids.push(...courtSolids(court)); out.seats.push(...courtSeats(court)); out.floors.push({ height: 0.27, polygons: [courtFloor(court), kitchenFloor(court)] }); out.staff.push({ name: 'Anna', voice: 'anna', ...courtKeeper(court), color: '#7d8f86' }) }
   if (snow) out.solids.push(...snowSolids(snow))
   if (parkBenches) { out.seats.push(...benchPlaces(parkBenches)); out.solids.push(...benchBoxes(parkBenches)) }
   if (tower) { out.seats.push(...ringSeats(tower)); out.solids.push(...ringSolids(tower)) }

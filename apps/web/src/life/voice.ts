@@ -4,7 +4,7 @@ import { game } from './game'
 import { live } from './live'
 
 type Line = { id: string; who: string; mood: string; text: string; seconds: number; /** Shown as a subtitle only. */ silent?: boolean }
-/** The shopkeepers at Ashwins. Nobody has recorded these yet, so they are read, not heard. */
+/** The shopkeepers at Ashwins and Rishabhs. Nobody has recorded these yet, so they are read, not heard. */
 const unrecorded: Line[] = ([
   ['anna', 'Vanakkam! What do you want today?', 2.4],
   ['anna', 'Hi, hi! Come in, the shop is open.', 2.4],
