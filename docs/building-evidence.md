@@ -2,13 +2,13 @@
 
 Written by `node scripts/write-building-evidence.mjs` from `data/campus/building-register/`. Do not edit by hand.
 
-116 buildings are drawn on campus.
+118 buildings are drawn on campus.
 
 | How well it is known | Buildings |
 |---|---|
 | Real, named, and its look follows a photograph | 24 |
 | Real and named, but only seen from above | 61 |
-| Real, but nobody has told us its name | 30 |
+| Real, but nobody has told us its name | 32 |
 | Not seen in any picture | 1 |
 
 ## Real, named, and its look follows a photograph
@@ -140,6 +140,8 @@ The roof is plainly there in dated pictures. The front is an estimate.
 | Unnamed: plain block | `way/765612854` | Outline as mapped (OpenStreetMap, 2026-12-16) | None: it stays plain and unnamed on purpose. Is anything on its outside wrong? |
 | Unnamed: plain block | `way/765619666` | Outline as mapped (OpenStreetMap, 2026-12-16) | None: it stays plain and unnamed on purpose. Is anything on its outside wrong? |
 | Unnamed: service rooms south of the grey-roofed hall | `detected/17542236-0254` | Flat grey roofs joined to the hall (Esri World Imagery, newest at capture, 2026) |  |
+| Unnamed: single-storey roof set into the west side of the canteen | `orbit/canteen-kitchen` | A lower roof inside a white parapet with cut corners, with a dark strip, a white sheet and a blue sheet beside it (Satellite picture sent by a student, 2026-12-28) | What is in the low part between the two wings of the Main Canteen? |
+| Unnamed: small block under a blue sheet, behind the canteen | `shed/canteen-lean-to` | Blue sheet roof 6.5 by 4 m at the south end of a working yard (Satellite picture sent by a student, 2026-12-28) | What is the blue-roofed shed behind the Main Canteen used for? |
 | Unnamed: small block under a blue sheet, behind the canteen | `shed/canteen-store` | Blue sheet roof 6.5 by 4 m at the south end of a working yard (Satellite picture sent by a student, 2026-12-27) | What is the blue-roofed shed behind the Main Canteen used for? |
 | Unnamed: small block with a dark middle to its roof | `shed/gate-tank` | Pale rim round a dark square on the roof; no tanks can be seen on it (Esri World Imagery Wayback, 2022-06-08); Same block (Esri World Imagery Wayback, 2023-06-13); Same block, blurred (Esri World Imagery Wayback, 2025-02-27); Same block; a wall or narrow lane runs past its east side (Esri World Imagery Wayback, 2025-07-31) | What is the small block with the dark roof middle, about 25 m south of the car park? |
 | Unnamed: small flat-roofed room | `orbit/ladies-store` | Pale flat roof 11 m by 6 m (Esri World Imagery, newest at capture, 2026) |  |

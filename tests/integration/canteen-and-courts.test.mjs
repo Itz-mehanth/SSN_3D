@@ -33,6 +33,18 @@ test('the_sports_hall_has_a_lower_flat_building_along_its_south, and both tennis
   for (const { polygons: [[ring]] } of courts) { const w = Math.max(...ring.map((p) => p[0])) - Math.min(...ring.map((p) => p[0])); assert.ok(Math.abs(w - 10.97) < 0.4); for (const p of ring) assert.ok(over(p, floor), `${p}`) }
 })
 test('the_walk_to_the_canteen_reaches_its_door_from_the_road', () => {
-  const ground = [...world.paths, ...surface('paving')]; for (const p of [[-127, -84.5], [-134.6, -95.6], [-140.2, -100.5], [-147, -107], [-151, -110]]) assert.ok(over(p, ground), `no paving at ${p}`)
+  const ground = [...world.paths, ...surface('paving')]; for (const p of [[-127, -84.5], [-134.6, -95.6], [-140.2, -100.5], [-147, -107], [-151, -110], [-154.2, -112.3]]) assert.ok(over(p, ground), `no paving at ${p}`)
   assert.ok(!over([-160, -137], building('way/765619686').polygons), 'the north wing is still too wide')
+})
+test('the_canteen_has_its_low_kitchen_roof_between_the_wings, a cut corner by the door and blue sheet roofs behind', async () => {
+  const canteen = building('way/765619686'), kitchen = building('orbit/canteen-kitchen'); assert.ok(kitchen.floors < canteen.floors)
+  for (const p of [[-166, -124], [-173, -122]]) assert.ok(over(p, kitchen.polygons) && !over(p, canteen.polygons), `${p}`)
+  assert.ok(over([-155.6, -112.7], canteen.polygons) && !over([-154, -112], canteen.polygons), 'the corner by the door is square again')
+  const roofs = (await json('data/campus/roofs.json')).roofs; assert.ok(roofs['way/765619686'].plain && roofs['way/765619686'].lines.length >= 3)
+  assert.deepEqual(world.amenities.sheds.filter((s) => s.id.startsWith('canteen')).map((s) => s.roof), ['#8ea6c4', '#8ea6c4'])
+})
+test('the_canteen_has_its_name_once, at the top of the cut corner over the door', async () => {
+  const { raise } = await import('../../apps/web/src/world/architecture.ts'), { Mesher } = await import('../../apps/web/src/world/mesher.ts'), signs = []
+  raise(building('way/765619686'), new Mesher(), new Mesher(), signs, () => 0, true); assert.deepEqual(signs.map((s) => s.text), ['MAIN CANTEEN'])
+  const [{ position: [x, y, z], yaw }] = signs; assert.ok(Math.hypot(x + 155, z + 113.1) < 0.6 && y > 6 && Math.abs(yaw - Math.PI / 4) < 0.15, `${x}, ${y}, ${z}, ${yaw}`)
 })

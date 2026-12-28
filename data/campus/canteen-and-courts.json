@@ -2,7 +2,7 @@
   "note": "Read by eye from two satellite pictures sent by a student on 2026-12-27: the Main Canteen, the round island on its road, and the sports halls and courts west of it. Joined to amenities.json when the map is built: lists are added to, and an outline given here replaces the one there. Metres east (x) and south (z).",
   "redrawn": {
     "way/1435782880": [[-249.3, -151.9], [-240.2, -151.9], [-240.2, -153.3], [-207.4, -153.3], [-207.4, -151.7], [-202.9, -150.5], [-202.9, -115.5], [-249.3, -115.5]],
-    "way/765619686": [[-174.47, -125.09], [-172.6, -125.1], [-172.7, -129], [-172.9, -140], [-163.6, -140.2], [-163.4, -136], [-160.9, -135.9], [-160.8, -132.5], [-153.6, -132.7], [-153.4, -129.6], [-137.9, -129.9], [-137.5, -114.6], [-156.6, -114.1], [-156.1, -96.3], [-171.8, -95.9], [-172.4, -118.3], [-174.3, -118.3]],
+    "way/765619686": [[-172.6,-118.3],[-165.2,-118.3],[-161.1,-120.5],[-161.1,-126.3],[-164.1,-129.5],[-172.8,-129.5],[-172.9,-140],[-163.6,-140.2],[-163.4,-136],[-160.9,-135.9],[-160.8,-132.5],[-153.6,-132.7],[-153.4,-129.6],[-137.9,-129.9],[-137.5,-114.6],[-153.4,-114.6],[-156.5,-111.6],[-156.1,-96.3],[-171.8,-95.9]],
     "way/765612828": [[-288.1, -108], [-277.1, -108], [-277.1, -84.2], [-288.1, -84.2]],
     "way/765612829": [[-307, -108], [-296, -108], [-296, -84.2], [-307, -84.2]],
     "way/765612831": [[-313.2, -35], [-297.2, -35], [-297.2, -3.8], [-313.2, -3.8]]
@@ -21,14 +21,14 @@
     [[-108.2, -85.6], [-97, -85.6], [-97, -74.6], [-108.2, -74.6]]
   ],
   "pergolas": [
-    {"ring": [[-156, -112], [-153.4, -112], [-153.4, -98.4], [-156, -98.4]], "height": 3.1, "source": "Satellite picture sent by a student, 2026-12-27: a white slatted strip along the front of the canteen; height is a guess"},
-    {"ring": [[-221.8, -163.9], [-207.4, -163.9], [-207.4, -153.4], [-221.8, -153.4]], "height": 3.4, "round": {"at": [-214.6, -156.7], "radius": 7.2, "to": -153.4}, "source": "Satellite picture sent by a student, 2026-12-27: a round white lattice behind the sports hall, cut off by its wall; height is a guess"}
+    {"ring":[[-156.1,-114.3],[-151.6,-114.3],[-151.6,-97.6],[-156.1,-97.6]],"height":3.1,"strip":{"line":[[-154.9,-97.8],[-154.9,-111.4],[-152,-114.3]],"width":2.3},"canopy":[[-152.3,-112.2],[-153.5,-110],[-148.9,-108]],"source":"Satellite pictures sent by a student, 2026-12-27 and 2026-12-28: a white slatted strip along the front of the canteen that turns with its cut corner, and a small white three-sided roof over the door; heights are a guess"}
   ],
   "lone": [
     {"at": [-102.6, -80.1], "height": 8.5, "crown": 9.5, "species": "pungan", "source": "Satellite picture sent by a student, 2026-12-27: one round crown fills the round island by the canteen; height and kind are a guess"}
   ],
   "sheds": [
-    {"id": "canteen-store", "roof": "#8ea6c4", "ring": [[-181.4, -125.7], [-174.8, -125.7], [-174.8, -121.7], [-181.4, -121.7]], "as": "block", "guess": "Satellite picture sent by a student, 2026-12-27: a blue sheet roof behind the canteen. What is inside was not seen."}
+    {"id":"canteen-store","roof":"#8ea6c4","ring":[[-182.1,-125.6],[-176,-125.6],[-176,-121.2],[-182.1,-121.2]],"guess":"Satellite pictures sent by a student, 2026-12-27 and 2026-12-28: a blue sheet roof behind the canteen. What is inside was not seen."},
+    {"id":"canteen-lean-to","roof":"#8ea6c4","ring":[[-175.2,-129.3],[-170.1,-129.3],[-170.1,-125.7],[-175.2,-125.7]],"guess":"Satellite picture sent by a student, 2026-12-28: a smaller blue sheet roof between the yard and the kitchen. What is inside was not seen."}
   ],
   "shifted": {
     "way/765619687": {"by": [1.1, -0.4], "why": "Satellite picture sent by a student, 2026-12-27: the four strips of the roof lie 1 m east of the mapped outline."}

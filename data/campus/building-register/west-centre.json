@@ -221,6 +221,23 @@
       "note": "Drawn again on 2026-12-27. Students call it MC. An earlier remark that it \"is not there\" meant it was missing on our map."
     },
     {
+      "id": "shed/canteen-lean-to",
+      "drawn": true,
+      "name": null,
+      "kind": "small block under a blue sheet, behind the canteen",
+      "evidence": [
+        {
+          "what": "Blue sheet roof 6.5 by 4 m at the south end of a working yard",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-28"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "Only its roof was seen.",
+      "question": "What is the blue-roofed shed behind the Main Canteen used for?"
+    },
+    {
       "id": "shed/canteen-store",
       "drawn": true,
       "name": null,
@@ -262,6 +279,23 @@
       "certainty": "likely",
       "action": "keep",
       "note": "The listing is closed, so the gym may have moved into the sports complex."
+    },
+    {
+      "id": "orbit/canteen-kitchen",
+      "drawn": true,
+      "name": null,
+      "kind": "single-storey roof set into the west side of the canteen",
+      "evidence": [
+        {
+          "what": "A lower roof inside a white parapet with cut corners, with a dark strip, a white sheet and a blue sheet beside it",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-28"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "The outline is clear; that it is one storey, and that it is the kitchen, are guesses.",
+      "question": "What is in the low part between the two wings of the Main Canteen?"
     },
     {
       "id": "orbit/sports-annexe",
