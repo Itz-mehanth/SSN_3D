@@ -15,7 +15,7 @@ export interface Sink { solid: Mesher; glass: Mesher; signs: Sign[]; beds: Bed[]
 
 export { clockTower, plazaHeight, plazaRadius, towerShaft, towerSolids, towerWalls, walkRadius, walkTile } from './clock-tower.ts'
 export { vinayakarTemple } from './vinayakar-temple.ts'
-export { cafeLamps, courtLamps, courtRoom, foodCourt, kiosk, metroCafe } from './food-places.ts'
+export { cafeLamps, courtLamps, foodCourt, kiosk, metroCafe } from './food-places.ts'
 
 /** The lit board over the fountain garden's north entry, facing the car park. `out` is its face, from the middle of the fountain. */
 export const welcomeBoard = { text: 'Welcome to SSN College of Engineering', width: 2.3, height: 0.42, y: 2.56, out: 11.86 }

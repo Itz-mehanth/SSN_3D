@@ -23,7 +23,7 @@ before(async () => {
   }
   const [landmarks, shops, { Mesher }, { amenitySolids }] = await Promise.all(['landmarks.ts', 'shops.ts', 'mesher.ts', 'amenities.ts'].map(load))
   const walls = makeWalkArea(campus.boundary.ring, [
-    ...world.buildings.filter((b) => b.id !== store.id && b.style !== 'food').flatMap((b) => b.polygons), landmarks.courtRoom(court), shops.shopRoom(store.ring), ...amenitySolids(world.amenities),
+    ...world.buildings.filter((b) => b.id !== store.id).flatMap((b) => b.polygons), shops.shopRoom(store.ring), ...amenitySolids(world.amenities),
     ...campus.scenicSpots.flatMap(({ model }) => (model.collisions ?? [model.envelope]).map((ring) => [ring])),
   ])
   const furniture = makeWalkArea(campus.boundary.ring, fittings.solids)
@@ -58,8 +58,8 @@ test('walking at furniture from any side stops outside it', () => {
 })
 
 test('every seat can be reached and every shopkeeper can be greeted', () => {
-  // Six cafe tables with four chairs, three black tables with four places, and two places on each marble bench and each red bench. The rest is the slab round the tower's red walk.
-  const slab = fittings.seats.length - 24 - 12 - (world.amenities.towerBenches.at.length + world.amenities.gentsNine.benches.length) * 2
+  // Six cafe tables with four chairs, and two places on each marble bench and each red bench. The rest is the slab round the tower's red walk.
+  const slab = fittings.seats.length - 24 - (world.amenities.towerBenches.at.length + world.amenities.gentsNine.benches.length) * 2
   assert.ok(slab > 40, `${slab} places on the slab`)
   const reach = (x, z, r) => Array.from({ length: 36 }, (_, i) => i * Math.PI / 18).some((a) => walkFits(x + Math.sin(a) * r, z + Math.cos(a) * r))
   for (const seat of fittings.seats) assert.ok(reach(seat.x, seat.z, 0.9), `no way to the seat at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}`)
