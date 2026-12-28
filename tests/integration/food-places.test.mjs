@@ -49,11 +49,14 @@ test('Metro Cafe has oblong white tables and red, yellow and olive chairs on a d
   assert.ok(food.cafeTables.length >= 4 && food.cafeTables.length <= 8)
 })
 
-test('Rishabh has a plain name board standing on the edge of a blue roof, with no pictures or dishes on it', () => {
-  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), board = faces(s, tones.board), roof = faces(s, tones.blueRoof).filter((f) => f.n[1] > 0.8)
-  assert.ok(board.length && roof.length); const front = roof.filter((f) => f.at[0] > -103)
+test('Rishabh has the long yellow board of food pictures in front, and a navy name board over the counter on its left-hand side', () => {
+  const s = draw((k) => foodCourt(ring('RISHABH FOOD COURT'), k)), board = faces(s, tones.board), side = faces(s, tones.sideBoard), roof = faces(s, tones.blueRoof).filter((f) => f.n[1] > 0.8)
+  assert.ok(board.length && side.length && roof.length && food.boardPictures >= 18); const front = roof.filter((f) => f.at[0] > -103)
   assert.ok(front.length && Math.min(...board.map((f) => f.at[1])) > Math.min(...front.map((f) => f.at[1])), 'the board hangs below the eave')
-  assert.deepEqual(s.signs.map((g) => g.text), ['RISHABH FOOD COURT'])
+  // Whoever faces the front looks west, so the left-hand side is the south.
+  assert.ok(board.every((f) => f.at[0] > -102)); assert.ok(side.some((f) => f.n[2] > 0.9 && f.at[2] > 109.5 && f.at[1] > 2.7), 'no name board on the left-hand side')
+  assert.deepEqual(s.signs.map((g) => g.text), ['RISHABH FOOD COURT', 'RISHABH FOOD COURT']); assert.deepEqual(s.signs.map((g) => Math.round(g.yaw * 100)).sort((a, b) => a - b), [0, 157])
+  assert.ok(faces(s, tones.panel).some((f) => f.n[2] > 0.9 && f.at[2] > 107), 'no counter on the left-hand side')
 })
 
 test('Rishabh has its stone-pattern wall under blue sheet, and a basin outside on the right-hand wall', () => {

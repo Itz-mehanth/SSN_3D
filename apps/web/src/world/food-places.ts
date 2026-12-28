@@ -9,7 +9,7 @@ import { rgb, Surf, type SurfId, type V3 } from './mesher.ts'
 
 export const tones = {
   cafeRoof: '#d9d3c4', red: '#a81f2a', yellow: '#dba01a', olive: '#4c5f45', tileBlack: '#1a1a1d', leaf: '#2c5230',
-  blueRoof: '#5f8fc2', blueSheet: '#2468a8', snowRoof: '#eceae4', snowNavy: '#1d2558', board: '#22315f', basin: '#e9ebe9', stones: ['#8a6a4b', '#a5835f', '#6f553f', '#b89a74'],
+  blueRoof: '#5f8fc2', blueSheet: '#2468a8', snowRoof: '#eceae4', snowNavy: '#1d2558', board: '#dcd99a', sideBoard: '#22315f', panel: '#dedcd0', basin: '#e9ebe9', stones: ['#8a6a4b', '#a5835f', '#6f553f', '#b89a74'],
   stripe: '#c8353b', crushGreen: '#579f58',
   chaiWall: '#d98a1f', chaiEdge: '#f0b428', counterBrown: '#5b3d2c', postYellow: '#e6b81e', fruitOrange: '#e98a24',
   snackCounter: '#dfe3e4', puff: '#d6a04c', pakoda: '#96571f', pizza: '#c4452b',
@@ -188,24 +188,30 @@ export function metroCafe([x, z]: P2, sink: Sink) {
 
 /* ------------------------------------------------------------------ Rishabh food court */
 
-/** Round steel tables to stand at, as [across, out from the edge of the roof]: two in the shade, two on the sand. */
-export const courtTables: P2[] = [[-2.1, -1.1], [1.4, -1.3], [-3, 1.9], [2.6, 2]]
-/** Black mesh tables with a bench on either side, on the sand further out. */
-export const courtPicnics: P2[] = [[-3.7, 5.1], [0, 4.6], [3.7, 5.2]]
+/** Round steel tables to stand at, as [across, out from the edge of the roof]: two in the shade, three on the sand. */
+export const courtTables: P2[] = [[-2.1, -1.1], [1.4, -1.3], [-1.6, 2.6], [1.7, 3.1], [-8.2, 1.2]]
+/** Black mesh tables with a bench on either side, on the sand: two beside the left-hand side, one at the corner in front. */
+export const courtPicnics: P2[] = [[-9.2, -1.7], [-9.7, -5.4], [-4.4, 5.1]]
+const columns = 11, rows = 3
+/** Pictures on the long board in front, leaving room for the name in the top row. */
+export const boardPictures = columns * rows - 4
 /** The counter stands this far behind the edge of the roof; the dark blue bins and the basin on the right-hand wall. */
-const counter = 4.1, courtBins = [0.6, 1.35], basinAt = 1.1
+const counter = 4.1, /** How far the roof on the left-hand side reaches out. */ porch = 2.5, courtBins = [0.6, 1.35], basinAt = 1.1
 /** A point across and out from the edge of the roof, on the campus. */
 const courtPlace = (ring: P2[]) => { const { w, d, at } = spread(ring, Math.PI / 2); return { half: w / 2, to: ([u, out]: P2): P2 => [at[0] + d / 2 + out, at[1] - u], deep: d } }
 /** The kitchen. The ground under the lean-to is open to walk on. */
 export const courtRoom = (ring: P2[]): P2[][] => { const { half, to, deep } = courtPlace(ring); return [block(-half, -deep, half, -counter + 0.42).map(to)] }
+/** The posts of the side roof, as distances back from the front edge. */
+const sidePosts = (deep: number) => [-0.2, -deep / 3, -deep * 2 / 3, -deep + 0.2]
 /** What nobody can walk through: tables, posts, bins and the basin. */
 export const courtSolids = (ring: P2[]): P2[][][] => {
-  const { half, to } = courtPlace(ring), posts = [-half + 0.12, -half / 3, half / 3, half - 0.12]
-  return [...courtTables.map((t) => round(to(t), 0.5)), ...courtPicnics.map(([u, out]) => block(u - 0.68, out - 0.88, u + 0.68, out + 0.88).map(to)), ...posts.map((u) => block(u - 0.08, 0.02, u + 0.08, 0.18).map(to)),
+  const { half, to, deep } = courtPlace(ring), posts = [-half + 0.12, -half / 3, half / 3, half - 0.12]
+  const side = sidePosts(deep).map((out) => block(-half - porch + 0.02, out - 0.08, -half - porch + 0.18, out + 0.08).map(to))
+  return [...side, ...courtTables.map((t) => round(to(t), 0.5)), ...courtPicnics.map(([u, out]) => block(u - 0.68, out - 0.88, u + 0.68, out + 0.88).map(to)), ...posts.map((u) => block(u - 0.08, 0.02, u + 0.08, 0.18).map(to)),
     ...courtBins.map((u) => block(half - u - 0.28, -0.78, half - u + 0.28, -0.32).map(to)), block(half - 0.12, -counter - basinAt - 0.3, half + 0.34, -counter - basinAt + 0.3).map(to)].map((r) => [r])
 }
-/** The slab under the lean-to. */
-export const courtFloor = (ring: P2[]): P2[][] => { const { half, to } = courtPlace(ring); return [block(-half, -counter + 0.4, half, 0).map(to)] }
+/** The slab under the roof in front and the one on the left-hand side. */
+export const courtFloor = (ring: P2[]): P2[][] => { const { half, to, deep } = courtPlace(ring); return [([[-half - porch, 0], [half, 0], [half, -counter + 0.4], [-half, -counter + 0.4], [-half, -deep], [-half - porch, -deep], [-half - porch, 0]] as P2[]).map(to)] }
 /** Four places at every black table, looking across it. */
 export const courtSeats = (ring: P2[]) => { const { to } = courtPlace(ring); return courtPicnics.flatMap(([u, out]) => [-1, 1].flatMap((side) => [-0.33, 0.33].map((a) => { const [x, z] = to([u + a, out + side * 0.74]); return { x, y: 0.62, z, yaw: Math.PI / 2 + (side > 0 ? Math.PI : 0) } }))) }
 
@@ -244,15 +250,40 @@ function stoneFacing({ box, p, n, solid }: Frame, a: number, b: number, z: numbe
   for (let y = y0, r = 0; y < y0 + high - 0.02; r++) { const h = Math.min(0.05 + odd(r * 3.3) * 0.045, y0 + high - y); for (let u = a, k = 0; u < b - 0.01; k++) { const w = Math.min(0.14 + odd(r * 7 + k * 1.9) * 0.3, b - u), o = odd(r * 5 + k) * 0.025; solid.quad(p(u + 0.004, y + 0.004, z + o), p(u + w - 0.004, y + 0.004, z + o), p(u + w - 0.004, y + h - 0.004, z + o), p(u + 0.004, y + h - 0.004, z + o), stones[Math.floor(odd(r * 2.7 + k * 4.1) * 4)], Surf.stone, n(0, 0, 1)); u += w } y += h }
 }
 
-/** The two strip lights under the lean-to, seen in the picture. */
-export const courtLamps = (ring: P2[]): Lamp[] => { const { w, d, at } = spread(ring, Math.PI / 2); return [-0.25, 0.22].map((k) => ({ x: at[0] + d / 2 - 0.7, y: 2.6, z: at[1] + k * w, color: '#eef4ff', power: 34, radius: 10, reach: 4 })) }
+/** The two strip lights under the roof in front, seen in the picture, and one over the counter on the side. */
+export const courtLamps = (ring: P2[]): Lamp[] => { const { w, d, at } = spread(ring, Math.PI / 2); return [-0.25, 0.22].map((k) => ({ x: at[0] + d / 2 - 0.7, y: 2.6, z: at[1] + k * w, color: '#eef4ff', power: 34, radius: 10, reach: 4 })).concat({ x: at[0] + d / 2 - 6.4, y: 2.6, z: at[1] + w / 2 + 0.9, color: '#eef4ff', power: 34, radius: 10, reach: 4 }) }
+/**
+ * The left-hand side, from a contributor's photographs: a roof on posts along the whole length, the navy name board on its edge,
+ * and an open counter over a cream panel, with a stone-pattern wall under blue sheet beyond it. x runs from the back to the front.
+ */
+function courtSide(f: Frame, { back, shop, front, floor, eaves, under, low }: Record<'back' | 'shop' | 'front' | 'floor' | 'eaves' | 'low', number> & { under: V3 }) {
+  const { box, rod, sheet, ribs, say, patch } = f, inside = rgb('#8f9597'), wall = -0.1, cut = back + (shop - back) * 0.42, edge = porch + 0.35, top = (z: number) => 2.98 - z * 0.12, mid = (back + front) / 2, long = front - back
+  box(mid, 0.05, porch / 2, long, floor - 0.05, porch, slab, Surf.concrete)
+  // The wall: stone pattern and blue sheet towards the back, then the counter.
+  stoneFacing(f, back + 0.1, cut, wall + 0.06, floor, 1.02); ribs([cut, wall], [back + 0.1, wall], floor + 1.02, eaves + 0.06, T.blueSheet, inside)
+  const m = (cut + shop) / 2, w = shop - cut
+  box(m, floor, wall, w, 0.95, 0.1, T.panel, smooth); box(m, floor + 0.95, wall + 0.08, w + 0.1, 0.05, 0.6, steel)
+  box(m, 2.42, wall, w, eaves + 0.06 - 2.42, 0.08, T.blueSheet, smooth); for (const x of [cut + 0.04, shop - 0.04]) box(x, floor, wall, 0.09, eaves - floor, 0.09, post)
+  // Navy menu boards over the counter, without any words.
+  for (let i = 0; i < 4; i++) patch(cut + 0.1 + i * w / 4, cut + (i + 1) * w / 4 - 0.02, 2.46, 2.86, wall + 0.045, T.sideBoard)
+  for (const [k, r, h] of [[0.2, 0.17, 0.3], [0.34, 0.13, 0.22], [0.78, 0.2, 0.26]]) rod(cut + w * k, floor + 1, wall - 0.02, r, h, steel, 12, r * 0.94)
+  // The roof, its posts and a strip light.
+  sheet(back - 0.2, front + 0.55, [-0.02, top(0)], [edge, top(edge)], T.blueRoof, under)
+  for (const x of sidePosts(long).map((out) => front + out)) { box(x, floor, porch - 0.1, 0.1, top(porch) - floor - 0.08, 0.1, post); box(x, top(porch) - 0.2, porch / 2, 0.06, 0.1, porch, post) }
+  box(mid, top(porch) - 0.13, porch - 0.1, long, 0.07, 0.06, post); box(front - 6.4, top(0.9) - 0.17, 0.9, 1.25, 0.05, 0.06, glow, Surf.glow)
+  // Where this roof stands a little above the one in front.
+  box((shop + front + 0.55) / 2, low - 0.02, -0.2, front + 0.55 - shop, top(0) - low + 0.04, 0.04, T.blueRoof)
+  const y = top(porch) + 0.02, bx = m + 0.2, z = porch + 0.1
+  box(bx, y, z, 4.6, 1.3, 0.06, T.sideBoard, smooth); for (const x of [-1.9, 1.9]) box(bx + x, y - 0.05, z - 0.1, 0.07, 1.22, 0.07, post)
+  say('RISHABH FOOD COURT', bx, y + 0.65, z + 0.036, 4.2, 0.6, '#e4e9e8', 'sans')
+}
 export function foodCourt(ring: P2[], sink: Sink) {
   const yaw = Math.PI / 2, { w, d, at } = spread(ring, yaw), f = frame(at, yaw, sink), { box, rod, patch, say, sheet, ribs, p, n, solid, pane } = f
   const inside = rgb('#8f9597'), under = rgb('#6d747a'), red = rgb('#b3202a'), floor = 0.27, front = d / 2, back = -d / 2, lean = front - 3.9, shop = lean - 0.2, hw = w / 2, eaves = 3.05, ridge = 3.75
   box(0, 0.05, 0, w, floor - 0.05, d, slab, Surf.concrete)
   // Blue ribbed sheet outside, grey within.
   ribs([-hw + 0.1, back + 0.1], [hw - 0.1, back + 0.1], floor, eaves + 0.03, T.blueSheet, inside)
-  ribs([-hw + 0.1, shop], [-hw + 0.1, back + 0.1], floor, eaves + 0.06, T.blueSheet, inside); ribs([hw - 0.1, back + 0.1], [hw - 0.1, shop], floor, eaves + 0.06, T.blueSheet, inside)
+  ribs([hw - 0.1, back + 0.1], [hw - 0.1, shop], floor, eaves + 0.06, T.blueSheet, inside)
   // The ridge runs from the back to the lean-to over the front.
   for (const s of [-1, 1]) {
     const count = Math.round((lean - back) / 0.3) * 2, step = (lean - back + 0.3) / count, l = Math.hypot(hw + 0.25, ridge - eaves), up = n(s * (ridge - eaves) / l, (hw + 0.25) / l, 0), rise = (i: number) => (i % 4 === 1 || i % 4 === 2 ? 0.045 : 0)
@@ -267,16 +298,29 @@ export function foodCourt(ring: P2[], sink: Sink) {
   for (const x of [-hw + 0.12, -hw / 3, hw / 3, hw - 0.12]) { box(x, floor, front + 0.1, 0.11, low(front) - floor - 0.12, 0.11, post); box(x, low(lean) - 0.36, (lean + front) / 2, 0.06, 0.1, front - lean, post) }
   for (const v of [lean + 0.9, front - 0.3]) box(0, low(v) - 0.13, v, w, 0.07, 0.06, post)
   for (const x of [-hw * 0.5, hw * 0.45]) box(x, low(front - 0.7) - 0.17, front - 0.7, 1.25, 0.05, 0.06, glow, Surf.glow)
-  // A plain name board stands on the edge of the roof. The real one is covered in pictures of food, left out on purpose.
-  const bz = front + 0.12, y0 = low(front) + 0.02
-  box(0, y0, bz, 5.6, 1.32, 0.06, T.board, smooth); for (const x of [-2.3, 2.3]) box(x, y0 - 0.05, bz - 0.1, 0.07, 1.25, 0.07, post)
-  say('RISHABH FOOD COURT', 0, y0 + 0.66, bz + 0.036, 5.2, 0.7, '#e4e9e8', 'sans')
+  // The board stands on the edge of the roof: pale yellow, three rows of food pictures, the name in the top row.
+  const bz = front + 0.12, bw = w - 0.5, y0 = low(front) + 0.02, bh = 1.32, cw = bw / columns, ch = bh / rows
+  box(0, y0, bz, bw, bh, 0.05, T.board, smooth)
+  for (let i = 0; i < 5; i++) box(-bw / 2 + 0.2 + i * (bw - 0.4) / 4, y0 - 0.05, bz - 0.3, 0.05, bh * 0.75, 0.05, post)
+  const ground2 = ['#4f7a45', '#d8d2c0', '#77563a', '#c7b48c', '#5d7f55', '#a4b3ae'].map(rgb), meal = ['#e8dfc4', '#b9682c', '#7b3a22', '#d6a646', '#6d8c3c', '#efe9da'].map(rgb)
+  for (let r = 0, k = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
+    if (r === rows - 1 && c >= 4 && c <= 7) continue
+    k++; const x0 = -bw / 2 + c * cw + 0.035, x1 = x0 + cw - 0.07, a = y0 + r * ch + 0.03, b = a + ch - 0.06, mx = (x0 + x1) / 2, my = (a + b) / 2
+    patch(x0, x1, a, b, bz + 0.029, ground2[Math.floor(odd(k * 1.3) * 6)], smooth)
+    const blob = (ox: number, oy: number, rx: number, ry: number, lift: number, color: V3, sides = 8) => { const o = p(mx + ox, my + oy, bz + lift), q = (t: number): V3 => p(mx + ox + Math.cos(t) * rx, my + oy + Math.sin(t) * ry, bz + lift); for (let i = 0; i < sides; i++) solid.quad(o, q(i / sides * 6.2832), q((i + 1) / sides * 6.2832), o, color, smooth, n(0, 0, 1)) }
+    // A plate off centre with a heap of small irregular dabs: read as a photograph of food, never as a real dish.
+    const plate = odd(k * 7.7), px = (odd(k * 3.9) - 0.5) * 0.12, py = (odd(k * 5.3) - 0.5) * 0.05, hue = Math.floor(odd(k * 2.1) * 6)
+    blob(px, py, 0.2 + plate * 0.07, 0.13 + plate * 0.03, 0.031, plate > 0.75 ? rgb('#3f6b35') : rgb(plate > 0.4 ? '#cfcabb' : '#a9a08c'), 14)
+    for (let i = 0; i < 9; i++) blob(px + (odd(k * 11 + i) - 0.5) * 0.24, py + (odd(k * 13 + i * 2.1) - 0.5) * 0.14, 0.03 + odd(k + i * 1.7) * 0.05, 0.022 + odd(k + i * 2.9) * 0.028, 0.0325 + i * 0.0006, meal[(hue + (i % 3 ? 0 : 1 + i)) % 6], 6)
+  }
+  say('RISHABH FOOD COURT', (4 + 2) * cw - bw / 2, y0 + bh - ch / 2, bz + 0.032, cw * 3.8, 0.26, '#2c3a2a')
   // Front of the kitchen: the counter, then a stone-pattern wall and a plain blue door.
   const split = -hw * 0.18
   box((split + hw) / 2, floor, shop, hw - split - 0.2, 0.92, 0.55, rgb('#8d8a80'), smooth); box((split + hw) / 2, floor + 0.92, shop + 0.04, hw - split - 0.12, 0.05, 0.72, steel)
   box((split + hw) / 2, 2.55, shop, hw - split, 0.5, 0.08, rgb('#2b3342'))
   stoneFacing(f, -hw + 1.25, split, shop + 0.05, floor, 1.02); ribs([split, shop], [-hw + 1.25, shop], floor + 1.02, eaves, T.blueSheet, inside)
   box(-hw + 0.7, floor, shop, 1.02, 2.1, 0.06, rgb('#1f73bd')); box(-hw + 1.08, floor + 1, shop + 0.05, 0.05, 0.16, 0.05, steel); ribs([-hw + 1.25, shop], [-hw + 0.1, shop], floor + 2.12, eaves, T.blueSheet, inside)
+  courtSide(frame(((q: V3): P2 => [q[0], q[2]])(p(-hw, 0, 0)), yaw - Math.PI / 2, sink), { back, shop, front, floor, eaves, under, low: low(front) })
   // The wash basin hangs outside on the right-hand wall, over a piece of the same stone pattern.
   const wall = frame(((q: V3): P2 => [q[0], q[2]])(p(hw - 0.05, 0, shop - basinAt)), yaw + Math.PI / 2, sink)
   stoneFacing(wall, -0.75, 0.75, 0.1, ground, 1.12); wall.box(0, 0.8, 0.24, 0.5, 0.05, 0.36, T.basin, smooth); for (const [ox, oz, sx, sz] of [[0, 0.41, 0.54, 0.04], [0, 0.07, 0.54, 0.04], [0.25, 0.24, 0.04, 0.38], [-0.25, 0.24, 0.04, 0.38]]) wall.box(ox, 0.82, oz, sx, 0.12, sz, T.basin, smooth)

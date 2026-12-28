@@ -19,7 +19,7 @@
       {"id":"bus-bay","short":"Bus bay","name":"Bus Bay","at":[794,-50]},
       {"id":"vinayakar-temple","short":"Temple"},
       {"id":"gate-parking","short":"Gate parking","name":"Gate Parking","at":[824,-2]},
-      {"id":"cse-parking","short":"College parking","name":"SSN College Car Parking","at":[158,30]}
+      {"id":"cse-parking","short":"CSE parking","name":"CSE Parking","at":[158,30]}
     ] },
     { "id": "study", "name": "Departments", "places": [
       {"id":"way/1435780741","short":"CSE","name":"Computer Science and Engineering"},
