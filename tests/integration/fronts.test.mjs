@@ -46,3 +46,8 @@ test('the walker is given the solids and the floors of the fronts, and the drone
   assert.equal(found.fittings.solids.length, solids.length); assert.equal(found.fittings.floors.length, floors.length); assert.equal(found.roofs.length, 2)
   assert.match(String(await readFile(new URL('../../apps/web/src/campus.tsx', import.meta.url))), /withFronts\(await worldObstacles\(/)
 })
+test('the Administrative Block carries its own name on the side by the entrance, and no other letters', async () => {
+  const shelter = fronts.shelters['way/765612844']
+  assert.deepEqual(shelter.name.lines, ['ADMINISTRATIVE BLOCK']); assert.ok(shelter.name.at[0] > -66 && shelter.name.at[1] > 52 && shelter.name.at[1] < 63)
+  assert.ok(!JSON.stringify(shelter).includes('SSN')); assert.ok(shelter.name.y - shelter.name.height / 2 > shelter.under, 'the letters hang below the roof edge')
+})

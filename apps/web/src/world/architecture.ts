@@ -385,15 +385,14 @@ export interface Shelter {
   columns: { at: P2[]; size: number; round?: boolean; under?: number }[]
   /** A grey stripe round the edge of the roof, a brown lip under it and a dark ceiling. */
   striped?: boolean
-  /** Raised letters on a wall under the roof. */
-  badge?: { at: P2; text: string; y: number; height: number }
+  /** The name of the building, on the edge of the roof nearest to `at`. */
   name?: { at: P2; lines: string[]; y: number; height: number; color?: string }
 }
 /**
  * A building whose roof stands out over its walls, on columns, so people can walk in under the edge.
  * `polygons` holds the walls at the ground. Everything above them follows the edge of the roof.
  */
-function shelterOver(building: StyledBuilding, { roof, under, parapet, rooms = [], glazing, columns, striped, badge, name }: Shelter, top: number, b: Builder, signs: Sign[], paint: V3) {
+function shelterOver(building: StyledBuilding, { roof, under, parapet, rooms = [], glazing, columns, striped, name }: Shelter, top: number, b: Builder, signs: Sign[], paint: V3) {
   const { solid } = b, ground = 0.17, close = (ring: P2[]) => orient([...ring, ring[0]], true)
   const edge = close(roof), base = ground + under, high = top + parapet
   const soffit = (ring: P2[], y: number) => {
@@ -446,7 +445,6 @@ function shelterOver(building: StyledBuilding, { roof, under, parapet, rooms = [
     lines.forEach((text, i) => signs.push({ text, position: b.at(wall, s, ground + y - i * tall * 1.3, 0.07), yaw: Math.atan2(wall.n[0], wall.n[1]), width: text.length * tall * 0.66, height: tall, color }))
   }
   if (name) lettering(rim, name.at, name.lines, name.y, name.height, name.color ?? '#1e2a44')
-  if (badge) lettering(low, badge.at, [badge.text], badge.y, badge.height, '#22335e')
   return edge
 }
 
