@@ -1,4 +1,6 @@
 import walkFittings from '../../../data/campus/walk-fittings.json'
+import fronts from '../../../data/campus/fronts.json'
+import { withFronts, type Fronts } from './world/fronts'
 import { firstLight, nextLight, type Lighting } from './world/clock'
 import type { ReactNode } from "react"
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -274,7 +276,7 @@ export function CampusApp() {
         const response = await fetch(datasetUrl, { signal: abort.signal })
         if (!response.ok) throw new Error(`Campus snapshot HTTP ${response.status}`)
         const snapshot: CampusData = await response.json()
-        Object.assign(snapshot, await worldObstacles(snapshot))
+        Object.assign(snapshot, withFronts(await worldObstacles(snapshot), fronts as unknown as Fronts))
         if (abort.signal.aborted) return
         setData(snapshot)
       } catch {

@@ -13,6 +13,7 @@ scripts/art/make-textures.py ─ apps/web/public/world-art/ (committed; needs Py
 | --- | --- |
 | `world.tsx` | Loads the data, builds the scene, moves the shadow map, applies the time of day |
 | `architecture.ts` | Raises one footprint into a building: bays, reveals, glazing, parapets, roofs, doors and sign |
+| `fronts.ts` | The fronts drawn after photographs, from `data/campus/fronts.json`: steps, planters, pillars, stone balls, joints in the paving, and what of it is solid |
 | `roofs.ts` | What stands on a flat roof: rooms, tanks, panels, sheets and courts, only from `data/campus/roofs.json` |
 | `fountain-flow.ts`, `fountain-stone.ts`, `fountain.tsx` | Fountain: how its water moves (plain numbers, tested), its carved stone, and the five water draws |
 | `landmarks.ts` | Clock tower, fountain garden, main gate, library, cafe, open-air theatre, kerbs, lamps, benches, coaches |

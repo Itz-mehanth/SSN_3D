@@ -28,7 +28,15 @@ Seen in real pictures or papers, and still wrong or missing here:
 - Power towers, lake waves and reflections, dawn and opening at the visitor's own hour: `towers-water-ar.test.mjs`, `time-of-day.test.mjs`. Tower heights, waves and wind are estimates.
 - Gents 9: no way to Biomedical, tiled walk, benches by the T, planted dome court; `gents-nine.test.mjs`. Estimates: number and spots of benches, the tiles and plants.
 - 9A faces west and 9B faces Gents 7 and 8. The line of the T of paving north of the block is a guess.
-- Administration Block: the way in is at the round tiles, set in under the roof: `admin-entrance.test.mjs`. Its depth, pillar and doors are estimates.
+- Administration Block: the way in is at the round tiles, set in under the roof: `admin-entrance.test.mjs`. Photographs of it came later the same day, see below.
+
+## 2026-12-26: three fronts after photographs
+
+Drawn from photographs a contributor supplied; the list is `data/campus/fronts.json`, the checks are `fronts.test.mjs` and `admin-entrance.test.mjs`. Every height, size and exact spot is read by eye, not measured.
+
+- School of Law: the curved front hall with its roof on columns, granite step and ramp, paved court with dark joints, the name wall in its bed. The outline of the hall and of the paving are estimates.
+- Administration Block: the roof on paired columns with its grey stripe, the walls set back under it, black steps, arched glass door, planted oval at the corner and grass joints in the paving. This replaces the plain cut-away corner. The way in is still at the round tiles.
+- Auditorium: six tapering white pillars round the bed and a row of seven stone balls beside the walk. Their number and spacing are estimates.
 
 ## Local browser baseline
 

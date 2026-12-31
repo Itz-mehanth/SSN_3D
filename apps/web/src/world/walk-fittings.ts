@@ -6,14 +6,14 @@ import type { Board } from './boards.ts'
 
 export interface WalkFittings {
   /** Raised floors. `rise` is the height above the ground. */
-  terraces: { id: string; ring: P2[]; rise: number }[]
+  terraces: { id: string; ring: P2[]; rise: number; tone?: 'granite' | 'slab' | 'concrete' }[]
   /** A sloping walk. `rise` is its height at each end, `rail` how far right of the middle a handrail stands. */
   ramps: { id: string; from: P2; to: P2; widthM: number; rise: [number, number]; rail?: number[] }[]
   /** Clipped rows along a line. People cannot walk through them. */
   hedges: { id: string; line: P2[]; heightM: number; plant?: 'croton' }[]
   boards: Board[]
 }
-const g = 0.17, concrete = rgb('#aeaca5'), steel = rgb('#c3c8cb'), white = rgb('#eceeec'), blue = rgb('#1f62c0')
+const g = 0.17, concrete = rgb('#aeaca5'), steel = rgb('#c3c8cb'), white = rgb('#eceeec'), blue = rgb('#1f62c0'), tones = { concrete, granite: rgb('#3b3c40'), slab: rgb('#cfc9bb') }
 const closed = (ring: P2[]) => [...ring, ring[0]]
 /** A point `t` of the way up a ramp and `across` metres right of its middle. */
 const rampSpot = ({ from: [ax, az], to: [bx, bz] }: WalkFittings['ramps'][number]) => { const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; return (t: number, across: number): P2 => [ax + ux * l * t - uz * across, az + uz * l * t + ux * across] }
@@ -34,10 +34,10 @@ export function walkSolids({ terraces, ramps, hedges, boards }: WalkFittings) {
 }
 
 export function walkFittings({ terraces, ramps, hedges, boards }: WalkFittings, sinkAt: (p: P2) => Sink) {
-  for (const { ring, rise } of terraces) {
+  for (const { ring, rise, tone = 'concrete' } of terraces) {
     const { solid } = sinkAt(ring[0]), area = ring.reduce((sum, [ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length]; return sum + ax * bz - bx * az }, 0)
-    solid.polygon(ring, ShapeUtils.triangulateShape(ring.map(([x, z]) => new Vector2(x, z)), []), g + rise, concrete, Surf.concrete as 0)
-    ring.forEach(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az) || 1, out = Math.sign(area); solid.quad([ax, g - 0.1, az], [bx, g - 0.1, bz], [bx, g + rise, bz], [ax, g + rise, az], concrete, Surf.concrete, [(bz - az) / l * out, 0, (ax - bx) / l * out], [0.85, 0.85, 1, 1]) })
+    solid.polygon(ring, ShapeUtils.triangulateShape(ring.map(([x, z]) => new Vector2(x, z)), []), g + rise, tones[tone], (tone === 'slab' ? Surf.paving : Surf.step) as 0)
+    ring.forEach(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az) || 1, out = Math.sign(area); solid.quad([ax, g - 0.1, az], [bx, g - 0.1, bz], [bx, g + rise, bz], [ax, g + rise, az], tones[tone], Surf.step, [(bz - az) / l * out, 0, (ax - bx) / l * out], [0.85, 0.85, 1, 1]) })
   }
   for (const ramp of ramps) {
     const { rise: [low, high], widthM, rail = [] } = ramp, spot = rampSpot(ramp), { solid } = sinkAt(ramp.from), h = widthM / 2, [a, b, c, d] = [spot(0, -h), spot(1, -h), spot(1, h), spot(0, h)], length = Math.hypot(ramp.to[0] - ramp.from[0], ramp.to[1] - ramp.from[1])
