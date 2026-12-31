@@ -1,0 +1,31 @@
+.tour-card { position: absolute; z-index: 36; left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 28px)); box-sizing: border-box; padding: 12px 14px 14px; border-radius: 14px; background: #12305cf2; color: #fff; font-family: "Instrument Sans Variable", "Segoe UI", sans-serif; box-shadow: 0 10px 34px #0a1a3055; pointer-events: auto; }
+.tour-card[data-mode="watch"] { bottom: max(18px, env(safe-area-inset-bottom)); }
+.tour-card[data-mode="walk"] { top: max(14px, env(safe-area-inset-top)); width: min(420px, calc(100% - 520px)); min-width: 300px; }
+.tour-card header { display: flex; align-items: center; gap: 6px; }
+.tour-card small { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #ffc400; }
+.tour-card strong { display: block; margin-top: 2px; font-size: 19px; line-height: 1.25; }
+.tour-card p { margin: 5px 0 11px; font-size: 14.5px; line-height: 1.45; }
+.tour-card button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: #ffffff24; color: #fff; font-family: inherit; font-weight: 650; font-size: 14px; line-height: 1; cursor: pointer; }
+.tour-card button:hover { background: #ffffff3d; }
+.tour-card button:disabled { opacity: .4; cursor: default; }
+.tour-card .tour-plain { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.tour-list { max-height: min(46vh, 340px); overflow-y: auto; overscroll-behavior: contain; margin: 8px 0 10px; padding-right: 4px; }
+.tour-list h3 { position: sticky; top: 0; margin: 0; padding: 6px 2px 4px; background: #12305c; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #ffc400; }
+.tour-card .tour-list button { display: block; width: 100%; min-height: 34px; margin-bottom: 4px; text-align: left; font-weight: 500; line-height: 1.25; }
+.tour-card .tour-list button[aria-current] { background: #ffc400; color: #1b1b1a; font-weight: 650; }
+@media (max-height: 460px) { .tour-list { max-height: 34vh; } }
+.tour-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tour-card .tour-next { margin-left: auto; background: #ffc400; color: #1b1b1a; }
+.tour-card .tour-next:hover { background: #ffd23a; }
+/* The meet-a-friend pop-up shares this spot, so it waits until the tour is over. */
+body:has(.tour-card[data-mode="walk"]) .ssn-meet { display: none; }
+/* Narrow screens: on foot the card sits under the small map, clear of the thumb controls. */
+@media (max-width: 860px) {
+  .tour-card[data-mode="walk"] { top: calc(max(14px, env(safe-area-inset-top)) + 166px); left: 12px; transform: none; width: min(360px, calc(100% - 78px)); min-width: 0; }
+  .tour-card[data-mode="walk"] p { font-size: 13px; }
+  .tour-card[data-mode="walk"] strong { font-size: 16px; }
+}
+@media (max-height: 460px) {
+  .tour-card[data-mode="walk"] { top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(340px, 46vw); padding: 8px 10px 9px; }
+  .tour-card p { margin: 3px 0 7px; font-size: 12.5px; }
+}

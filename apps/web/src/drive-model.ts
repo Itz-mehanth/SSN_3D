@@ -47,6 +47,25 @@ function nearEdge(x: number, z: number, ring: Point[], margin = radius) {
   return false
 }
 
+/**
+ * Whether a point is on open ground, clear of its edge by the margin. The outlines are long and this is asked
+ * very often, so it is settled once for each small square that no edge comes near: such a square is all in or all out.
+ */
+function indexGround(grounds: Point[][], margin: number) {
+  const size = 4, across = size * Math.SQRT1_2, squares = new Map<number, boolean | null>()
+  const exact = (x: number, z: number) => grounds.some((ring) => insideRing(x, z, ring) && !nearEdge(x, z, ring, margin))
+  return (x: number, z: number) => {
+    const i = Math.floor(x / size), j = Math.floor(z / size), key = i * 65536 + j
+    let whole = squares.get(key)
+    if (whole === undefined) {
+      const cx = (i + 0.5) * size, cz = (j + 0.5) * size
+      whole = grounds.some((ring) => nearEdge(cx, cz, ring, margin + across)) ? null : grounds.some((ring) => insideRing(cx, cz, ring))
+      squares.set(key, whole)
+    }
+    return whole ?? exact(x, z)
+  }
+}
+
 function indexTrunks(trunks: Point[], clearance: number) {
   const cellSize = 8
   const cells = new Map<string, Point[]>()
@@ -91,7 +110,7 @@ export function makeRideHeight(
 }
 
 export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = [], beyond: Point[][] = []) {
-  const hitsTrunk = indexTrunks(trunks, 1.04), grounds = [boundary, ...beyond]
+  const hitsTrunk = indexTrunks(trunks, 1.04), onGround = indexGround([boundary, ...beyond], radius)
   const buildings = footprints.map(([outline, ...holes]) => ({
     outline, holes,
     bounds: [Math.min(...outline.map(([x]) => x)) - radius, Math.min(...outline.map(([, z]) => z)) - radius,
@@ -103,7 +122,7 @@ export function makeDriveArea(boundary: Point[], footprints: Polygon[], trunks: 
     for (const offset of [-0.96, 0, 0.96]) {
       const px = x + offset * dx
       const pz = z + offset * dz
-      if (!grounds.some((ring) => insideRing(px, pz, ring) && !nearEdge(px, pz, ring))) return false
+      if (!onGround(px, pz)) return false
       if (hitsTrunk(px, pz)) return false
       if (buildings.some(({ outline, holes, bounds: [minX, minZ, maxX, maxZ] }) =>
         px >= minX && px <= maxX && pz >= minZ && pz <= maxZ
@@ -229,12 +248,13 @@ export function stepDrive(state: DriveState, delta: number, throttle: number, st
 export function makeWalkArea(boundary: Point[], footprints: Polygon[], trunks: Point[] = [], beyond: Point[][] = []) {
   const margin = 0.32
   const hitsTrunk = indexTrunks(trunks, 0.55)
-  const solids = footprints.map((polygon) => { const xs = polygon[0].map(([x]) => x), zs = polygon[0].map(([, z]) => z); return { polygon, bounds: [Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin] } })
+  // Outline and holes are split here, once: this test runs far too often to take them apart each time.
+  const solids = footprints.map(([outline, ...holes]) => { const xs = outline.map(([x]) => x), zs = outline.map(([, z]) => z); return { outline, holes, bounds: [Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin] } })
   // `beyond` holds overlapping pieces of open ground outside the wall, such as the highway verge.
-  const grounds = [boundary, ...beyond]
-  return (x: number, z: number) => grounds.some((ring) => insideRing(x, z, ring) && !nearEdge(x, z, ring, margin))
+  const onGround = indexGround([boundary, ...beyond], margin)
+  return (x: number, z: number) => onGround(x, z)
     && !hitsTrunk(x, z)
-    && !solids.some(({ polygon: [outline, ...holes], bounds: [minX, minZ, maxX, maxZ] }) => x > minX && x < maxX && z > minZ && z < maxZ && (nearEdge(x, z, outline, margin)
+    && !solids.some(({ outline, holes, bounds: [minX, minZ, maxX, maxZ] }) => x > minX && x < maxX && z > minZ && z < maxZ && (nearEdge(x, z, outline, margin)
       || (insideRing(x, z, outline) && !holes.some(hole => insideRing(x, z, hole) && !nearEdge(x, z, hole, margin)))))
 }
 export interface WalkState { x: number; z: number; yaw: number; speed: number }

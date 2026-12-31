@@ -63,3 +63,9 @@ export function say(who: string, mood: string, options: { name?: string; at?: { 
   return line.seconds
 }
 export const speaking = () => performance.now() / 1000 < busyUntil
+/** Keeps everyone else quiet for a while, for a voice that plays outside this queue (the tour guide). */
+export function hush(seconds: number) {
+  try { playing?.stop() } catch { /* It had already ended. */ }
+  window.clearTimeout(clear); game.set({ subtitle: null })
+  busyUntil = performance.now() / 1000 + seconds; rankNow = Infinity
+}

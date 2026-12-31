@@ -7,6 +7,30 @@ The campus viewer includes a drivable compact car, walkable free-roam mode, and 
 
 - Strips of blue light stand in the four corner slots at night, brighter beside the clock, from a contributor's night photo. Their exact colour and strength are estimates. By day they are not drawn.
 
+## 2026-12-27: food counters
+
+Done: ten food places sell 74 dishes for the game's money, each with its own drawn-in-code model that is eaten bite by bite (`apps/web/src/food/`, guard `food.test.mjs`).
+
+Not settled:
+
+- Menus, prices and the kind of food at each place are made up for the game. Fresh Crush sells candy here, though its sign says sugarcane juice.
+- Central Perk and Ashwin's have no counter in the model: the spot is on the open ground nearest to them.
+- Other players do not see you eating. The bought food is saved in the browser only.
+- UG Mess, PG Mess and Food Park have no menu yet.
+- Checked in headless Chromium with software rendering, not on a real phone or graphics card.
+
+## 2026-12-27: directions and guided tour
+
+Done: arrows on the ground and a line on the map to the chosen place (`apps/web/src/wayfinding/`), and a guided tour of all 89 listed places (`apps/web/src/tour/`), with a list to jump to any of them. The arrows and the yellow mark go once the player is within 10 m. Guard: `wayfinding.test.mjs`. `makeWalkArea` and `makeDriveArea` now settle the outline test once per small square, with the same answers, because a route asks it very often.
+
+Not settled:
+
+- The tour captions were drafted from the map data. They need the team's review, and the recordings were not checked by ear.
+- A route ends at the nearest open ground, which may not be the door.
+- Gents 5, Gents 6, Ladies 1 and PG ladies A are not reached on foot from the gate: the route stops about 15 m short. Why is not known yet. Places far outside the wall are only partly routed.
+- Such unreached places take several seconds before arrows appear. The search runs a few milliseconds a frame.
+- Checked in headless Chromium with software rendering, not on a real phone or graphics card.
+
 ## 2026-12-26: photos compared with the model
 
 Done: the low circular slab to sit on round the red walk at the clock tower, open at five paths; red tiles now reach it. Guard: `tower-ring-seat.test.mjs`. Its height and width are estimates.

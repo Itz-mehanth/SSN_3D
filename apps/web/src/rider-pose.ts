@@ -40,7 +40,12 @@ export function createRiderRig(model: Object3D) {
   const jointRotation = new Quaternion(), correction = new Quaternion(), parentRotation = new Quaternion()
   const lateralAxis = new Vector3(1, 0, 0), verticalAxis = new Vector3(0, 1, 0)
   const direction = new Quaternion()
-  const animated = [hips, spine, ...limbs.flatMap(limb => [...limb.arm, ...limb.leg])]
+  // The hoodie model names its arm bones another way; only reaching for food looks for those names.
+  const reaching = limbs.map((limb, i) => {
+    const s = i ? 'R' : 'L'
+    return { sign: limb.sign, arm: limb.arm.map((node, part) => node ?? find(['UpperArm', 'LowerArm', 'Wrist'][part] + s)) }
+  })
+  const animated = [...new Set([hips, spine, ...limbs.flatMap(limb => [...limb.arm, ...limb.leg]), ...reaching.flatMap(limb => limb.arm)])]
     .filter((node): node is Object3D => Boolean(node))
     .map(node => ({ node, position: new Vector3(), rotation: new Quaternion() }))
   let applied = false
@@ -79,11 +84,7 @@ export function createRiderRig(model: Object3D) {
     const weight = ride.blend
     // Getting onto a chair, the feet step in front of it first and the body comes down last, so nothing passes through the seat.
     const chair = ride.id === 'chair', lead = chair ? Math.min(1, weight * 1.5) : weight, drop = chair ? Math.max(0, weight - 0.3) / 0.7 : weight
-    for (const bone of animated) {
-      bone.position.copy(bone.node.position)
-      bone.rotation.copy(bone.node.quaternion)
-    }
-    applied = true
+    keep()
     root.getWorldQuaternion(direction)
     if (chair) limbs.forEach(({ leg }, i) => { if (leg[2]) root.worldToLocal(leg[2].getWorldPosition(standing[i])) })
     target.set(profile.seat[0], profile.seat[1] + 0.11, profile.seat[2] + 0.06)
@@ -120,11 +121,26 @@ export function createRiderRig(model: Object3D) {
     }
   }
   const hand = new Vector3()
+  /** Remembers the animation's own pose once a frame, before the first change to it. */
+  const keep = () => {
+    if (!applied) for (const bone of animated) { bone.position.copy(bone.node.position); bone.rotation.copy(bone.node.quaternion) }
+    applied = true
+  }
+  /** Puts the wrists at places given in metres from the character's feet, facing +Z. A hand left out goes on as it was. */
+  const reach = (root: Group, hands: { left?: readonly number[]; right?: readonly number[] }, weight: number) => {
+    keep()
+    root.getWorldQuaternion(direction)
+    for (const limb of reaching) {
+      const to = limb.sign > 0 ? hands.left : hands.right
+      if (!to) continue
+      hand.set(to[0], to[1], to[2])
+      solve(limb.arm, root.localToWorld(hand), bend.set(limb.sign * 0.8, -0.6, -0.1).applyQuaternion(direction), weight)
+    }
+  }
   /** Reaches for hand positions given in metres from the character's feet, facing +Z. */
   const gesture = (root: Group, kind: string, t: number, weight: number) => {
     if (kind === 'sit') return
-    for (const bone of animated) { bone.position.copy(bone.node.position); bone.rotation.copy(bone.node.quaternion) }
-    applied = true
+    keep()
     root.getWorldQuaternion(direction)
     for (const limb of limbs) {
       const s = limb.sign, beat = Math.sin(t * 8)
@@ -141,6 +157,7 @@ export function createRiderRig(model: Object3D) {
   return {
     apply,
     gesture,
+    reach,
     restore() {
       if (!applied) return
       for (const bone of animated) {

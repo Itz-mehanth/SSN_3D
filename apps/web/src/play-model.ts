@@ -2,11 +2,12 @@
 
 // ------------------------------------------------------------------ keys
 export type Bindable = 'forward' | 'reverse' | 'left' | 'right' | 'brake' | 'handbrake' | 'sprint' | 'interact' | 'punch' | 'camera' | 'behind'
-  | 'walk' | 'cycle' | 'car' | 'drone' | 'map' | 'talk' | 'job' | 'horn' | 'radio' | 'ignition' | 'clip' | 'photo' | 'sound' | 'help'
+  | 'food' | 'walk' | 'cycle' | 'car' | 'drone' | 'map' | 'talk' | 'job' | 'horn' | 'radio' | 'ignition' | 'clip' | 'photo' | 'sound' | 'help'
 export const bindable: readonly (readonly [Bindable, string, string])[] = [
   ['forward', 'Forward', 'KeyW'], ['reverse', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'],
   ['sprint', 'Run, or fly fast', 'ShiftLeft'], ['brake', 'Jump, brake, or fly up', 'Space'], ['handbrake', 'Handbrake, or fly down', 'KeyX'],
   ['interact', 'Get in or out, sit or stand', 'KeyE'], ['punch', 'Punch', 'KeyF'], ['camera', 'Change camera', 'KeyC'], ['behind', 'Look behind', 'KeyZ'],
+  ['food', 'Food menu, or your food', 'KeyO'],
   ['walk', 'Go on foot', 'Digit1'], ['cycle', 'Take the bicycle', 'Digit2'], ['car', 'Take the car', 'Digit3'], ['drone', 'Fly the drone', 'Digit4'],
   ['map', 'Map', 'KeyM'], ['talk', 'Talk to someone', 'KeyT'], ['job', 'Start or stop a job', 'KeyJ'], ['horn', 'Horn or bell', 'KeyG'], ['radio', 'Next radio station', 'KeyQ'],
   ['ignition', 'Motorcycle engine', 'KeyI'], ['photo', 'Photo mode', 'KeyP'], ['clip', 'Save a clip', 'KeyV'], ['sound', 'Sound on or off', 'KeyN'], ['help', 'Show the controls', 'KeyH'],

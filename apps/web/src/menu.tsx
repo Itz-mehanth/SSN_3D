@@ -19,7 +19,7 @@ function Switch({ label, on, onChange }: { label: string; on: boolean; onChange:
   return <button type="button" role="switch" aria-checked={on} className="menu-switch" onClick={onChange}>{label}<i aria-hidden="true" /></button>
 }
 
-export function Menu({ tab, onTab, onClose, keys, onKeys, looking, onLooking, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, clashes, onClashes, performance, onPerformance, fullscreen, onFullscreen, onClip, onInvite, onBuild, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
+export function Menu({ tab, onTab, onClose, keys, onKeys, looking, onLooking, data, driving, touch, places, discovered, challenges, quality, tier, onQuality, lighting, onLighting, view, onView, sound, volume, onSound, onVolume, haptics, onHaptics, passengers, onPassengers, clashes, onClashes, performance, onPerformance, fullscreen, onFullscreen, onClip, onInvite, onTour, onBuild, onPhoto, onRestart, onReset, onPlace, onTravel, onNotice, onLeave, onJob, weather, onWeather, flowing, onFlowing }: {
   tab: MenuTab; onTab: (tab: MenuTab) => void; onClose: () => void; keys: Bindings; onKeys: (keys: Bindings) => void; looking: LookSettings; onLooking: (look: LookSettings) => void; data?: CampusData; driving: boolean; touch: boolean
   places: Place[]; discovered: string[]; challenges: Challenge[]
   quality: 'auto' | 'low' | 'balanced' | 'ultra'; tier: string; onQuality: (q: 'auto' | 'low' | 'balanced' | 'ultra') => void
@@ -28,6 +28,7 @@ export function Menu({ tab, onTab, onClose, keys, onKeys, looking, onLooking, da
   sound: boolean; volume: number; onSound: () => void; onVolume: (v: number) => void; haptics: boolean; onHaptics: () => void
   passengers: boolean; onPassengers: () => void; clashes: boolean; onClashes: () => void
   performance: boolean; onPerformance: () => void; fullscreen: boolean; onFullscreen: () => void
+  onTour: (mode: 'watch' | 'walk') => void
   onClip?: () => void; onInvite: () => void; onBuild: () => void; onPhoto: () => void; onRestart: () => void; onReset: () => void; onPlace: (p: Place) => void; onTravel: (p: Place) => void; onNotice: () => void; onLeave: () => void; onJob: (id: string) => void
   weather: 'changing' | 'clear' | 'rain'; onWeather: (w: 'changing' | 'clear' | 'rain') => void; flowing: boolean; onFlowing: () => void
 }) {
@@ -64,6 +65,8 @@ export function Menu({ tab, onTab, onClose, keys, onKeys, looking, onLooking, da
           <button type="button" className="menu-link" onClick={onRestart}>Picture broken? Restart graphics on Low</button>
         </>}
         {tab === 'places' && <>
+          <p>New here? Take the guided tour.</p>
+          <div className="menu-actions"><button type="button" onClick={() => onTour('watch')}>Watch from above</button><button type="button" onClick={() => onTour('walk')}>Walk it</button></div>
           <input className="menu-search" type="search" aria-label="Search places" placeholder="Search places" value={query} onChange={(e) => setQuery(e.target.value)} />
           <p>{driving ? 'Pick a place to be guided there, or jump straight to it.' : 'Pick a place to fly to it.'} You have visited {places.filter((p) => discovered.includes(p.id)).length} of {places.length}.</p>
           <ul className="menu-places">{found.map((place) => <li key={place.id}>

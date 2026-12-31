@@ -3,6 +3,7 @@ import type { CampusData, Place, Point } from './campus-scene'
 import type { DriveReport } from './drive-scene'
 import { world } from './life/campus-life'
 import { live } from './life/live'
+import { useGuidance } from './wayfinding/store'
 
 /** Small map that follows the player, or the whole campus with places to pick when `full` is set. */
 export function DriveMap({ data, drive, places, target, full = false, onPick }: {
@@ -11,6 +12,7 @@ export function DriveMap({ data, drive, places, target, full = false, onPick }: 
   const canvas = useRef<HTMLCanvasElement>(null)
   const project = useRef<(point: Point) => Point>((p) => p)
   const [size, setSize] = useState<[number, number]>([200, 124])
+  const guidance = useGuidance()
   useEffect(() => {
     const node = canvas.current
     if (!node) return
@@ -57,6 +59,12 @@ export function DriveMap({ data, drive, places, target, full = false, onPick }: 
       context.beginPath(); for (const polygon of building.polygons) for (const ring of polygon) trace(ring, true)
       context.fillStyle = building.id === target?.id ? '#f2b705' : '#7f93ad'
       context.fill('evenodd')
+    }
+    if (guidance && guidance.to === target?.id && guidance.rest.length > 1) {
+      // The way there: a dark edge under yellow, so it shows on white roads and green ground alike.
+      for (const [colour, weight] of [['#12305c', full ? 6 : 5], ['#ffc400', full ? 3.5 : 3]] as const) {
+        context.beginPath(); trace(guidance.rest); context.strokeStyle = colour; context.lineWidth = weight; context.stroke()
+      }
     }
     type Box = [number, number, number, number]
     const labels: Box[] = [], crowded: [string, number, number, number][] = []
@@ -105,7 +113,7 @@ export function DriveMap({ data, drive, places, target, full = false, onPick }: 
       context.fillStyle = '#1f5aa6'; context.fill(); context.strokeStyle = '#fff'; context.lineWidth = 2; context.stroke()
       context.restore()
     }
-  }, [data, drive.position, drive.rideables, drive.vehicle, drive.yaw, full, places, target, size])
+  }, [data, drive.position, drive.rideables, drive.vehicle, drive.yaw, full, places, target, size, guidance])
 
   return <canvas ref={canvas} className={full ? 'map-full' : 'map-small'} role="img"
     aria-label={full ? 'Map of the whole campus, north at the top' : 'Map around you, north at the top'} data-position={drive.position?.join(',')}

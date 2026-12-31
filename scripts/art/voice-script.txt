@@ -160,3 +160,92 @@ nila | radio-rain | It is pouring outside. Drive slowly, and enjoy the smell of 
 nila | radio-night | Late night on S S N World Radio. If you are still awake, so am I.
 nila | radio-evening | Golden hour on campus. Somebody please go and look at the sky.
 nila | welcome | Welcome to S S N World! This campus is still being built, so things may look a little different. Go and explore!
+nila | tour-gate | Welcome to the campus tour. I am Nila. This is the main gate, and the long road from here leads you in.
+nila | tour-auditorium | This is the main auditorium, also listed as Justice Pratap Singh Auditorium.
+nila | tour-clock | The clock tower. It is the tallest thing on this campus model, so use it to find your way.
+nila | tour-academic | These two blocks are Computer Science, and Information Technology.
+nila | tour-cdc | This is the Career Development Centre. Everyone calls it C D C.
+nila | tour-fountain | The water fountain garden, with its rings of columns and flowers. A lovely place to meet.
+nila | tour-library | This is the Central Library.
+nila | tour-cafe | Metro Cafe. A good time for a filter coffee, no?
+nila | tour-sports | The sports complex. The courts and playing fields are further west.
+nila | tour-gate-parking | Parking for cars and two wheelers, close to the gate.
+nila | tour-bus-bay | The bus bay, where the college buses stand.
+nila | tour-temple | This is the Vinayakar Temple.
+nila | tour-drivers-shed | The drivers' shed.
+nila | tour-open-air | The open air theatre, with its stage under the sky.
+nila | tour-college-parking | This is the college car parking.
+nila | tour-park | Vama Sundari Park. A green corner of the campus.
+nila | tour-waiting-hall | The waiting hall for parents.
+nila | tour-admin | This is the Administration Block.
+nila | tour-mini-auditorium | The Mini Auditorium.
+nila | tour-well-one | This is one of the campus wells. Well number one.
+nila | tour-well-two | Well number two.
+nila | tour-well-three | And well number three.
+nila | tour-snu-one | Now the departments. This is Academic Block 1 of Shiv Nadar University.
+nila | tour-snu-two | Academic Block 2 of Shiv Nadar University.
+nila | tour-snu-three | Academic Block 3 of Shiv Nadar University, for the Humanities.
+nila | tour-civil-block | This is the Civil Block.
+nila | tour-mechanical | The Mechanical Block.
+nila | tour-mechanical-east | The East Wing of Mechanical Engineering.
+nila | tour-incubation | The Incubation Centre.
+nila | tour-labs | The Chemistry and Physics Laboratory.
+nila | tour-ece | Electronics and Communication Engineering, or E C E.
+nila | tour-ece-annexe | The E C E Annexe.
+nila | tour-eee-civil | E E E and Civil Engineering.
+nila | tour-clinic | The clinic is here, in the Biomedical block.
+nila | tour-chemical | This is Chemical Engineering.
+nila | tour-biomedical | Biomedical Engineering.
+nila | tour-it | Information Technology.
+nila | tour-cse-annexe | The C S E Annexe.
+nila | tour-law | The School of Law.
+nila | tour-management | The School of Management.
+nila | tour-bank | The Tamilnad Mercantile Bank, inside the Management block.
+nila | tour-career-education | The School of Advanced Career Education.
+nila | tour-food-park | Now for the food. This is the Food Park.
+nila | tour-ug-mess | The U G Mess.
+nila | tour-nilavan | Nilavan's.
+nila | tour-pg-mess | The P G Mess.
+nila | tour-pr-canteen | The P R Canteen.
+nila | tour-rishabh | Rishabh Food Court.
+nila | tour-snow-cube | Snow Cube.
+nila | tour-fresh-crush | Fresh Crush.
+nila | tour-chai-truck | The chai truck.
+nila | tour-ashwins | Ashwin's, at Ladies Hostel 4.
+nila | tour-canteen | The Main Canteen, which everyone calls M C.
+nila | tour-central-perk | Central Perk.
+nila | tour-pg-ladies | Now the hostels and homes. This is Block A of the postgraduate ladies hostel.
+nila | tour-ladies-one | Ladies Hostel, Block 1.
+nila | tour-ladies-two | Ladies Hostel, Block 2.
+nila | tour-ladies-three | Ladies Hostel, Block 3.
+nila | tour-ladies-four | Ladies Hostel 4.
+nila | tour-ladies-six | Ladies Hostel 6.
+nila | tour-staff-c | Staff Quarters, Block C.
+nila | tour-staff-b | Staff Quarters, Block B.
+nila | tour-staff-quarters | The Staff Quarters.
+nila | tour-guest-house | The Guest House.
+nila | tour-staff-houses | The houses of the Staff Quarters.
+nila | tour-gents-one | Gents Hostel 1.
+nila | tour-old-building | The old building. It is no longer in use.
+nila | tour-laundry | The hostel laundry.
+nila | tour-gents-three | Gents Hostel 3.
+nila | tour-gents-six | Gents Hostel 6.
+nila | tour-gents-five | Gents Hostel 5.
+nila | tour-gents-four | Gents Hostel 4.
+nila | tour-gents-two | Gents Hostel 2.
+nila | tour-gents-nine | Gents Hostel 9, with its two blocks, 9 A and 9 B.
+nila | tour-international | Gents Hostel 7 and 8, the International Hostel.
+nila | tour-hostel-ground | Time for sports. This is the hostel ground.
+nila | tour-hostel-court | The basketball court by the hostels.
+nila | tour-ug-ground | The U G cricket ground.
+nila | tour-pg-ground | The P G cricket ground.
+nila | tour-gym | The S S N Gym.
+nila | tour-tennis | The tennis courts.
+nila | tour-basketball | The basketball court.
+nila | tour-volleyball | The volleyball court.
+nila | tour-sports-block | The Sports Block.
+nila | tour-football | The football ground.
+nila | tour-sports-store | The sports store.
+nila | tour-cricket | The cricket ground.
+nila | tour-rakki | Now two places near the campus. First, Rakki Cinemas.
+nila | tour-wonderla | And Wonderla Chennai. That is the end of our tour. Now go and explore!

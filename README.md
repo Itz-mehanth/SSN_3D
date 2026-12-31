@@ -38,11 +38,14 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Vegetation expansion | Main Road depth bands, CSE/IT planting, cricket/football margins and thirteen supplementary internal road corridors; estimated placement |
 | Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
 | AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://campus.ssncc.in/ar/) |
+| Directions | Choose a place from the map or the list and yellow arrows on the ground lead to it, on foot or by road. The route is worked out over walkable ground |
+| Guided tour | All 89 places in the list, section by section, with captions and voice, watched from above or walked. Start it from the first screen or the Places list |
 | Time of day | Dawn, morning, dusk and night. The site opens at the visitor's own hour |
 | Multiplayer | Live rooms of about 12 people, text chat, friends, gestures, shared rides, friendly fights that can be turned off, and blocking and reporting: [docs/SAFETY.md](docs/SAFETY.md) |
 | Invites and sharing | Invite links that work for a day or two, video clips and photos made in the browser |
 | Opening | The campus draws itself as a blueprint, then turns real. Add `?build` to the address to replay it |
 | News | A news list, with notifications for people who turn them on |
+| Food counters | Walk up to any of ten food places for its menu, buy with the money earned from jobs and watch the food being eaten. Menus and prices are made up for the game |
 | Campus life | Traffic, students who talk, six jobs, campus security, car radio, monsoon rain and a passing day |
 | Rendering | Shared instanced geometry, spatial tree batches, procedural textures, daylight and haze |
 | Validation | Geographic and asset checks, integration tests, Playwright smoke tests and screenshot capture tooling |
@@ -145,7 +148,7 @@ World coordinates use metres, +X east, +Y up and -Z grid north. Preserve the est
 
 - [ ] Improve PBR materials, foliage LOD, lighting and shadows.
 - [x] Walking around the campus on foot.
-- [ ] Add drone exploration and guided tours.
+- [x] Add drone exploration and guided tours.
 - [ ] Improve vehicle physics and accessibility of mobile controls.
 - [x] Time of day, weather and ambient audio.
 

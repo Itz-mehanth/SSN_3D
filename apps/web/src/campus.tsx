@@ -13,7 +13,9 @@ import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
 import { BigMap, ExploreHud, type HudAction } from './hud'
 import { rumble, useGamepad, useInputKind } from './input'
-import { letGo, heldActions, isMode, look, readBindings, readLook, whichAction, type Bindings, type LookSettings } from './play-model'
+import { keyName, letGo, heldActions, isMode, look, readBindings, readLook, whichAction, type Bindings, type LookSettings } from './play-model'
+import { FoodShops } from './food/shop-ui'
+import { food } from './food/store'
 import { Menu, type MenuTab } from './menu'
 import { DevelopmentNotice, noticeSeen } from './notice'
 import { commands } from './life/campus-life'
@@ -29,6 +31,10 @@ import { alwaysFilming, Filming, KeepsakeCard, PhotoCapture, type Filmed, type K
 import { canRecord } from './clip'
 import { alertState, keepFresh, loadNews, unread, useNews } from './news'
 import { MultiplayerManager, type SocialSnapshot } from './multiplayer/network'
+import { tourStops } from './tour/stops'
+import { TourCard, useGuide, type TourState } from './tour/tour-card'
+import { arrival, useGuidance } from './wayfinding/store'
+import { hush } from './life/voice'
 import { SocialHud, type SocialPanel } from './multiplayer/social-hud'
 import { WardrobeModal } from './multiplayer/wardrobe-modal'
 import type { MultiplayerSnapshot } from './multiplayer/types'
@@ -181,7 +187,7 @@ export function CampusApp() {
   const [showPerformance,setShowPerformance]=useState(false)
   const [metrics,setMetrics]=useState<RenderMetrics|null>(null)
   useEffect(()=>{
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){setSettingsOpen(false);setMapOpen(false);setPhotoMode(false)}}
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){setSettingsOpen(false);setMapOpen(false);setPhotoMode(false);setTour(old=>old?.mode==='watch'?null:old)}}
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
   },[])
@@ -323,8 +329,13 @@ export function CampusApp() {
   const jobGoal=useMemo<Place|undefined>(()=>play.goal?{id:'job-goal',name:play.goal.label,position:[play.goal.x,play.goal.z],reference:''}:undefined,[play.goal])
   const guide=jobGoal??navigationTarget
   const guideDistance=drive.position&&guide?Math.hypot(guide.position[0]-drive.position[0],guide.position[1]-drive.position[1]):null
+  // A job's goal keeps its straight-line arrow; a place the visitor chose gets directions over the ground.
+  const routeGoal=jobGoal?undefined:navigationTarget
+  const guidance=useGuidance()
+  const way=guidance&&guidance.to===guide?.id&&!jobGoal&&drive.drone===undefined?guidance:null
+  const aim=way?way.next:guide?.position
   // Headings grow anticlockwise, screen rotation clockwise.
-  const guideAngle=drive.position&&guide?(drive.heading??drive.yaw)-Math.atan2(guide.position[0]-drive.position[0],guide.position[1]-drive.position[1]):0
+  const guideAngle=drive.position&&aim?(drive.heading??drive.yaw)-Math.atan2(aim[0]-drive.position[0],aim[1]-drive.position[1]):0
   const [discovered,setDiscovered]=useState<string[]>(()=>{try{const v=JSON.parse(localStorage.getItem('ssn-discovered-v1')??'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}})
   const [discoveryToast,setDiscoveryToast]=useState<string|null>(null)
   const discoverable=useMemo(()=>places.filter(p=>p.id!==data?.pilot.id),[places,data])
@@ -393,6 +404,87 @@ export function CampusApp() {
     try { localStorage.setItem('ssn-vibration', haptics ? 'on' : 'off') } catch { /* Storage is optional. */ }
   }, [haptics])
   const playSound=audio.play
+  const [tour,setTour]=useState<TourState|null>(null)
+  const guideVoice=useGuide()
+  // Each stop knows its section, as the Places list names it. The park has no group of its own, so it is a landmark.
+  const stops=useMemo(()=>tourStops.flatMap(stop=>{
+    const place=places.find(p=>p.id===stop.place)
+    if(!place)return []
+    const group=data?.places.find(p=>p.id===place.id)?.group??'main'
+    return [{...stop,place,section:data?.placeGroups.find(g=>g.id===group)?.name??''}]
+  }),[places,data])
+  const tourStop=tour?stops[tour.at]:undefined
+  // The tour waits while the notice or the choice of avatar is on screen.
+  const covered=noticeOpen||onboarding||wardrobeOpen
+  // Arrived once at the yellow mark where the route ends, or right at the place. Before there is a route, close by is enough.
+  function arrivedAt(place:Place){
+    if(!driving||drive.drone!==undefined||!drive.position)return false
+    const [x,z]=drive.position,away=(spot:[number,number])=>Math.hypot(spot[0]-x,spot[1]-z)
+    const finish=guidance?.to===place.id?guidance.rest.at(-1):undefined
+    return finish?away(finish)<=arrival||away(place.position)<=arrival:away(place.position)<=22
+  }
+  // Once there, the arrows and the mark go: the place is no longer being looked for.
+  const [arrived,setArrived]=useState('')
+  useEffect(()=>{
+    if(jobGoal||covered||mapOpen||settingsOpen)return
+    if(tour){
+      if(tour.mode!=='walk'||!tourStop||tour.heard===tour.at||!arrivedAt(tourStop.place))return
+      setTour({...tour,heard:tour.at});setNavigationTarget(undefined)
+    }else if(navigationTarget&&arrivedAt(navigationTarget)){
+      const short=guidance?.to===navigationTarget.id&&!guidance.reached
+      setArrived(short?`This is as near as you can get to ${navigationTarget.name}`:`You have arrived at ${navigationTarget.name}`)
+      setNavigationTarget(undefined)
+    }
+  },[tour,tourStop,navigationTarget,guidance,drive,jobGoal,covered,mapOpen,settingsOpen])
+  useEffect(()=>{
+    if(!arrived)return
+    const timer=window.setTimeout(()=>setArrived(''),4000)
+    return()=>window.clearTimeout(timer)
+  },[arrived])
+  // The guide speaks on each new stop: at once when watching, on arrival when walking.
+  const speaking=tour&&!covered&&(tour.mode==='watch'||tour.heard===tour.at)?tourStop:undefined
+  useEffect(()=>{
+    if(!speaking||!audio.enabled){guideVoice.hush();return}
+    hush(speaking.seconds+1)
+    guideVoice.say(speaking.clip,audio.volume)
+    return()=>guideVoice.hush()
+  },[speaking?.clip,audio.enabled,audio.volume,guideVoice])
+  const paused=settingsOpen||covered
+  useEffect(()=>{
+    if(!tour||tour.mode!=='watch'||!tour.playing||!tourStop||paused||tour.at>=stops.length-1)return
+    // Long enough to fly there, hear the words and look.
+    const timer=window.setTimeout(()=>showStop(tour.at+1),Math.max(7,tourStop.seconds+4)*1000)
+    return()=>window.clearTimeout(timer)
+  },[tour,tourStop,paused,stops.length])
+  function showStop(at:number){
+    const stop=stops[at]
+    if(!stop)return
+    setTour(old=>old&&{...old,at,heard:-1})
+    if(tour?.mode==='walk')setNavigationTarget(stop.place)
+    else{setSelected(stop.place.id);setView('landscape');setReset(v=>v+1)}
+  }
+  function startTour(mode:TourState['mode'],at=0){
+    const stop=stops[at]
+    if(!stop)return
+    if(game.get().job)commands.current?.quit()
+    setSettingsOpen(false);setMapOpen(false);setBuilding(null)
+    setTour({mode,at,playing:true,heard:-1})
+    moment(`/tour/${mode}`,'/tour/[mode]')
+    if(mode==='watch'){
+      if(driving){calm();setView('landscape')}
+      setNavigationTarget(undefined);setSelected(stop.place.id);setReset(v=>v+1)
+    }else{
+      if(!driving)explore(true,stop.place)
+      setNavigationTarget(stop.place)
+    }
+  }
+  function endTour(){guideVoice.hush();if(tour?.mode==='walk')setNavigationTarget(undefined);setTour(null)}
+  // Stepping down from a watched tour, or leaving the ground on a walked one, ends it.
+  const wasDriving=useRef(driving)
+  useEffect(()=>{
+    if(wasDriving.current!==driving&&tour&&(tour.mode==='walk')!==driving)setTour(null)
+    wasDriving.current=driving
+  },[driving,tour])
   useEffect(()=>{
     const tap=(event:PointerEvent)=>{
       const button=event.button===0&&event.target instanceof Element?event.target.closest<HTMLButtonElement>('button'):null
@@ -474,9 +566,12 @@ export function CampusApp() {
     setView('drive')
     setSettingsOpen(false)
   }
+  /** Gives the mouse back without pausing the game, for a panel that is clicked. */
+  const freeMouse = useRef(() => {})
   const act = (action: HudAction) => {
     const input = driveControls.current
-    if (isMode(action)) input.want = { how: action, until: performance.now() + 6000 }
+    if (action === 'food') food.toggle()
+    else if (isMode(action)) input.want = { how: action, until: performance.now() + 6000 }
     else if (action === 'photo') { calm(); setPhotoMode(true) }
     else if (action === 'interact') input.interact = (input.interact ?? 0) + 1
     else if (action === 'camera') input.camera = (input.camera ?? 0) + 1
@@ -523,7 +618,7 @@ export function CampusApp() {
     const keydown = (event: KeyboardEvent) => {
       if (event.code === keys.map && mapOpen && !event.repeat) { setMapOpen(false); return }
       if (inputBlocked || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
-      if (event.code === 'Escape') { if (!event.repeat) actRef.current('menu'); return }
+      if (event.code === 'Escape') { if (!event.repeat) { const open = food.get(); if (open.short || open.panel) food.close(); else actRef.current('menu') } return }
       const bound = whichAction(keys, event.code)
       if (bound === 'sprint' || event.code === 'ShiftRight') { input.sprint = true; return }
       if (bound === 'behind') { event.preventDefault(); input.behind = true; return }
@@ -553,6 +648,7 @@ export function CampusApp() {
     let pressed: [number, number, number] | null = null, released = false
     const capture = () => { try { const asked = (activeGraphicsCanvas.current as { requestPointerLock?: () => Promise<void> | void } | null)?.requestPointerLock?.(); if (asked) asked.catch(() => {}) } catch { /* Dragging still works. */ } }
     const free = () => { released = true; if (document.pointerLockElement) document.exitPointerLock() }
+    freeMouse.current = free
     const lockChange = () => {
       const on = document.pointerLockElement !== null && document.pointerLockElement === activeGraphicsCanvas.current
       if (on && inputBlocked) { free(); return }
@@ -679,9 +775,9 @@ export function CampusApp() {
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
                 <CampusScene {...{ mapDrag, above, data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.driveEntry ?? destination?.position} facing={destination?.position} walkEntry={enterOnFoot ? destination?.walkEntry : undefined}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
-                  onRide={setRide} onZoom={setZoom} onSpot={setSpot} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
+                  goal={routeGoal} onRide={setRide} onZoom={setZoom} onSpot={setSpot} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
-                {!driving && worldReady && !photoMode && !building && <Pins places={shownPins} walls={data?.walls} host={pinHost} onSelect={(place)=>{setSelected(place.id);setGroup(inGroup(place,shownGroup)?shownGroup:place.group);setView('landscape')}}/>}
+                {!driving && worldReady && !photoMode && !building && !tour && <Pins places={shownPins} walls={data?.walls} host={pinHost} onSelect={(place)=>{setSelected(place.id);setGroup(inGroup(place,shownGroup)?shownGroup:place.group);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} place={nearbyBuilding?.place.name??'SSN campus'} onDone={setKeepsake} onError={setPhotoError}/>
                 {driving && canRecord() && <Filming press={clipPress} keep={alwaysFilming(effectiveQuality)} place={nearbyBuilding?.place.name??'SSN campus'} onState={setFilmed} onDone={setKeepsake} onError={onClipError}/>}
                 {showPerformance && <PerformanceMonitor continuous onReport={setMetrics}/>}
@@ -697,17 +793,18 @@ export function CampusApp() {
             {photoMode && <div className="photo-bar"><button className="ui-quiet" onClick={()=>setPhotoMode(false)}>Done</button><button className="ui-primary" onClick={()=>{setPhotoError('');setPhotoRequest(v=>v+1)}}>Take photo</button>{photoError&&<span role="alert">{photoError}</span>}</div>}
             {keepsake && <KeepsakeCard keepsake={keepsake} onClose={()=>setKeepsake(null)}/>}
             {!photoMode && photoError && <div className="ssn-social-toast" role="alert">{photoError}</div>}
+            {!photoMode && !photoError && arrived && driving && <div className="ssn-social-toast" role="status">{arrived}</div>}
             <div style={{display:photoMode?'none':'contents'}} className="ssn-photo-ui">
             {driving && !socialSuspended && discoveryToast && !play.card && !play.job && <div className="hud-moment" role="status"><strong>{discoveryToast}</strong><span>New place found, {discoveryCount} of {discoverable.length}</span></div>}
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?230:96,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>{effectiveQuality==='ultra'?'High':effectiveQuality[0].toUpperCase()+effectiveQuality.slice(1)} graphics</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{metrics.fps===null?'Measuring':metrics.fps+' FPS'}</div><div>Frame: {metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
             {building && !driving && <button type="button" className="build-title" ref={buildTitle} style={{opacity:0}} aria-label="Skip the opening" onClick={()=>setBuilding(b=>b&&{...b,skip:true})}><strong>SSN, built in 3D by its students</strong><span>campus.ssncc.in</span></button>}
-            {!driving && !settingsOpen && !building && data && !unsupported && <Landing places={pins} groups={data.placeGroups} group={shownGroup} onGroup={setGroup} focus={spot?undefined:focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
+            {!driving && !settingsOpen && !building && !tour && data && !unsupported && <Landing places={pins} groups={data.placeGroups} group={shownGroup} onGroup={setGroup} focus={spot?undefined:focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
               onSelect={(place)=>{setSelected(place?.id);setGroup(place?.group);setView('landscape');setReset(v=>v+1)}}
               onOverview={()=>{setSelected(undefined);setView(view==='aerial'?'landscape':'aerial')}}
-              onAbout={()=>openMenu('about')} onNotice={()=>setNoticeOpen(true)}
+              onAbout={()=>openMenu('about')} onNotice={()=>setNoticeOpen(true)} onTour={()=>startTour('watch')}
               onExplore={(onFoot)=>explore(onFoot,spot?{id:'spot',name:'The spot you chose',position:spot,reference:''}:focus)}/>}
-            {!driving && !settingsOpen && !building && data && !unsupported && <MapMoves drag={mapDrag} above={above||view==='plan'} near={spot&&nearest(spot,pins)?.name} onDrag={setMapDrag} onAbove={(on)=>{setAbove(on);if(!on&&view==='plan')setView('landscape')}}/>}
+            {!driving && !settingsOpen && !building && !tour && data && !unsupported && <MapMoves drag={mapDrag} above={above||view==='plan'} near={spot&&nearest(spot,pins)?.name} onDrag={setMapDrag} onAbove={(on)=>{setAbove(on);if(!on&&view==='plan')setView('landscape')}}/>}
               <SocialHud
                 manager={multiplayer}
                 mpSnapshot={mpSnapshot}
@@ -743,9 +840,14 @@ export function CampusApp() {
             )}
             <button type="button" className="menu-open" aria-label="Open the menu" title="Menu" aria-expanded={settingsOpen} onClick={()=>openMenu('settings')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>{driving&&newsDot&&<span className="ssn-dot"/>}</button>
             {data && driving && !settingsOpen && !mapOpen && !onboarding && !wardrobeOpen && <ExploreHud {...{ data, drive, places, act }} near={nearbyBuilding} controls={driveControls} input={inputKind} keys={keys} captured={captured} company={company} sound={audio.enabled} sprint={sprintEnabled} filmed={canRecord()?filmed:undefined} travelled={travelled}
-              target={guide && guideDistance !== null ? { place: guide, distance: guideDistance, angle: guideAngle, job: guide === jobGoal } : undefined} blocked={inputBlocked}
+              target={guide && guideDistance !== null && !(tour?.mode === 'walk' && !jobGoal) ? { place: guide, distance: way?.left ?? guideDistance, angle: guideAngle, job: guide === jobGoal, by: way?.by, short: way ? !way.reached : false } : undefined} blocked={inputBlocked}
               onNotice={()=>{calm();setNoticeOpen(true)}} onStopNavigation={()=>setNavigationTarget(undefined)}/>}
-            {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget ?? jobGoal} onPick={setNavigationTarget} onTravel={(place)=>{setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
+            {data && driving && <FoodShops at={drive.mode==='walk'&&drive.drone===undefined?drive.position??undefined:undefined} hidden={settingsOpen||mapOpen||noticeOpen||onboarding||wardrobeOpen} hotkey={inputKind==='keys'?keyName(keys.food):undefined}
+              onOpen={()=>freeMouse.current()} onJobs={()=>openMenu('jobs')}/>}
+            {tour && tourStop && !settingsOpen && !mapOpen && !noticeOpen && !onboarding && !wardrobeOpen && !jobGoal && <TourCard tour={tour} stop={tourStop} name={tourStop.place.name} stops={stops} onPick={showStop} onBrowse={()=>setTour(old=>old&&{...old,playing:false})}
+              left={guidance?.to===tourStop.place.id?guidance.left:undefined} sound={audio.enabled} onSound={audio.toggle} onBack={()=>showStop(tour.at-1)} onNext={()=>showStop(tour.at+1)} onPause={()=>setTour({...tour,playing:!tour.playing})}
+              onWalk={()=>startTour('walk',tour.at)} onJump={()=>{setTour({...tour,heard:tour.at});setNavigationTarget(undefined);goTo(tourStop.place)}} onEnd={endTour}/>}
+            {data && driving && mapOpen && <BigMap {...{ data, drive, places }} target={navigationTarget ?? jobGoal} onPick={(place)=>{setTour(null);setNavigationTarget(place)}} onTravel={(place)=>{setTour(null);setMapOpen(false);setNavigationTarget(undefined);goTo(place)}} onClose={()=>setMapOpen(false)}/>}
             {settingsOpen && <Menu tab={settingsTab} onTab={setSettingsTab} onClose={()=>setSettingsOpen(false)} keys={keys} onKeys={setKeys} looking={looking} onLooking={setLooking} data={data} driving={driving} touch={inputKind==='touch'} places={discoverable} discovered={discovered} challenges={challenges}
               quality={quality} tier={effectiveQuality} onQuality={(level)=>{setAutoTier(startingTier());setQuality(level)}} lighting={lighting} onLighting={setLighting} view={view} onView={(mode)=>{setView(mode);setSettingsOpen(false)}}
               sound={audio.enabled} volume={audio.volume} onSound={audio.toggle} onVolume={audio.setVolume} haptics={haptics} onHaptics={()=>setHaptics(v=>!v)}
@@ -755,9 +857,10 @@ export function CampusApp() {
               onClip={canRecord()?()=>{setSettingsOpen(false);act('clip')}:undefined} onInvite={()=>{setSettingsOpen(false);setSocialPanel('invite')}} onBuild={()=>{setSettingsOpen(false);setSelected(undefined);setView('landscape');setBuilding({rate:1,delay:.3,skip:false})}}
               onPhoto={()=>{calm();setSettingsOpen(false);setPhotoMode(true)}} onRestart={()=>{recoverGraphics();setSettingsOpen(false)}} onReset={()=>{goTo();setSettingsOpen(false)}}
               weather={weather} onWeather={(next)=>{setWeather(next);remember('ssn-weather',next)}} flowing={flowing} onFlowing={()=>{remember('ssn-time',flowing?'still':'moving');setFlowing(!flowing)}}
-              onJob={(id)=>{setSettingsOpen(false);if(driving)commands.current?.start(id);else{pendingJob.current=id;explore(true)}}}
-              onPlace={(place)=>{if(driving)setNavigationTarget(place);else{setSelected(place.id);setView('landscape');setReset(v=>v+1)}setSettingsOpen(false)}}
-              onTravel={(place)=>{setNavigationTarget(undefined);goTo(place);setSettingsOpen(false)}} onNotice={()=>{setSettingsOpen(false);setNoticeOpen(true)}} onLeave={()=>{setSettingsOpen(false);act('leave')}}/>}
+              onJob={(id)=>{setTour(null);setSettingsOpen(false);if(driving)commands.current?.start(id);else{pendingJob.current=id;explore(true)}}}
+              onTour={startTour}
+              onPlace={(place)=>{setTour(null);if(driving)setNavigationTarget(place);else{setSelected(place.id);setView('landscape');setReset(v=>v+1)}setSettingsOpen(false)}}
+              onTravel={(place)=>{setTour(null);setNavigationTarget(undefined);goTo(place);setSettingsOpen(false)}} onNotice={()=>{setSettingsOpen(false);setNoticeOpen(true)}} onLeave={()=>{setSettingsOpen(false);act('leave')}}/>}
             </div>
           </div>
         </section>
