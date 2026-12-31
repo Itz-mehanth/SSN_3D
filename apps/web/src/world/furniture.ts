@@ -1,3 +1,4 @@
+import type { LowObstacle } from '../low-obstacles.ts'
 import { ShapeUtils, Vector2 } from 'three'
 import { Mesher, Surf, rgb, type SurfId, type V3 } from './mesher.ts'
 
@@ -788,7 +789,10 @@ export function furnish(m: Mesher, piece: Piece, words: Lettering[], low: boolea
   else if (kind === 'grating') grating(m, placed(x, z, yaw, ROAD))
 }
 
-/** Tall things a visitor walks round rather than through. Benches and bins are left open so nobody gets stuck on a path. */
+/** Furniture people and bicycles go round. Lamps and sign posts are solid already, for everyone. */
+export const lowPieces = (pieces: Piece[]): LowObstacle[] => pieces.filter((p) => ['bench', 'bins', 'board', 'nameboard', 'water', 'cycles', 'hydrant', 'bollard'].includes(p.kind))
+  .map(({ kind, x, z, yaw }) => ({ x, z, yaw, half: footprint[kind], height: kind === 'bollard' ? 0.9 : kind === 'bench' ? 0.8 : 2 }))
+/** Tall things nobody walks or drives through. */
 export function solidPosts(pieces: Piece[]): Polygon[] {
   return pieces.flatMap((p): Polygon[] => {
     const r = p.kind === 'lamp' || p.kind === 'signpost' || p.kind === 'camera' ? 0.07 : 0

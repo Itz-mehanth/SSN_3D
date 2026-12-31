@@ -1,3 +1,4 @@
+import { plantObstacle, type LowObstacle } from '../low-obstacles'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { CircleGeometry,
@@ -123,14 +124,14 @@ function parkingBays(data: Pick<CampusData, 'routes'>): Bay[] {
   return bays
 }
 
-let laidOut: { world: WorldData; plan: furniture.StreetPlan } | null = null
+let laidOut: { world: WorldData; forest: Assets['forest']; plan: furniture.StreetPlan } | null = null
 /** Which game each mapped court is for, and which way it lies. */
 const courts: Record<string, [amenities.Sport, number]> = { 'way/765612831': ['basketball', 0], 'way/765619667': ['basketball', 0], 'way/765612828': ['tennis', 0], 'way/765612829': ['tennis', 0], 'orbit/volleyball': ['volleyball', 0] }
 const midpoint = (ring: P2[]): P2 => { const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2] }
 
 /** Where every piece of street furniture stands. Drawing and collision both read this list. */
 function streetPlan(data: CampusData, { world, forest }: Pick<Assets, 'world' | 'forest'>) {
-  if (laidOut?.world !== world) laidOut = { world, plan: furniture.planStreet({ data: data as unknown as furniture.Site['data'], world: world as furniture.Site['world'], forest }, streetRules) }
+  if (laidOut?.world !== world) laidOut = { world, forest, plan: furniture.planStreet({ data: data as unknown as furniture.Site['data'], world: world as furniture.Site['world'], forest }, streetRules) }
   return laidOut.plan
 }
 
@@ -153,6 +154,18 @@ export async function worldObstacles(data: CampusData): Promise<{ solid: Polygon
   fittings.solids.push(...walks.solids); fittings.floors.push(...walks.floors)
   return { fittings, trunks, roofs, grounds: world.boundaries.grounds ?? [], solid: [...world.amenities.sites.flatMap((s) => construction.siteSolids(s)) as Polygon[], ...boundaries.boundarySolids(world.boundaries) as Polygon[], ...theatre.theatreSolids(world.theatre) as Polygon[], ...shops.shopSolids(world.amenities.flagGround) as Polygon[], ...management.managementSolids() as Polygon[], ...amenities.amenitySolids(world.amenities) as Polygon[], ...utilities.utilitySolids(world.utilities) as Polygon[], ...construction.worksSolids(world.amenities.construction) as Polygon[], ...world.buildings.filter((b) => b.estimated).flatMap((b) => world.amenities.shopfronts.some((s) => s.id === b.id) ? [shops.shopRoom(b.polygons[0][0] as P2[])] : b.polygons), [world.theatre.stage], ...landmarks.coachPlaces(world.busBay).map(({ x, z, yaw }) => gateWorks.turned([x, z], yaw, 5.7, 1.4)), ...data.scenicSpots.filter((s) => s.id === 'main-entrance').flatMap((s) => gateWorks.gateSolids(world.amenities, s.position as P2, s.model.yaw)),
     ...parkingBays(data).filter((b) => b.car).map((b) => box(b.x - 0.85, b.x + 0.85, b.z - 2, b.z + 2)), ...furniture.solidPosts(streetPlan(data, { world, forest }).pieces), ...data.scenicSpots.filter((s) => s.id === 'clock-tower').flatMap((s) => landmarks.towerSolids(s.position as P2) as Polygon[])] }
+}
+/** Hedges, bushes and street furniture: they stop people and bicycles, but can be looked and driven over. */
+export function worldLow(data: CampusData): LowObstacle[] {
+  // The street is laid out while the map loads, before anybody can walk.
+  if (!laidOut) return []
+  const { world, forest } = laidOut, loose = world.species.indexOf('scrub')
+  const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n))), low = furniture.lowPieces(streetPlan(data, { world, forest }).pieces)
+  for (let i = 0; i < forest.length; i += 6) {
+    const x = forest[i] / 10, z = forest[i + 1] / 10
+    if (Math.abs(x) < 900 && Math.abs(z) < 460 && bushes.has(forest[i + 5])) low.push(plantObstacle(x, z, forest[i + 2] / 100, forest[i + 3] / 100, forest[i + 5] === loose))
+  }
+  return low
 }
 /** Phones get the 1K foliage atlas whatever the tier. */
 export const compactAssets = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches

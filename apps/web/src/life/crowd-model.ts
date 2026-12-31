@@ -66,7 +66,7 @@ export class Crowd {
     }
   }
   private lane(from: number, to: number, side: number): Point {
-    const a = this.paths.nodes[from], b = this.paths.nodes[to], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, link = a.links.find((k) => k.to === to), out = link && link.width >= 3.5 ? link.width / 2 + 1.5 : 0.5
+    const a = this.paths.nodes[from], b = this.paths.nodes[to], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, link = a.links.find((k) => k.to === to), out = !link || link.width < 3.5 ? 0.5 : link.walk ? link.width / 2 - 0.9 : link.width / 2 + 1.5
     return [b.x + (b.z - a.z) / l * out * side, b.z - (b.x - a.x) / l * out * side]
   }
   private place(a: Agent, first: boolean, outOfView: (x: number, z: number) => boolean) {

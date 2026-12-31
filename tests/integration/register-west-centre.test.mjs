@@ -60,9 +60,11 @@ test('the_central_blocks_stand_where_their_roofs_are_seen: CSE, IT, the Annexe a
 })
 test('the_walks_between_the_departments_keep_clear_of_the_walls', () => {
   const near = ([x, z], ring) => Math.min(...ring.slice(1).map((b, i) => { const a = ring[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) }))
-  const walks = campus.routes.filter((r) => /^orbit\/(dept-|cdc-edge|hostel-inner)/.test(r.id)); assert.equal(walks.length, 5)
+  const walks = campus.routes.filter((r) => /^orbit\/(dept-|cdc-edge|hostel-inner)/.test(r.id)); assert.equal(walks.length, 4)
   // A student, 2026-12-26: there is no path beside CSE from the open-air theatre to the road; the site map of 2017 draws none.
   assert.ok(!campus.routes.some((r) => r.id === 'orbit/dept-east'), 'the guessed path east of CSE is back')
+  // A visitor, 2026-12-28: the line between the library and Academic Block 2 is a drain.
+  assert.ok(!campus.routes.some((r) => r.id === 'orbit/dept-west'), 'the drain beside the library is a path again')
   for (const r of walks) for (const line of r.lines) for (let i = 1; i < line.length; i++) for (let t = 0; t <= 1; t += 0.05) {
     const p = [0, 1].map((k) => line[i - 1][k] + (line[i][k] - line[i - 1][k]) * t)
     for (const b of world.buildings) for (const [ring] of b.polygons) assert.ok(!inside(p, ring) && near(p, ring) > r.widthM / 2 - 0.05, `${r.id} runs into ${b.id} at ${p.map((v) => v.toFixed(1))}`)

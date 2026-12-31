@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { lowObstacles, plantObstacle } from '../../apps/web/src/low-obstacles.ts'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import clip from 'polygon-clipping'
@@ -117,12 +118,15 @@ const flood = (open) => {
 }
 const rim = (p) => { const own = outline(p); return own.length ? own.flatMap(([ring]) => ring.slice(1).flatMap((b, i) => { const a = ring[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]) })) : [p.position] }
 
-test('every_named_place_can_be_reached_on_foot_from_the_main_gate', () => {
+test('every_named_place_can_be_reached_on_foot_from_the_main_gate', async () => {
   const packed = readFileSync(new URL('../../apps/web/public/world/phase-1/forest.bin', import.meta.url)), forest = new Int16Array(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length))
   const bushes = new Set(['hedge', 'croton', 'bougainvillea', 'flower', 'scrub', 'cycad'].map((n) => world.species.indexOf(n))), trunks = []
   for (let i = 0; i < forest.length; i += 6) if (!bushes.has(forest[i + 5])) trunks.push([forest[i] / 10, forest[i + 1] / 10])
   const solid = [...walls, ...campus.scenicSpots.flatMap((s) => (s.model?.collisions ?? (s.model ? [s.model.envelope] : [])).map((ring) => [ring])), ...boundarySolids(world.boundaries), ...shops.shopSolids(world.amenities.flagGround), ...amenities.amenitySolids(world.amenities), ...utilities.utilitySolids(world.utilities)].map((p) => p.map(closed))
-  const reach = flood(makeWalkArea(campus.boundary.ring, solid, trunks)), shut = []
+  // Hedges, bushes and street furniture are solid too.
+  const { planStreet, lowPieces } = await import('../../apps/web/src/world/furniture.ts'), low = lowPieces(planStreet({ data: campus, world, forest }, json('data/campus/street-furniture.json')).pieces)
+  for (let i = 0; i < forest.length; i += 6) if (bushes.has(forest[i + 5])) low.push(plantObstacle(forest[i] / 10, forest[i + 1] / 10, forest[i + 2] / 100, forest[i + 3] / 100, world.species[forest[i + 5]] === 'scrub'))
+  const walk = makeWalkArea(campus.boundary.ring, solid, trunks), hedges = lowObstacles(low), reach = flood((x, z) => walk(x, z) && hedges.clear(x, z)), shut = []
   for (const p of places) if (!rim(p).some(([x, z]) => reach(x, z, 3) <= 3) && reach(...p.position, 12) > 12) shut.push(`${p.id} ${p.name}`)
   assert.deepEqual(shut, [])
 })

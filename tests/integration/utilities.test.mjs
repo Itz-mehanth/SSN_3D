@@ -22,7 +22,7 @@ test('every channel and well says where it was seen and what was guessed', () =>
 })
 
 test('a strip nobody could name is reported, not drawn', () => {
-  assert.equal(works.channels.length, 2)
+  assert.deepEqual(works.channels.map((c) => c.id), ['channel/avenue', 'channel/north-west', 'channel/library-east'])
   const strips = source.unfound.find((u) => /other strips/i.test(u.what)); assert.ok(strips?.why)
   for (const at of strips.candidates) for (const c of works.channels) for (const p of c.line) assert.ok(Math.hypot(p[0] - at[0], p[1] - at[1]) > 8, `${c.id} runs through a place left as unknown`)
 })

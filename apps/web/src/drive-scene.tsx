@@ -1,3 +1,5 @@
+import { lowObstacles } from './low-obstacles'
+import { worldLow } from './world/world'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { aimBeam } from './world/night'
@@ -171,10 +173,14 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
         : (model.collisions ?? [model.envelope]).map(ring => [ring])),
     ...data.areas.filter(a => a.category === 'water').flatMap(a => a.polygons), ...verge.solid,
   ], data.trunks ?? [], [...verge.walk, ...(data.grounds ?? [])]), [data])
-  const walkFits = useMemo(() => {
+  const low = useMemo(() => lowObstacles(worldLow(data)), [data])
+  /** Open to someone already on their way: `low.step` then decides about hedges and posts. */
+  const openFits = useMemo(() => {
     const furniture = makeWalkArea(data.boundary.ring, shopFittings.solids, [], [...verge.walk, ...(data.grounds ?? [])])
     return (x: number, z: number) => wallFits(x, z) && furniture(x, z)
   }, [data, wallFits, shopFittings])
+  /** Clear ground to stand on. */
+  const walkFits = useMemo(() => (x: number, z: number) => openFits(x, z) && low.clear(x, z), [openFits, low])
   /** Long bodies are checked at several points along their length. */
   const fitsRide = (pose: Pick<DriveState, 'x' | 'z' | 'yaw'>, body: RideId) => {
     const reach = Math.max(0, rides[body].length / 2 - 1.9), count = Math.ceil(reach / 1.5)
@@ -294,7 +300,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     walking.current = false
     occupied.current = 'car'
     vehicles.current.forEach(vehicle => setRideableOccupied(vehicle, false))
-    if (walkEntry && walkFits(...walkEntry.position)) {
+    if (walkEntry && openFits(...walkEntry.position)) {
       const [x,z] = arriveNear(walkEntry.position, walkFits)
       walking.current = true
       walker.current = {x,z,yaw:walkEntry.yaw,speed:0}
@@ -679,11 +685,11 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       } else if (knocked) {
         knocked.t += dt; w.speed = 0
         const x = w.x + knocked.vx * dt, z = w.z + knocked.vz * dt, slow = Math.exp(-dt * (knocked.down ? 2.6 : 6))
-        if (walkFits(x, z)) { w.x = x; w.z = z } else { knocked.vx *= -0.3; knocked.vz *= -0.3 }
+        if (openFits(x, z) && low.step(x, z, w)) { w.x = x; w.z = z } else { knocked.vx *= -0.3; knocked.vz *= -0.3 }
         knocked.vx *= slow; knocked.vz *= slow
         if (knocked.t > (knocked.down ? DOWN_S : 0.32)) { fall.current = null; if (knocked.down) { multiplayer?.stamina.stoodUp(); multiplayer?.show({ down: false }) } }
       } else for (let step=0;step<steps;step++) stepWalk(w,dt/steps,stroll,sidestep,walkHeading.current-cameraView.current.orbit,Boolean(input.sprint),
-        (px,pz)=>walkFits(px,pz)&&outsideVehicles(px,pz)&&clearOfTraffic(px,pz,w.x,w.z)&&clearOfPlayers(px,pz,w.x,w.z))
+        (px,pz)=>openFits(px,pz)&&low.step(px,pz,w,jump.current.height)&&outsideVehicles(px,pz)&&clearOfTraffic(px,pz,w.x,w.z)&&clearOfPlayers(px,pz,w.x,w.z))
       walked.current += Math.hypot(w.x-bx,w.z-bz)
       car.speed = 0
     } else if (rideable) {
@@ -692,7 +698,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
       if (rideable.id === 'motorcycle' && !rideable.ignition && throttle > 0) { rideable.ignition = true; feedback('mount') }
       for (let step=0;step<steps;step++) stepRideable(rideable,dt/steps,throttle,steering,actions.has('brake') || actions.has('handbrake'),
         pose => vehicleFootprint(pose, rideable.id === 'bicycle' ? cycleFootprint.width : profile.width, rideable.id === 'bicycle' ? cycleFootprint.length : profile.length,
-          (x,z) => walkFits(x,z) && (rideable.id === 'bicycle' || motorAccess(x,z)) && outsideVehicles(x,z,rideable.id) && clearOfTraffic(x,z,rideable.x,rideable.z) && clearOfPlayers(x,z,rideable.x,rideable.z) &&
+          (x,z) => openFits(x,z) && low.step(x,z,rideable) && (rideable.id === 'bicycle' || motorAccess(x,z)) && outsideVehicles(x,z,rideable.id) && clearOfTraffic(x,z,rideable.x,rideable.z) && clearOfPlayers(x,z,rideable.x,rideable.z) &&
             Math.abs(rideHeight(x,z) - rideHeight(rideable.x,rideable.z)) < 0.48))
       followGround(rideable,dt,rideable.id === 'bicycle' ? walkHeight : rideHeight)
       if (rideable.blocked && previous > 1.5) feedback('collision')
@@ -890,7 +896,7 @@ export function CampusDrive({ data, destination, walkEntry, controls, reset, onR
     // On foot the camera looks past the right shoulder, so the player never hides what is ahead. It moves in where there is no room.
     const wide = onFoot && !behind && (input.locked || input.aim) ? (input.aim ? 0.62 : 0.48) : 0
     const across = shoulder.current + (wide - shoulder.current) * (1 - Math.exp(-dt * 8)), shiftX = -Math.cos(cameraYaw) * across, shiftZ = Math.sin(cameraYaw) * across
-    shoulder.current = !across || walkFits(px + shiftX, pz + shiftZ) ? across : 0
+    shoulder.current = !across || openFits(px + shiftX, pz + shiftZ) ? across : 0
     const sx = shoulder.current ? shiftX : 0, sz = shoulder.current ? shiftZ : 0
     dip.current *= Math.exp(-dt * 9)
     const feet = footing.current - (calm ? 0 : dip.current)

@@ -13,7 +13,7 @@ const near = ([x, z], line) => Math.min(...line.slice(1).map((b, i) => { const a
 const plants = Array.from({ length: forest.length / 6 }, (_, i) => ({ at: [forest[i * 6] / 10, forest[i * 6 + 1] / 10], species: world.species[forest[i * 6 + 5]] })), hedge = plants.filter((p) => p.species === 'hedge')
 
 test('every_walk_said_to_have_hedges_has_them, and says whether a picture or a student is the source', () => {
-  assert.ok(survey.hedgeWalks.length >= 12)
+  assert.ok(survey.hedgeWalks.length >= 11)
   for (const { route, source } of survey.hedgeWalks) {
     assert.ok(/picture|student/i.test(source), route); const r = campus.routes.find((q) => q.id === route); assert.ok(r, route)
     const n = hedge.filter((p) => r.lines.some((l) => near(p.at, l) < r.widthM / 2 + 1.2)).length; assert.ok(n >= 12, `${route} has only ${n} hedge plants`)
