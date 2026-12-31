@@ -914,20 +914,20 @@ if (landscape.cdcPergola) {
 }
 const roadGround = polygonClipping.difference([roadLand], ...buildings.map(({ polygons }) => polygons))
 const driveRoads = routes.filter(({ kind }) => kind === 'road').map(({ id, lines, widthM }) => ({
-  id, widthM, lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
+  id, widthM, ...(slabRoads.ids.includes(id) && { slab: true }), lines: lines.flatMap((line) => roadGround.flatMap((polygon) => clipLine(line, polygon))),
 })).filter(({ lines }) => lines.length)
 assert.ok(driveRoads.some(({ id }) => id === 'way/384463571'), 'CDC drive spawn road is missing')
 
 // Places to pick: a landmark, a scenic spot, a mapped outline, an outline seen from orbit, or a stated point.
 const catalogue = JSON.parse(await readFile(join(source, 'places.json'), 'utf8')), seen = JSON.parse(await readFile(join(source, 'mapped-around.json'), 'utf8')).inside
 const centre = (ring) => { const [[x0, x1], [z0, z1]] = extents(ring); return rounded([(x0 + x1) / 2, (z0 + z1) / 2]) }
-const places = catalogue.groups.flatMap(({ id: group, places }) => places.map(({ id, short, name, at }) => {
+const places = catalogue.groups.flatMap(({ id: group, places }) => places.map(({ id, short, name, at, also }) => {
   const known = [...metadata.landmarks, ...scenicSpots].find((p) => p.id === id), shape = [...buildings, ...metadata.areas].find((b) => b.id === id)
   const ring = shape?.polygons[0][0] ?? survey.outlines[id] ?? survey.buildings.find((b) => b.id === id)?.outer ?? seen.find((b) => b.id === id)?.outer
   const position = known?.position ?? at ?? (ring && centre(ring))
   assert.ok(position && (name ?? known?.name), `${id} is not on the map`)
   const reference = known?.reference ?? (/^(way|relation|node)\//.test(id) ? `https://www.openstreetmap.org/${id}` : 'Seen from orbit; see docs/DATA-PROVENANCE.md')
-  return { id, group, short, name: name ?? known.name, position, reference, ...(known?.walkEntry && { walkEntry: known.walkEntry }) }
+  return { id, group, short, ...(also && { also }), name: name ?? known.name, position, reference, ...(known?.walkEntry && { walkEntry: known.walkEntry }) }
 }))
 const placeGroups = catalogue.groups.map(({ id, name }) => ({ id, name }))
 

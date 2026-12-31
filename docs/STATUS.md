@@ -298,3 +298,31 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 - Ladies' hostels and Gents 2 now have four floors, as the 2021 filing lists them.
 - Seats, small lamps, bins, washing lines, notice boards and the guard's cabin between the hostels are guesses; none is seen in a picture.
 - Filing and model still differ, and need a look before changing: ECE (filing 2 floors, drawn 3), PG mess (2, drawn 1), CSE building of 2018 (4, the annexe is drawn with 3).
+
+## Place names on the first screen
+
+- A name is hidden while a building stands between it and the camera. A building never hides its own name. Trees do not hide names. The rule is in `apps/web/src/sight.ts`.
+- Rishabhs and Ashwins are listed under Landmarks as well as Food: a place in `data/campus/places.json` may name further groups in `also`.
+- A marker and the list may shorten a name ("Fountain", "CDC", "Temple"), but only to part of the full name or its initials, never to another name: `short` in `places.json`. A name gives way when it would cover a nearer one.
+- The two auditoriums read "Main Auditorium" and "Mini Auditorium". Guarded by `pins.test.mjs`.
+
+## Sitting down (27 December 2026)
+
+- People walk round to clear ground beside a chair, turn and then sit, and get up the same way. Before, they slid straight through the chair and its table in 0.45 s.
+- Moving stands people up, but only a new push does: the one that walked them to the chair has to be let go first.
+- On a seat the body plays the calm standing movement. Before, a crouch started again every 0.4 s and threw the head about 30 cm.
+- Long skirts and coats fold over the lap, and the camera glides instead of jumping when something passes behind it.
+- This holds for the chairs of the cafe, the food court and the store, and for the benches in the park and at the clock tower. Guarded by `shops.test.mjs`. Not checked with a second online player.
+
+## Cars and the slab walks (27 December 2026)
+
+- The three pale slab walks past the Metro Cafe, Rishabhs and Snow Cube count as roads, so a visitor's own car used to be left standing on them. Now it waits on the nearest real road, about 80 m from the cafe. The walks can still be driven on. Guarded by `drive.test.mjs`.
+
+## The clock tower on the loading screen (27 December 2026)
+
+- The loading picture showed the earlier tower of two slabs with a round clock. The tower and the stepped mound under it were replaced by the present model, with its three flights of steps and hedge-topped walls, traced in the same light; sky, trees, bank and water are untouched. `scripts/art/splash/render.sh` still renders the whole picture anew and gives the same tower.
+
+## Snow Cube (27 December 2026)
+
+- It follows a contributor's photographs: a navy kiosk with a white roof. What is seen and what is guessed: `docs/food-places-evidence.md`. Its standing tables, bins and posts are solid.
+- No advertisement is lettered.

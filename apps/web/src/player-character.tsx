@@ -19,6 +19,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ActiveEmote, AvatarId, KenneySkinId } from './multiplayer/types'
+import { bodyClip } from './drive-model'
 import { createRiderRig, type RiderPose } from './rider-pose'
 import { dress } from './outfits'
 import { litByLamps } from './world/night'
@@ -451,24 +452,17 @@ function KenneyCharacter({
     }
     const emoteActive = p.emote && Date.now() - p.emote.startedAt < p.emote.durationMs ? p.emote.emote : null
     running.current = !p.seated && !p.airborne && p.speed > (running.current ? 2.3 : 2.8)
-    const targetClip =
-      p.seated || emoteActive === 'sit'
-        ? actions.crouch ?? actions.idle
-        : p.airborne
-          ? actions.jump ?? actions.idle
-          : running.current
-            ? actions.run ?? actions.walk ?? actions.idle
-            : p.speed > 0.15
-              ? actions.walk ?? actions.idle
-              : actions.idle
+    const targetClip = actions[bodyClip(p, emoteActive === 'sit', running.current)] ?? actions.idle
     if (targetClip) {
       const next = mixer.clipAction(targetClip)
       if (currentAction.current !== next) {
         currentAction.current?.fadeOut(0.16)
         next.reset()
-        const jumping = Boolean(p.airborne) && /jump/i.test(targetClip.name)
-        next.setLoop(jumping ? LoopOnce : LoopRepeat, jumping ? 1 : Infinity)
-        next.clampWhenFinished = jumping
+        const jumping = targetClip === actions.jump
+        // Going down happens once and is held. Repeated, it jerks the body up and down.
+        const once = jumping || targetClip === actions.crouch
+        next.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity)
+        next.clampWhenFinished = once
         next.fadeIn(jumping ? 0.08 : 0.16).play()
         currentAction.current = next
       }
@@ -481,6 +475,7 @@ function KenneyCharacter({
     rider.restore()
     mixer.update(Math.min(dt, 0.1))
     if (p.ride) rider.apply(root.current, p.ride)
+    clothes.sit(p.ride && p.ride.id !== 'bicycle' && p.ride.id !== 'motorcycle' ? p.ride.blend : 0)
     if (bodyRef.current) {
       applyProceduralEmote(bodyRef.current, p.emote, Date.now(), p.speed > 0.2 || Boolean(p.airborne))
     }

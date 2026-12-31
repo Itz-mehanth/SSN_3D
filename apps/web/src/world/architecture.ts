@@ -9,7 +9,7 @@ import { atriumRoof, coveredWay, gents, heater, hostelOf, link, screed, sheetRoo
 export type P2 = [number, number]
 export type Polygon = P2[][]
 export interface StyledBuilding { id: string; style: string; floors: number; /** Ground to roof slab, where the college's papers give it. */ heightM?: number; /** The lowest level is open between pillars. */ stilt?: boolean; /** What stands on the roof, from data/campus/roofs.json; without it the roof is bare. */ roofwork?: Roofwork; /** What the flat terrace is coated with, where a picture from orbit shows it. */ roof?: 'red' | 'grey'; name?: string; estimated?: boolean; polygons: Polygon[] }
-export interface Sign { text: string; position: V3; yaw: number; width: number; height: number; color: string; /** The college's slanted letters, or capitals of two sizes. */ style?: 'logo' | 'small-caps' }
+export interface Sign { text: string; position: V3; yaw: number; width: number; height: number; color: string; /** The college's slanted letters, capitals of two sizes, or plain letters without serifs. */ style?: 'logo' | 'small-caps' | 'sans' }
 export interface ArchitectureResult { solid: Mesher; glass: Mesher; signs: Sign[]; height: number }
 
 const warm = rgb('#e9e4d6'), grey = rgb('#8d8c85'), slab = rgb('#bdb9ae'), dark = rgb('#26282a'), roofTone = rgb('#a29d92')
@@ -211,6 +211,13 @@ export function cap(mesher: Mesher, polygon: Polygon, y: number, color: V3, surf
 /** Which way a tiled slope looks: up, and out over its eave. */
 const slope = (eave: P2, crest: P2, rise: number): V3 => { const x = eave[0] - crest[0], z = eave[1] - crest[1], l = Math.hypot(x, z) || 1, y = l / Math.max(0.3, rise), k = Math.hypot(1, y); return [x / l / k, y / k, z / l / k] }
 
+const storeyOf = ({ heightM, floors, style }: Pick<StyledBuilding, 'heightM' | 'floors' | 'style'>) => heightM ? heightM / floors : style === 'hostel' ? 3.25 : style === 'tile' ? 3.2 : style === 'sports' ? 4.4 : style === 'admin' ? 4.2 : 3.75
+/** How high a building's walls reach, without what stands on its roof. */
+export function wallsReach(given: StyledBuilding) {
+  const hostel = hostelOf(given.id), floors = hostel?.floors ?? given.floors
+  return 0.17 + floors * storeyOf({ ...given, floors, style: hostel ? 'hostel' : given.style })
+}
+
 /** The nearest point of any road or path, wherever along it that falls. */
 export function nearestAccess(x: number, z: number, lines: P2[][]): P2 {
   let best: P2 = [x, z + 1], least = Infinity
@@ -402,8 +409,7 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
   const hostel = hostelOf(given.id), building: StyledBuilding = hostel ? { ...given, style: 'hostel', floors: hostel.floors ?? given.floors, roof: hostel.roof ?? given.roof, name: undefined } : given
   const random = randomFrom(building.id)
   const b = new Builder(solid, glass, random, simple); b.paved = paved ?? null
-  const { style, floors } = building
-  const storey = building.heightM ? building.heightM / floors : style === 'hostel' ? 3.25 : style === 'tile' ? 3.2 : style === 'sports' ? 4.4 : style === 'admin' ? 4.2 : 3.75
+  const { style, floors } = building, storey = storeyOf(building)
   const height = storey * floors
   if (style === 'auditorium') return raiseAuditorium(building, b, signs)
   // One draw is kept for the shade so that every window sequence stays as it was.

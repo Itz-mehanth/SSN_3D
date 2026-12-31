@@ -10,8 +10,8 @@ const seats: Record<RideableKind | 'auto' | 'bench' | 'chair', { seat: readonly 
   auto: { seat: [0, 0.53, -0.04], grip: [0.27, 1.02, 0.5], peg: [0.15, 0.42, 0.42], axis: 0.56, tilt: 0.06 },
   /** The back seat of an auto, hands on knees. */
   bench: { seat: [0, 0.5, -0.86], grip: [0.13, 0.76, -0.5], peg: [0.1, 0.36, -0.34], axis: 0, tilt: 0.03 },
-  /** A chair or bench on the ground: feet on the floor, hands on knees. */
-  chair: { seat: [0, chairHeight - 0.01, -0.1], grip: [0.13, 0.72, 0.26], peg: [0.11, 0.05, 0.36], axis: 0, tilt: 0.03 },
+  /** A chair or bench on the ground: thighs on the seat, knees past its edge. The legs are short, so the shoes hang just above the floor. */
+  chair: { seat: [0, chairHeight - 0.01, 0.02], grip: [0.13, 0.72, 0.28], peg: [0.1, 0.165, 0.4], axis: 0, tilt: 0.03 },
 }
 
 export interface RiderPose {
@@ -36,6 +36,7 @@ export function createRiderRig(model: Object3D) {
   const start = new Vector3(), middle = new Vector3(), end = new Vector3()
   const axis = new Vector3(), bend = new Vector3(), knee = new Vector3()
   const actual = new Vector3(), desired = new Vector3(), target = new Vector3()
+  const standing = [new Vector3(), new Vector3()]
   const jointRotation = new Quaternion(), correction = new Quaternion(), parentRotation = new Quaternion()
   const lateralAxis = new Vector3(1, 0, 0), verticalAxis = new Vector3(0, 1, 0)
   const direction = new Quaternion()
@@ -76,14 +77,22 @@ export function createRiderRig(model: Object3D) {
     if (!hips?.parent || ride.blend <= 0) return
     const profile = seats[ride.id]
     const weight = ride.blend
+    // Getting onto a chair, the feet step in front of it first and the body comes down last, so nothing passes through the seat.
+    const chair = ride.id === 'chair', lead = chair ? Math.min(1, weight * 1.5) : weight, drop = chair ? Math.max(0, weight - 0.3) / 0.7 : weight
     for (const bone of animated) {
       bone.position.copy(bone.node.position)
       bone.rotation.copy(bone.node.quaternion)
     }
     applied = true
     root.getWorldQuaternion(direction)
+    if (chair) limbs.forEach(({ leg }, i) => { if (leg[2]) root.worldToLocal(leg[2].getWorldPosition(standing[i])) })
     target.set(profile.seat[0], profile.seat[1] + 0.11, profile.seat[2] + 0.06)
-    hips.position.lerp(hips.parent.worldToLocal(root.localToWorld(target)), weight)
+    if (chair) {
+      hips.getWorldPosition(actual)
+      root.worldToLocal(actual)
+      target.set(actual.x + (target.x - actual.x) * weight, actual.y + (target.y - actual.y) * drop, actual.z + (target.z - actual.z) * weight)
+      hips.position.copy(hips.parent.worldToLocal(root.localToWorld(target)))
+    } else hips.position.lerp(hips.parent.worldToLocal(root.localToWorld(target)), weight)
     if (spine) spine.rotateX(profile.tilt * weight)
     hips.updateWorldMatrix(true, true)
     for (const limb of limbs) {
@@ -97,7 +106,11 @@ export function createRiderRig(model: Object3D) {
       target.applyAxisAngle(lateralAxis, ride.crank)
       target.y += profile.peg[1] + 0.065
       target.z += profile.peg[2] - 0.07
-      solve(limb.leg, root.localToWorld(target), bend.set(limb.sign * 0.28, 0, 1).applyQuaternion(direction), weight)
+      if (chair) {
+        target.lerpVectors(standing[limb.sign > 0 ? 0 : 1], target, lead)
+        target.y += Math.sin(lead * Math.PI) * 0.05
+      }
+      solve(limb.leg, root.localToWorld(target), bend.set(limb.sign * 0.28, 0, 1).applyQuaternion(direction), chair ? Math.min(1, weight * 8) : weight)
       const foot = limb.leg[2]
       if (foot && limb.toes) {
         foot.getWorldPosition(target)

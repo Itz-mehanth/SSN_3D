@@ -4,6 +4,8 @@ export interface DriveRoad {
   id: string
   lines: Point[][]
   widthM?: number
+  /** A pale slab walk that a vehicle may use, but where none is left standing. */
+  slab?: boolean
 }
 
 export interface DriveState {
@@ -116,6 +118,7 @@ export function findDriveSpawn(roads: DriveRoad[], anchor: Point, fits: (pose: D
   let best = Infinity
   let spawn: DriveState | undefined
   for (const road of roads) {
+    if (road.slab) continue
     const maxOffset = road.widthM ? Math.max(0, road.widthM / 2 - 1.2) : 0
     const laterals = [0]
     for (const step of [2.3, 4.0, 5.6]) {
@@ -258,4 +261,109 @@ export function stepWalk(state: WalkState, delta: number, forward: number, later
   if (fits(x, z)) { state.x = x; state.z = z; state.speed = speed; return }
   if (fits(x, state.z)) { state.x = x; state.speed = Math.abs(dx) * speed }
   else if (fits(state.x, z)) { state.z = z; state.speed = Math.abs(dz) * speed }
+}
+
+/** A bench without a back can be sat on from either side: whoever comes from behind sits facing the way they came. */
+export const facingFrom = <T extends { x: number; z: number; yaw: number; backless?: boolean }>(seat: T, from: { x: number; z: number }): T =>
+  seat.backless && (from.x - seat.x) * Math.sin(seat.yaw) + (from.z - seat.z) * Math.cos(seat.yaw) < 0 ? { ...seat, yaw: seat.yaw + Math.PI } : seat
+
+/**
+ * The way to a chair: around the furniture to clear ground beside or in front of the seat, never through the chair or its table.
+ * Where the furniture stands too close for that, the clear ground nearest the seat. The last point is where people turn, sit down from, and stand up to.
+ */
+export function wayToSeat(from: { x: number; z: number }, seat: { x: number; z: number; yaw: number }, free: (x: number, z: number) => boolean): Point[] {
+  const c = Math.cos(seat.yaw), s = Math.sin(seat.yaw), size = 0.16, half = 11
+  const beside: Point[] = [-1, 1].flatMap((side) => {
+    for (let out = 0.56; out < 1; out += 0.04) { const x = seat.x + side * out * c + 0.25 * s, z = seat.z - side * out * s + 0.25 * c; if (free(x, z)) return [[x, z] as Point] }
+    return []
+  })
+  for (let out = 0.5; out < 0.9; out += 0.04) { const x = seat.x + out * s, z = seat.z + out * c; if (free(x, z)) { beside.push([x, z]); break } }
+  const straight = ([ax, az]: Point, [bx, bz]: Point) => {
+    const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.04)
+    for (let i = 1; i <= steps; i++) if (!free(ax + (bx - ax) * i / steps, az + (bz - az) * i / steps)) return false
+    return true
+  }
+  const start: Point = [from.x, from.z], at = (i: number, j: number): Point => [from.x + i * size, from.z + j * size]
+  const known = new Map<string, boolean>(), clear = (i: number, j: number) => {
+    const key = `${i},${j}`
+    if (!known.has(key)) known.set(key, free(...at(i, j)))
+    return known.get(key)!
+  }
+  // Steps outwards over a small grid laid on the starting point, then keeps only the corners of the way it finds.
+  const search = (ends: Point[]) => {
+    const came = new Map<string, string>([['0,0', '']])
+    const cost = new Map([['0,0', 0]]), open: [number, number][] = [[0, 0]]
+    let best: Point[] = [], shortest = Infinity
+    while (open.length) {
+      open.sort((a, b) => cost.get(b.join())! - cost.get(a.join())!)
+      const [i, j] = open.pop()!, key = `${i},${j}`, here = at(i, j), spent = cost.get(key)!
+      if (spent >= shortest) break
+      for (const end of ends) {
+        const total = spent + Math.hypot(end[0] - here[0], end[1] - here[1])
+        if (total < shortest && straight(end, here)) {
+          const way = [end]
+          for (let k = key; k !== '0,0'; k = came.get(k)!) way.unshift(at(...(k.split(',').map(Number) as [number, number])))
+          shortest = total; best = way
+        }
+      }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const ni = i + di, nj = j + dj, next = `${ni},${nj}`, total = spent + Math.hypot(di, dj) * size
+        if (Math.max(Math.abs(ni), Math.abs(nj)) > half || total >= (cost.get(next) ?? Infinity) || !clear(ni, nj)) continue
+        if (!cost.has(next)) open.push([ni, nj])
+        cost.set(next, total); came.set(next, key)
+      }
+    }
+    return best
+  }
+  let best = search(beside)
+  if (!best.length) {
+    // Too tight for that: the nearest clear ground round the seat, rather its front than its back.
+    const spots: { at: Point; cost: number }[] = []
+    for (let k = 0; k < 24; k++) for (let out = 0.5; out < 1.1; out += 0.05) {
+      const a = k * Math.PI / 12, x = seat.x + Math.sin(seat.yaw + a) * out, z = seat.z + Math.cos(seat.yaw + a) * out
+      if (free(x, z)) { spots.push({ at: [x, z], cost: out - Math.cos(a) * 0.1 }); break }
+    }
+    spots.sort((a, b) => a.cost - b.cost)
+    for (const spot of spots) if ((best = search([spot.at])).length) break
+  }
+  const way: Point[] = []
+  for (let from = start, k = 0; k < best.length;) {
+    let far = k
+    for (let n = best.length - 1; n > k; n--) if (straight(from, best[n])) { far = n; break }
+    way.push(from = best[far]); k = far + 1
+  }
+  return way
+}
+
+/** Walks to the chair and turns to face the way it does. True once ready to sit down. */
+export function stepToSeat(walker: WalkState, sat: { way: Point[]; seat: { yaw: number } }, delta: number) {
+  const dt = Math.min(0.05, Math.max(0, delta)), turn = (to: number, rate: number) => {
+    const left = Math.atan2(Math.sin(to - walker.yaw), Math.cos(to - walker.yaw))
+    walker.yaw += Math.max(-rate * dt, Math.min(rate * dt, left))
+    return Math.abs(left) <= rate * dt
+  }
+  if (sat.way.length) {
+    const [x, z] = sat.way[0], dx = x - walker.x, dz = z - walker.z, left = Math.hypot(dx, dz), go = 1.5 * dt
+    if (left > 0.15) turn(Math.atan2(dx, dz), 12)
+    walker.speed = 1.5
+    if (left <= go) { walker.x = x; walker.z = z; sat.way.shift() } else { walker.x += dx / left * go; walker.z += dz / left * go }
+    return false
+  }
+  if (turn(sat.seat.yaw, 7)) { walker.yaw = sat.seat.yaw; walker.speed = 0; return true }
+  walker.speed = 0.5
+  return false
+}
+
+/** Moving gets someone off their chair, but not the push that walked them up to it: that has to be let go first. */
+export function wantsUp(sat: { t: number; rested: boolean }, pushing: boolean) {
+  if (!pushing) sat.rested = true
+  return pushing && sat.rested && (sat.t === 1 || sat.t === 0)
+}
+
+/** Which movement the body plays. The pose places the hips, hands and feet of anyone seated, so the back only has to stay calm, or lean to the handlebar. */
+export function bodyClip(p: { ride?: { id: string }; seated?: boolean; airborne?: boolean; speed: number }, sitting: boolean, running: boolean) {
+  if (p.ride) return p.ride.id === 'bicycle' || p.ride.id === 'motorcycle' ? 'crouch' : 'idle'
+  if (p.seated || sitting) return 'crouch'
+  if (p.airborne) return 'jump'
+  return running ? 'run' : p.speed > 0.15 ? 'walk' : 'idle'
 }

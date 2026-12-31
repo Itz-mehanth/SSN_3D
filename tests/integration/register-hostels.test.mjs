@@ -31,14 +31,14 @@ test('every named hostel and the laundry can be picked under Hostels, the messes
   for (const b of register.buildings.filter((b) => b.name && b.kind !== 'tank' && b.drawn)) assert.ok((b.kind === 'mess' || /^Ashwin/.test(b.name) ? campus.places.filter((p) => p.group === 'food') : /hostel/i.test(`${b.name} ${b.kind}`) ? stay : campus.places).some((p) => p.id === b.id), `${b.name} cannot be picked`)
   for (const n of [1, 2, 3]) assert.ok(stay.some((p) => p.name === `Ladies Hostel Block ${n}`), `Block ${n}`)
 })
-test('ashwins_is_part_of_the_hostel: it is joined to Ladies Hostel 4 by a roof, and names it', () => {
+test('ashwins_is_part_of_the_hostel: it is joined to Ladies Hostel 4 by a roof', () => {
   const shop = amenities.shopfronts.find((s) => /ashwin/i.test(s.name)), { joins } = shop, hostel = of(joins.hostel)
   assert.equal(entry(joins.hostel).name, 'Ladies Hostel 4'); assert.ok(joins.guess)
   assert.ok(within(joins.at, joins.from - 0.4, hostel), 'the covered way stops short of the hostel wall'); assert.ok(!within(joins.at, joins.from + 0.6, hostel))
   const k = sink(); S.shopfront(shop, k)
   const zs = [], p = k.solid.position; for (let i = 0; i < p.length; i += 3) if (p[i + 1] > 2.6 && Math.abs(p[i] - joins.at) < 2.5) zs.push(p[i + 2])
   assert.ok(Math.min(...zs) < joins.from + 0.3 && zs.some((z) => z > joins.from + 8 && z < joins.from + 14), 'no roof runs from the hostel to the shop')
-  assert.match(campus.places.find((q) => q.id === shop.id).name, /Ladies Hostel/)
+  assert.match(campus.places.find((q) => q.id === shop.id).name, /^Ashwins$/)
 })
 test('ashwins_front_follows_its_dated_photograph: red boards, blue trusses, no maker’s name, and open ground under the roof', async () => {
   const shop = amenities.shopfronts[0], k = sink(); S.shopfront(shop, k); assert.match(shop.dated, /2017/)

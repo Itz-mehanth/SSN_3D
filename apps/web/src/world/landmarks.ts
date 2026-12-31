@@ -1,6 +1,6 @@
 import { Mesher, Surf, rgb, type SurfId, type V3 } from './mesher.ts'
 import { fountainStone } from './fountain-stone.ts'
-import { cap, raise, type P2, type Sign } from './architecture.ts'
+import { cap, raise, type P2, type Sign, type StyledBuilding } from './architecture.ts'
 import type { Roofwork } from './roofs.ts'
 
 const stone = rgb('#b9b3a6'), pale = rgb('#d8d4c9'), concrete = rgb('#c4c1b8'), white = rgb('#f2f0ea'), red = rgb('#b0503f')
@@ -13,7 +13,7 @@ export interface Bed { species: 'hedge' | 'bougainvillea' | 'flower' | 'croton' 
 /** `paint` takes what lies flat on a road, drawn so that the road never covers it. */
 export interface Sink { solid: Mesher; glass: Mesher; signs: Sign[]; beds: Bed[]; paint?: Mesher }
 
-export { clockTower, plazaHeight, plazaRadius, towerSolids, towerWalls, walkRadius, walkTile } from './clock-tower.ts'
+export { clockTower, plazaHeight, plazaRadius, towerShaft, towerSolids, towerWalls, walkRadius, walkTile } from './clock-tower.ts'
 export { vinayakarTemple } from './vinayakar-temple.ts'
 export { cafeLamps, courtLamps, foodCourt, kiosk, metroCafe } from './food-places.ts'
 
@@ -218,14 +218,13 @@ function libraryEdge([x, z]: P2, { solid, beds }: Sink) {
   for (let i = 0; i < 13; i++) { const north = i < 7, t = north ? -21.6 + i * 1.35 : -10.4 + (i - 7) * 1.05, o = Math.sin(i * 7.3) * 0.45; beds.push({ species: 'areca', x: north ? x + t : x - 22.4 + o, y: 0.17, z: north ? z - 11.4 + o : z + t, height: 7 + Math.sin(i * 3.1) * 1.1, crown: 3.1 }, { species: i % 3 ? 'scrub' : 'croton', x: north ? x + t + 0.5 : x - 22.3 - o, y: 0.17, z: north ? z - 11.5 - o : z + t + 0.4, height: 1.3, crown: 1.4 }) }
 }
 
+/** The library's two parts, from its middle, in the shape the buildings on the map have. */
+export const libraryParts = ([x, z]: P2): StyledBuilding[] => ([['library-hall', -21, -1, -10, 5, 1], ['library-stack', -1, 21, -13, 21, 2]] as const).map(([id, x0, x1, z0, z1, floors]) => (
+  { id, style: 'academic', floors, roof: id === 'library-stack' ? 'red' : undefined, polygons: [[[[x + x0, z + z0], [x + x1, z + z0], [x + x1, z + z1], [x + x0, z + z1], [x + x0, z + z0]]]] }))
 /** Low white library pavilion with a deep verandah, laid out on its existing collision boxes. */
 export function centralLibrary([x, z]: P2, sink: Sink, roofs: Record<string, Roofwork>) {
   const { solid, glass, signs } = sink
-  const block = (id: string, x0: number, x1: number, z0: number, z1: number, floors: number, name?: string) => raise(
-    { id, style: 'academic', floors, roof: id === 'library-stack' ? 'red' : undefined, roofwork: roofs[id], name, polygons: [[[[x + x0, z + z0], [x + x1, z + z0], [x + x1, z + z1], [x + x0, z + z1], [x + x0, z + z0]]]] },
-    solid, glass, signs, (w) => w.n[1] * 10 + w.length * 0.01)
-  block('library-hall', -21, -1, -10, 5, 1)
-  block('library-stack', -1, 21, -13, 21, 2)
+  for (const part of libraryParts([x, z])) raise({ ...part, roofwork: roofs[part.id] }, solid, glass, signs, (w) => w.n[1] * 10 + w.length * 0.01)
   libraryEdge([x, z], sink)
   // Covered entry leading to the CSE walk.
   solid.box(x - 11, 3.3, z + 7.6, 18.5, 0.32, 5.6, white, Surf.concrete, 0, { bottom: true })

@@ -3,22 +3,23 @@ import { ringSeats, ringSolids } from './clock-tower.ts'
 import { benchSeats, type BenchSpot } from './tower-benches.ts'
 import { benchBoxes, benchPlaces, type Bench } from './gents-nine.ts'
 import { libraryPlinths } from './landmarks.ts'
-import { cafeChairs, cafeSolids, courtSolids } from './food-places.ts'
+import { cafeChairs, cafeSolids, courtSolids, snowSolids } from './food-places.ts'
 
-/** Somewhere to sit: the middle of the seat, how high it is, and the way a sitter faces. */
-export interface Seat { x: number; y: number; z: number; yaw: number }
+/** Somewhere to sit: the middle of the seat, how high it is, and the way a sitter faces. A backless one can be sat on from either side. */
+export interface Seat { x: number; y: number; z: number; yaw: number; backless?: boolean }
 export interface Keeper { name: string; voice: string; x: number; z: number; yaw: number; color: string }
 export interface Fittings { solids: P2[][][]; seats: Seat[]; floors: { height: number; polygons: P2[][][] }[]; staff: Keeper[] }
-interface Places { cafe?: P2; court?: P2[]; store?: { ring: P2[]; yaw: number }; benches?: BenchSpot[]; parkBenches?: Bench[]; tower?: P2; library?: P2 }
+interface Places { cafe?: P2; court?: P2[]; snow?: P2[]; store?: { ring: P2[]; yaw: number }; benches?: BenchSpot[]; parkBenches?: Bench[]; tower?: P2; library?: P2 }
 
 /**
- * What people can sit on, bump into and greet at the cafe, the food court, Ashwin's, the benches before the clock tower and the slab round its red walk.
+ * What people can sit on, bump into and greet at the cafe, the food court, Snow Cube, Ashwin's, the benches before the clock tower and the slab round its red walk.
  * The positions come from the drawing code, so a chair that moves there moves here too.
  */
-export function furnish({ cafe, court, store, benches, parkBenches, tower, library }: Places): Fittings {
+export function furnish({ cafe, court, snow, store, benches, parkBenches, tower, library }: Places): Fittings {
   const out: Fittings = { solids: [], seats: [], floors: [], staff: [] }
   if (cafe) { out.seats.push(...cafeChairs(cafe)); out.solids.push(...cafeSolids(cafe)) }
   if (court) out.solids.push(...courtSolids(court))
+  if (snow) out.solids.push(...snowSolids(snow))
   if (parkBenches) { out.seats.push(...benchPlaces(parkBenches)); out.solids.push(...benchBoxes(parkBenches)) }
   if (tower) { out.seats.push(...ringSeats(tower)); out.solids.push(...ringSolids(tower)) }
   if (library) out.solids.push(...libraryPlinths(library))
