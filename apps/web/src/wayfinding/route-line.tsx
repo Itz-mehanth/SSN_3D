@@ -13,6 +13,8 @@ const gap = 3.2, ahead = 150, most = Math.ceil(ahead / gap) + 1
 const strayed = 7
 /** Milliseconds of each frame given to a search, so that a long route never stalls the game. */
 const budget = 6
+/** With no arrows on the ground yet, somebody is waiting for them. */
+const eager = 12
 
 /** Finds the way to the chosen place, keeps it up to date as the player moves, and draws it on the ground. */
 export function RouteLine({ data, goal, onBicycle, walkFits, driveFits, walkHeight, rideHeight }: {
@@ -58,7 +60,7 @@ export function RouteLine({ data, goal, onBicycle, walkFits, driveFits, walkHeig
     s.time += delta; s.wait -= delta; s.tried -= delta
     const by = driving ? 'road' as const : 'path' as const, key = `${goal?.id}|${by}`
     if (s.search) {
-      const until = performance.now() + budget
+      const until = performance.now() + (s.route ? budget : eager)
       let step = s.search.run.next()
       while (!step.done && performance.now() < until) step = s.search.run.next()
       if (step.done) { s.route = step.value; s.key = s.search.key; s.search = null; s.tried = 1.5; s.wait = 0 }

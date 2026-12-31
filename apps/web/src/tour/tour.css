@@ -26,6 +26,7 @@ body:has(.tour-card[data-mode="walk"]) .ssn-meet { display: none; }
   .tour-card[data-mode="walk"] strong { font-size: 16px; }
 }
 @media (max-height: 460px) {
-  .tour-card[data-mode="walk"] { top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(340px, 46vw); padding: 8px 10px 9px; }
+  .tour-card[data-mode="walk"] { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-54%); width: min(340px, 44vw); padding: 8px 10px 9px; }
   .tour-card p { margin: 3px 0 7px; font-size: 12.5px; }
+  .tour-card small { white-space: nowrap; font-size: 11px; }
 }

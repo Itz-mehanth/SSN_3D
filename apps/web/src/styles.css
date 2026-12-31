@@ -399,6 +399,7 @@ h1 span { display: block; }
   .landing-title { grid-template-columns: 1fr; }
   .landing-actions { grid-column: 1; grid-row: auto; margin-top: 12px; }
   .landing-actions button { flex: 1; }
+  .landing-actions a { flex: 1; }
   .campus-landing .landing-actions a { padding: 0 18px; }
   .campus-landing nav { flex-wrap: wrap; row-gap: 2px; margin-top: 0; }
   .landing-places { order: -1; flex: 1 0 100%; margin: 0 -20px; padding: 0 20px; }
@@ -422,3 +423,10 @@ h1 span { display: block; }
 
 .menu-open { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 30; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 11px; background: #ffffffeb; color: #12305c; }
 .menu-open:hover { background: #fff; }
+
+/* Four ways in fit side by side on a phone held upright. */
+@media (max-width: 480px) {
+  .landing-actions { gap: 6px; }
+  .campus-landing .landing-actions :is(button, a) { padding: 0 8px; font-size: 15px; }
+  .campus-landing .landing-actions .landing-primary { flex: 1.5; }
+}
