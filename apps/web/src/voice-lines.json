@@ -1284,15 +1284,15 @@
 "id": "nila-tour-snu-two-1",
 "who": "nila",
 "mood": "tour-snu-two",
-"text": "Academic Block 2 of Shiv Nadar University.",
-"seconds": 3.03
+"text": "Academic Block 2 of Shiv Nadar University, for the Humanities.",
+"seconds": 4.44
 },
 {
 "id": "nila-tour-snu-three-1",
 "who": "nila",
 "mood": "tour-snu-three",
-"text": "Academic Block 3 of Shiv Nadar University, for the Humanities.",
-"seconds": 4.35
+"text": "Academic Block 3 of Shiv Nadar University.",
+"seconds": 2.97
 },
 {
 "id": "nila-tour-civil-block-1",
@@ -1452,8 +1452,8 @@
 "id": "nila-tour-rishabh-1",
 "who": "nila",
 "mood": "tour-rishabh",
-"text": "Rishabh Food Court.",
-"seconds": 1.34
+"text": "Rishabhs.",
+"seconds": 0.77
 },
 {
 "id": "nila-tour-snow-cube-1",
@@ -1480,8 +1480,8 @@
 "id": "nila-tour-ashwins-1",
 "who": "nila",
 "mood": "tour-ashwins",
-"text": "Ashwin's, at Ladies Hostel 4.",
-"seconds": 2.24
+"text": "Ashwins.",
+"seconds": 0.81
 },
 {
 "id": "nila-tour-canteen-1",
@@ -1498,69 +1498,6 @@
 "seconds": 1.05
 },
 {
-"id": "nila-tour-pg-ladies-1",
-"who": "nila",
-"mood": "tour-pg-ladies",
-"text": "Now the hostels and homes. This is Block A of the postgraduate ladies hostel.",
-"seconds": 5.06
-},
-{
-"id": "nila-tour-ladies-one-1",
-"who": "nila",
-"mood": "tour-ladies-one",
-"text": "Ladies Hostel, Block 1.",
-"seconds": 1.77
-},
-{
-"id": "nila-tour-ladies-two-1",
-"who": "nila",
-"mood": "tour-ladies-two",
-"text": "Ladies Hostel, Block 2.",
-"seconds": 1.75
-},
-{
-"id": "nila-tour-ladies-three-1",
-"who": "nila",
-"mood": "tour-ladies-three",
-"text": "Ladies Hostel, Block 3.",
-"seconds": 1.81
-},
-{
-"id": "nila-tour-ladies-four-1",
-"who": "nila",
-"mood": "tour-ladies-four",
-"text": "Ladies Hostel 4.",
-"seconds": 1.45
-},
-{
-"id": "nila-tour-ladies-six-1",
-"who": "nila",
-"mood": "tour-ladies-six",
-"text": "Ladies Hostel 6.",
-"seconds": 1.43
-},
-{
-"id": "nila-tour-staff-c-1",
-"who": "nila",
-"mood": "tour-staff-c",
-"text": "Staff Quarters, Block C.",
-"seconds": 1.73
-},
-{
-"id": "nila-tour-staff-b-1",
-"who": "nila",
-"mood": "tour-staff-b",
-"text": "Staff Quarters, Block B.",
-"seconds": 1.79
-},
-{
-"id": "nila-tour-staff-quarters-1",
-"who": "nila",
-"mood": "tour-staff-quarters",
-"text": "The Staff Quarters.",
-"seconds": 1.34
-},
-{
 "id": "nila-tour-guest-house-1",
 "who": "nila",
 "mood": "tour-guest-house",
@@ -1568,18 +1505,11 @@
 "seconds": 1.07
 },
 {
-"id": "nila-tour-staff-houses-1",
-"who": "nila",
-"mood": "tour-staff-houses",
-"text": "The houses of the Staff Quarters.",
-"seconds": 2.13
-},
-{
 "id": "nila-tour-gents-one-1",
 "who": "nila",
 "mood": "tour-gents-one",
-"text": "Gents Hostel 1.",
-"seconds": 1.32
+"text": "Now the hostels. This is Gents Hostel 1.",
+"seconds": 2.86
 },
 {
 "id": "nila-tour-old-building-1",

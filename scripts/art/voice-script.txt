@@ -183,8 +183,8 @@ nila | tour-well-one | This is one of the campus wells. Well number one.
 nila | tour-well-two | Well number two.
 nila | tour-well-three | And well number three.
 nila | tour-snu-one | Now the departments. This is Academic Block 1 of Shiv Nadar University.
-nila | tour-snu-two | Academic Block 2 of Shiv Nadar University.
-nila | tour-snu-three | Academic Block 3 of Shiv Nadar University, for the Humanities.
+nila | tour-snu-two | Academic Block 2 of Shiv Nadar University, for the Humanities.
+nila | tour-snu-three | Academic Block 3 of Shiv Nadar University.
 nila | tour-civil-block | This is the Civil Block.
 nila | tour-mechanical | The Mechanical Block.
 nila | tour-mechanical-east | The East Wing of Mechanical Engineering.
@@ -207,25 +207,15 @@ nila | tour-ug-mess | The U G Mess.
 nila | tour-nilavan | Nilavan's.
 nila | tour-pg-mess | The P G Mess.
 nila | tour-pr-canteen | The P R Canteen.
-nila | tour-rishabh | Rishabh Food Court.
+nila | tour-rishabh | Rishabhs.
 nila | tour-snow-cube | Snow Cube.
 nila | tour-fresh-crush | Fresh Crush.
 nila | tour-chai-truck | The chai truck.
-nila | tour-ashwins | Ashwin's, at Ladies Hostel 4.
+nila | tour-ashwins | Ashwins.
 nila | tour-canteen | The Main Canteen, which everyone calls M C.
 nila | tour-central-perk | Central Perk.
-nila | tour-pg-ladies | Now the hostels and homes. This is Block A of the postgraduate ladies hostel.
-nila | tour-ladies-one | Ladies Hostel, Block 1.
-nila | tour-ladies-two | Ladies Hostel, Block 2.
-nila | tour-ladies-three | Ladies Hostel, Block 3.
-nila | tour-ladies-four | Ladies Hostel 4.
-nila | tour-ladies-six | Ladies Hostel 6.
-nila | tour-staff-c | Staff Quarters, Block C.
-nila | tour-staff-b | Staff Quarters, Block B.
-nila | tour-staff-quarters | The Staff Quarters.
 nila | tour-guest-house | The Guest House.
-nila | tour-staff-houses | The houses of the Staff Quarters.
-nila | tour-gents-one | Gents Hostel 1.
+nila | tour-gents-one | Now the hostels. This is Gents Hostel 1.
 nila | tour-old-building | The old building. It is no longer in use.
 nila | tour-laundry | The hostel laundry.
 nila | tour-gents-three | Gents Hostel 3.

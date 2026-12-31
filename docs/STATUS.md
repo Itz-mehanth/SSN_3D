@@ -21,7 +21,7 @@ Not settled:
 
 ## 2026-12-27: directions and guided tour
 
-Done: arrows on the ground and a line on the map to the chosen place (`apps/web/src/wayfinding/`), and a guided tour of all 89 listed places (`apps/web/src/tour/`), with a list to jump to any of them. The arrows and the yellow mark go once the player is within 10 m. Guard: `wayfinding.test.mjs`. `makeWalkArea` and `makeDriveArea` now settle the outline test once per small square, with the same answers, because a route asks it very often.
+Done: arrows on the ground and a line on the map to the chosen place (`apps/web/src/wayfinding/`), and a guided tour of 79 places (not the ladies' hostels or staff homes) (`apps/web/src/tour/`), with a list to jump to any of them. The arrows and the yellow mark go once the player is within 10 m. Guard: `wayfinding.test.mjs`. `makeWalkArea` and `makeDriveArea` now settle the outline test once per small square, with the same answers, because a route asks it very often.
 
 Not settled:
 

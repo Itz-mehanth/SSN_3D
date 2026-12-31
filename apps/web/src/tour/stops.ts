@@ -1,7 +1,8 @@
 import recorded from '../voice-lines.json' with { type: 'json' }
 
 /**
- * The guided tour: every place in the Places list, section by section from the main gate, each near the one before.
+ * The guided tour: the places in the Places list, section by section from the main gate, each near the one before.
+ * The ladies' hostels and the homes of the staff are left out on purpose: nobody should be led to where they live.
  * Each has a recorded line. To change what is said, edit the `nila | tour-…` lines in scripts/art/voice-script.txt
  * and record again.
  */
@@ -26,8 +27,8 @@ const plan: { place: string; line: string }[] = [
   { place: 'well/south-west', line: 'tour-well-two' },
   { place: 'well/west', line: 'tour-well-three' },
   { place: 'way/1435782882', line: 'tour-snu-one' },
-  { place: 'estimate/snu-twin', line: 'tour-snu-two' },
-  { place: 'way/1435785701', line: 'tour-snu-three' },
+  { place: 'way/1435785701', line: 'tour-snu-two' },
+  { place: 'estimate/snu-twin', line: 'tour-snu-three' },
   { place: 'way/765612839', line: 'tour-civil-block' },
   { place: 'node/5147015166', line: 'tour-mechanical' },
   { place: 'way/765612840', line: 'tour-mechanical-east' },
@@ -59,17 +60,7 @@ const plan: { place: string; line: string }[] = [
   { place: 'detected/9311d0e8-b5dc', line: 'tour-ashwins' },
   { place: 'way/765619686', line: 'tour-canteen' },
   { place: 'central-perk', line: 'tour-central-perk' },
-  { place: 'relation/19682652', line: 'tour-pg-ladies' },
-  { place: 'relation/19682651', line: 'tour-ladies-one' },
-  { place: 'way/765619679', line: 'tour-ladies-two' },
-  { place: 'way/765619678', line: 'tour-ladies-three' },
-  { place: 'way/765619675', line: 'tour-ladies-four' },
-  { place: 'way/765619674', line: 'tour-ladies-six' },
-  { place: 'orbit/staff-block-c', line: 'tour-staff-c' },
-  { place: 'orbit/staff-slab', line: 'tour-staff-b' },
-  { place: 'way/1441886124', line: 'tour-staff-quarters' },
   { place: 'way/765619673', line: 'tour-guest-house' },
-  { place: 'detected/642b3aba-fd6f', line: 'tour-staff-houses' },
   { place: 'relation/19682616', line: 'tour-gents-one' },
   { place: 'way/765619663', line: 'tour-old-building' },
   { place: 'way/765619665', line: 'tour-laundry' },

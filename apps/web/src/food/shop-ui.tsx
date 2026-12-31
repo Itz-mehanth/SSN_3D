@@ -54,6 +54,7 @@ export function FoodShops({ at, hidden, hotkey, onOpen, onJobs }: {
         {panel === 'menu' && shop && <>
           <h3>On the menu</h3>
           <ul>{shop.dishes.map((dish) => row(dish, rupees(dish.price), 'Buy', () => food.buy(dish.id), false, dish.price > money))}</ul>
+          <p>Menus and prices are made up for the game.</p>
         </>}
         {panel === 'bag' && held.length === 0 && <p>Nothing yet. Walk up to a food counter, marked by an orange ring, to order.</p>}
       </div>

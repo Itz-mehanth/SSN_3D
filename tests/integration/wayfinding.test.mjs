@@ -38,12 +38,12 @@ test('the quicker ground test answers as the outline itself does', () => {
   for (const [x, z] of outline) for (const d of [-0.5, -0.2, 0.2, 0.5]) { check(x + d, z); check(x, z + d) }
 })
 
-test('the tour takes in every place in the list, each with a recorded line', () => {
+test('the tour takes in every place in the list but the ladies\' hostels and staff homes, each with a recorded line', () => {
   const data = JSON.parse(readFileSync(new URL('../../apps/web/public/world/phase-1/campus.json', import.meta.url)))
   const stops = readFileSync(new URL('../../apps/web/src/tour/stops.ts', import.meta.url), 'utf8')
   const recorded = JSON.parse(readFileSync(new URL('../../apps/web/src/voice-lines.json', import.meta.url)))
   const plan = [...stops.matchAll(/\{ place: '([^']+)', line: '([^']+)' \}/g)].map((m) => ({ place: m[1], line: m[2] }))
-  assert.deepEqual(plan.map((stop) => stop.place).sort(), [...data.places, data.landscape.park].map((place) => place.id).sort())
+  assert.deepEqual(plan.map((stop) => stop.place).sort(), [...data.places.filter((place) => !/ladies hostel|staff quarters/i.test(place.name)), data.landscape.park].map((place) => place.id).sort())
   for (const { line } of plan) {
     assert.ok(recorded.some((clip) => clip.id === `nila-${line}-1`), line)
     assert.ok(existsSync(new URL(`../../apps/web/public/voices/nila-${line}-1.mp3`, import.meta.url)), line)

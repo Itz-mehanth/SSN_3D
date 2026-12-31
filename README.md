@@ -39,7 +39,7 @@ We want students, alumni and prospective students to explore the campus virtuall
 | Driving | Hatchback, auto-rickshaw, college bus, racer, motorcycle and bicycle; map, chase cameras, keyboard, touch and gamepad |
 | AR | A scale model of the campus to place on a table, on Android, iPhone and headsets: [/ar](https://campus.ssncc.in/ar/) |
 | Directions | Choose a place from the map or the list and yellow arrows on the ground lead to it, on foot or by road. The route is worked out over walkable ground |
-| Guided tour | All 89 places in the list, section by section, with captions and voice, watched from above or walked. Start it from the first screen or the Places list |
+| Guided tour | 79 places, section by section, with captions and voice, watched from above or walked. Start it from the first screen or the Places list |
 | Time of day | Dawn, morning, dusk and night. The site opens at the visitor's own hour |
 | Multiplayer | Live rooms of about 12 people, text chat, friends, gestures, shared rides, friendly fights that can be turned off, and blocking and reporting: [docs/SAFETY.md](docs/SAFETY.md) |
 | Invites and sharing | Invite links that work for a day or two, video clips and photos made in the browser |

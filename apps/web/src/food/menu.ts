@@ -34,7 +34,7 @@ export const shops: Shop[] = [
     drink('espresso', 'Espresso', 40), drink('cappuccino', 'Cappuccino', 60), drink('cold-coffee', 'Cold coffee', 70),
     eat('croissant', 'Butter croissant', 55), eat('muffin', 'Chocolate muffin', 45), eat('brownie', 'Brownie', 60), eat('cheesecake', 'Cheesecake slice', 90),
   ] },
-  { place: 'detected/1062b44d-06cb', name: 'Rishabh Food Court', kind: 'Fast food', at: [-102.5, 103], reach: 4.5, dishes: [
+  { place: 'detected/1062b44d-06cb', name: 'Rishabhs', kind: 'Fast food', at: [-102.5, 103], reach: 4.5, dishes: [
     eat('veg-burger', 'Veg burger', 60), eat('fries', 'French fries', 50), eat('pizza', 'Pizza slice', 70),
     eat('chicken-roll', 'Chicken roll', 65), eat('fried-rice', 'Veg fried rice', 80), eat('gobi', 'Gobi Manchurian', 75),
   ] },
@@ -46,7 +46,7 @@ export const shops: Shop[] = [
     eat('popcorn', 'Popcorn', 40), eat('nachos', 'Nachos with salsa', 70), eat('donut', 'Glazed donut', 50),
     eat('cookies', 'Choco-chip cookies', 35), eat('garlic-bread', 'Garlic bread', 65), eat('spring-rolls', 'Spring rolls', 60),
   ] },
-  { place: 'detected/9311d0e8-b5dc', name: "Ashwin's", kind: 'Groceries', at: [63.6, -133.6], reach: 6, dishes: [
+  { place: 'detected/9311d0e8-b5dc', name: 'Ashwins', kind: 'Groceries', at: [63.6, -133.6], reach: 6, dishes: [
     eat('banana', 'Banana', 8), eat('apple', 'Apple', 25), eat('orange', 'Orange', 20), eat('bread-loaf', 'Bread loaf', 40),
     eat('biscuits', 'Biscuit packet', 20), eat('chips', 'Potato chips', 20), eat('choco', 'Chocolate bar', 40), eat('peanuts', 'Peanut packet', 15),
     eat('cup-noodles', 'Cup noodles', 45), eat('curd', 'Curd cup', 18), drink('milk', 'Milk carton', 30), drink('water', 'Water bottle', 20),
