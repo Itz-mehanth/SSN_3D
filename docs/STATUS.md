@@ -322,7 +322,10 @@ From a student, checked against the pictures of 30 June 2026 and the 2017 site m
 
 - The loading picture showed the earlier tower of two slabs with a round clock. The tower and the stepped mound under it were replaced by the present model, with its three flights of steps and hedge-topped walls, traced in the same light; sky, trees, bank and water are untouched. `scripts/art/splash/render.sh` still renders the whole picture anew and gives the same tower.
 
-## Snow Cube (27 December 2026)
+## Rishabhs and Snow Cube (27 December 2026)
 
-- It follows a contributor's photographs: a navy kiosk with a white roof. What is seen and what is guessed: `docs/food-places-evidence.md`. Its standing tables, bins and posts are solid.
+- Both follow a contributor's photographs: Rishabhs with its yellow picture board in front and a counter that is open in front and round the corner on the left-hand side, under a navy name board, and Snow Cube as a navy kiosk with a white roof. What is seen and what is guessed: `docs/food-places-evidence.md`.
+- New places to sit: twelve at three black tables outside Rishabhs. Tables, posts, bins and the basins are solid.
+- Someone stands behind the left of the counter to take orders and can be greeted, and a wash basin hangs on either side wall, as a student asked. The voice is the browser's own, as at Ashwins.
+- People can now walk under Rishabhs' roof up to the counter. Before, the whole outline was one solid block.
 - No advertisement is lettered.
