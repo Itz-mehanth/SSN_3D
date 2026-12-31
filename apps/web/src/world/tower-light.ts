@@ -1,10 +1,10 @@
 /**
  * The clock tower at night: four floodlights throw their light up the shaft. The light is worked out once for each face and laid over it,
- * so nothing else on the campus pays for it and the pool below stays dark. Step lamps are single points of warm light.
+ * so nothing else on the campus pays for it and the pool below stays dark. Step lamps are single points of warm light. Strips of blue light stand in the four corner slots.
  */
-import { AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, Points, PointsMaterial, ShaderMaterial, type Texture } from 'three'
+import { AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, Points, PointsMaterial, ShaderMaterial, BoxGeometry, MeshBasicMaterial, type Texture } from 'three'
 import type { P2 } from './architecture.ts'
-import { floods, plazaTop, slabProfile, slabs, stepLamps } from './clock-tower.ts'
+import { floods, plazaTop, slabProfile, slabs, slotLights, stepLamps } from './clock-tower.ts'
 import type { V3 } from './mesher.ts'
 
 /** Light from the four floods at a point `[x, y, z]` from the tower's middle, on a face looking along `n`. About 1 at the brightest. */
@@ -57,6 +57,10 @@ export function towerLight(at: P2, halo: Texture) {
   const wash = new Mesh(geometry, material); wash.renderOrder = 2; wash.frustumCulled = true
   const points = new BufferGeometry(); points.setAttribute('position', new Float32BufferAttribute(stepLamps().flatMap(([r, y, a]) => [at[0] + Math.cos(a) * (r + 0.06), y, at[1] + Math.sin(a) * (r + 0.06)]), 3))
   const dots = new Points(points, new PointsMaterial({ map: halo, color: '#ffd078', size: 0.62, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false })); dots.renderOrder = 3
-  const group = new Group(); group.add(wash, dots); group.visible = false; group.name = 'tower-light'
-  return { group, set: (on: number) => { material.uniforms.uOn.value = on; dots.material.opacity = on; group.visible = on > 0.01 }, dispose: () => { geometry.dispose(); material.dispose(); points.dispose(); dots.material.dispose() }, brightest: Math.max(...strength), top: plazaTop }
+  const strips = slabs(at).flatMap(({ p, yaw }) => slotLights.map(({ from, to }) => {
+    const strip = new Mesh(new BoxGeometry(0.2, to - from, 0.2).rotateY(yaw), new MeshBasicMaterial({ toneMapped: false }))
+    strip.position.set(...p(1.17, (from + to) / 2, 1.17)); return strip
+  }))
+  const group = new Group(); group.add(wash, dots, ...strips); group.visible = false; group.name = 'tower-light'
+  return { group, set: (on: number) => { material.uniforms.uOn.value = on; dots.material.opacity = on; strips.forEach((s, i) => s.material.color.set(slotLights[i % slotLights.length].bright ? '#5f9bff' : '#2f68e6').multiplyScalar(on)); group.visible = on > 0.01 }, dispose: () => { geometry.dispose(); material.dispose(); points.dispose(); dots.material.dispose(); strips.forEach((s) => { s.geometry.dispose(); s.material.dispose() }) }, brightest: Math.max(...strength), top: plazaTop }
 }

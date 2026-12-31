@@ -113,6 +113,10 @@ function planter(at: P2, { r0, r1, a0, a1 }: Sector, y: number, solid: Mesher) {
 /* ------------------------------------------------------------------ the shaft */
 
 const shaft = 21, face = 1.5, wide = 2.16, thick = 0.46, bend = 0.2, reach = 5.05
+/** Where blocks tie the slabs together across a corner slot, as parts of the shaft's height. */
+const ties = [0.21, 0.55, 0.856, 0.975]
+/** Strips of blue light stand in the corner slots, between the blocks: brighter beside the clock. They are only there once it is dark. */
+export const slotLights: { from: number; to: number; bright: boolean }[] = ties.slice(1).map((to, i) => ({ from: ties[i] * shaft + 0.44, to: to * shaft - 0.02, bright: i === ties.length - 2 }))
 /** One of the four slabs, foot first: how far its face stands from the middle, how high, half its width, and the way the face looks. */
 export const slabProfile = (rows = 26) => Array.from({ length: rows + 1 }, (_, i) => {
   const cut = 14, t = i <= cut ? bend * i / cut : bend + (1 - bend) * (i - cut) / (rows - cut), s = Math.max(0, 1 - t / bend), out = face + (reach - face) * s ** 2.3
@@ -216,7 +220,7 @@ export function clockTower([x, z]: P2, sink: Sink, low = false) {
     }
     solid.quad(p(face, shaft, wide / 2), p(face, shaft, -wide / 2), p(face - thick, shaft, -wide / 2), p(face - thick, shaft, wide / 2), shaftTone, Surf.concrete, [0, 1, 0])
     // Blocks tie the slabs together across the slots.
-    for (const t of [0.21, 0.55, 0.856, 0.975]) { const q = p(face - 0.3, t * shaft, face - 0.3); solid.box(q[0], q[1], q[2], 0.56, t > 0.9 ? 0.5 : 0.42, 0.56, shaftTone, Surf.concrete, yaw, { bottom: true }) }
+    for (const t of ties) { const q = p(face - 0.3, t * shaft, face - 0.3); solid.box(q[0], q[1], q[2], 0.56, t > 0.9 ? 0.5 : 0.42, 0.56, shaftTone, Surf.concrete, yaw, { bottom: true }) }
     // Clock: four dark bars and two hands, straight on the concrete.
     const y = shaft - 1.62, bar = (cx: number, cy: number, angle: number, l: number, w: number) => { const c = Math.cos(angle), s = Math.sin(angle), g = (u: number, v: number): V3 => p(face + 0.11, y + cy + s * u + c * v, -(cx + c * u - s * v)); solid.quad(g(-l / 2, -w / 2), g(l / 2, -w / 2), g(l / 2, w / 2), g(-l / 2, w / 2), dark, Surf.metal, n(1, 0, 0)) }
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; bar(Math.cos(a) * 0.72, Math.sin(a) * 0.72, a, 0.36, 0.085) }
