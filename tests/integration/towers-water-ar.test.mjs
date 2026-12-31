@@ -34,9 +34,9 @@ test('the_lake_shows_what_stands_beside_it, and pays for it only near the water'
   assert.equal(mirrors(0, 50, true), true); assert.equal(mirrors(0, 50, false), false)
   assert.match(await text('apps/web/src/world/materials.ts'), /uMirrorAt \* vec4\(vWorld, 1\.\)[\s\S]*ssnFresnel/)
 })
-test('the_humanities_block_is_offered_as_snu_block_3, with its old name in brackets', async () => {
+test('the_humanities_block_is_offered_as_ab2, with its old name in brackets', async () => {
   const p = (await json('data/campus/places.json')).groups.flatMap((g) => g.places).find((q) => q.id === 'way/1435785701')
-  assert.equal(p.short, 'SNU Block 3'); assert.match(p.name, /Block 3 \(Humanities\)$/)
+  assert.equal(p.short, 'AB2'); assert.match(p.name, /Block 2 \(Humanities\)/)
 })
 test('the_steel_of_a_tower_keeps_its_colour: it is copied before building empties the mesher', async () => {
   assert.match(await text('apps/web/src/world/world.tsx'), /const tones = new Float32Array\(m\.color\); return m\.build\(\)/)
