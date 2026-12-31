@@ -1,0 +1,8 @@
+brotli==1.2.1
+embreex==4.4.0.post1
+fonttools==4.69.1
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+scipy==1.18.1
+usd-core==26.11

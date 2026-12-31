@@ -152,7 +152,7 @@ export async function placeInRoom({ renderer, scene, camera, model, screen, onFr
         }
         if (good) {
           // Offer a size that fits the view from here: a tabletop up close, bigger across a floor.
-          const fits = Math.min(1.7, Math.max(0.42, eye.distanceTo(at) * 0.52)) / model.footprint.width
+          const fits = Math.min(2.8, Math.max(0.75, eye.distanceTo(at) * 0.8)) / model.footprint.width
           if (!found || Math.abs(Math.log(fits / size)) > 0.35) size = fits
           if (!found) { found = true; target.position.copy(at); target.scale.setScalar(size); say(messages.aim) }
           target.position.lerp(at, 1 - Math.exp(-seconds * 14))

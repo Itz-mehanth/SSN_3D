@@ -5,8 +5,9 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { placeNames, plateHigh, spot } from './names'
 
-interface Life { centre: [number, number, number]; scale: number; size: [number, number, number]; routes: number[][]; names: [string, number, number, number][]; lamps: number[] }
+interface Life { centre: [number, number, number]; scale: number; lift: number; size: [number, number, number]; routes: number[][]; names: [string, number, number, number, string][]; lamps: number[] }
 interface Loop { points: number[]; at: number[]; length: number }
 
 const base = `${import.meta.env.BASE_URL}ar/`
@@ -21,6 +22,9 @@ export class CampusModel extends Group {
   /** Everything placed in full-size campus metres. */
   private readonly campus = new Group()
   private readonly labels = new Group()
+  private readonly plates: { sprite: Sprite; at: Vector3; lift: number; side: number }[] = []
+  private readonly stems: BufferAttribute
+  private spots: number[] = []
   private readonly glow: MeshBasicMaterial[] = []
   private readonly rise = { value: 1 }
   private readonly dark = { value: 0 }
@@ -51,7 +55,7 @@ export class CampusModel extends Group {
       // Sun, sky and shadow are painted into the pictures already, so nothing here is lit again. That is most of what keeps a phone quick.
       o.material = this.painted(new MeshBasicMaterial({ name, map, color: tints[name] }), name === 'upright' ? night : undefined, `
           if (uRise < 1. && transformed.y > ${level.toFixed(6)}) {
-            float reach = length(vec2(transformed.x * ${e[0].toExponential(5)} + ${e[12].toFixed(6)}, transformed.z * ${e[10].toExponential(5)} + ${e[14].toFixed(6)})) / .42;
+            float reach = length(vec2(transformed.x * ${e[0].toExponential(5)} + ${e[12].toFixed(6)}, transformed.z * ${e[10].toExponential(5)} + ${e[14].toFixed(6)})) / ${(life.size[0] * 0.575).toFixed(4)};
             float k = clamp((uRise * 1.7 - reach * .7) / 1., 0., 1.), e = 1. - pow(1. - k, 3.); e *= 1. + .35 * sin(k * 3.1416) * (1. - k);
             transformed.y = ${level.toFixed(6)} + (transformed.y - ${level.toFixed(6)}) * max(e, .002);
           }`)
@@ -92,14 +96,15 @@ export class CampusModel extends Group {
     this.campus.add(this.cars, this.beams, pools)
 
     // ---- names
-    const stems: number[] = []
     for (const [text, x, y, z] of life.names) {
-      const label = nameplate(text)
-      label.position.set(x, y + 34, z)
-      stems.push(x, y, z, x, y + 34, z)
-      this.labels.add(label)
+      const sprite = nameplate(text)
+      this.plates.push({ sprite, at: new Vector3(x, y * life.lift, z), lift: 0, side: 0.5 })
+      this.labels.add(sprite)
     }
-    const lines = new LineSegments(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(stems, 3)), new LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, toneMapped: false }))
+    this.stems = new Float32BufferAttribute(new Float32Array(this.plates.length * 6), 3)
+    const lines = new LineSegments(new BufferGeometry().setAttribute('position', this.stems), new LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, toneMapped: false }))
+    lines.frustumCulled = false
+    lines.renderOrder = 9
     this.labels.add(lines)
     this.campus.add(this.labels)
     this.tick(0)
@@ -123,7 +128,7 @@ export class CampusModel extends Group {
       shader.vertexShader = 'uniform float uRise;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${move}`)
       shader.fragmentShader = `uniform float uDark;\n${glow ? 'uniform sampler2D uGlow;\n' : ''}` + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         diffuseColor.rgb *= mix(vec3(1.), vec3(.105, .125, .16), uDark);
-        ${glow ? 'diffuseColor.rgb += texture2D(uGlow, vMapUv).rgb * uDark * 1.1;' : ''}`)
+        ${glow ? 'diffuseColor.rgb += texture2D(uGlow, vMapUv).rgb * uDark * 1.9;' : ''}`)
     }
     material.customProgramCacheKey = () => `campus${move}${!!glow}`
     return material
@@ -167,19 +172,30 @@ export class CampusModel extends Group {
     }
     this.cars.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true
     if (eye && this.labels.visible && grown) {
-      // Names keep one size on screen, and step aside for a nearer one.
+      // Names keep one size on screen. Where they would crowd, some stand on a longer stem and the least useful step aside.
       this.labels.getWorldScale(size)
       eye.getWorldPosition(from)
-      const high = 2 / eye.projectionMatrix.elements[5], kept: [number, number][] = []
-      const plates = this.labels.children.filter((l): l is Sprite => l instanceof Sprite).map((l) => ({ l, d: l.getWorldPosition(point).distanceTo(from) })).sort((p, q) => p.d - q.d)
-      for (const { l, d } of plates) {
-        const h = high * d * 30 / pixelsHigh / size.x
-        l.scale.set(h * (l.userData.wide as number), h, 1)
-        l.getWorldPosition(point).project(eye)
-        const x = point.x / eye.projectionMatrix.elements[0] * eye.projectionMatrix.elements[5] * pixelsHigh / 2, y = point.y * pixelsHigh / 2
-        l.visible = !kept.some(([kx, ky]) => Math.abs(kx - x) < 74 && Math.abs(ky - y) < 32)
-        if (l.visible) kept.push([x, y])
-      }
+      const e = eye.projectionMatrix.elements, half = pixelsHigh / 2
+      const seen = this.plates.map(({ sprite, at }) => {
+        point.copy(at).applyMatrix4(this.labels.matrixWorld)
+        const d = point.distanceTo(from), metre = 2 / e[5] * d / pixelsHigh / size.x, rise = Math.max(0.35, Math.hypot(point.x - from.x, point.z - from.z) / d)
+        point.project(eye)
+        return { x: point.x / e[0] * e[5] * half, y: point.y * half, wide: sprite.userData.wide * plateHigh as number, metre, rise }
+      })
+      this.spots = placeNames(seen, this.spots)
+      this.plates.forEach((p, i) => {
+        const { metre, rise } = seen[i], found = this.spots[i], { high, side } = spot(Math.max(0, found)), ease = p.lift ? Math.min(1, seconds * 9) : 1
+        p.sprite.visible = found >= 0
+        p.lift = found < 0 ? 0 : p.lift + (high - p.lift) * ease
+        p.side += (side - p.side) * ease
+        p.sprite.center.set(p.side, 0)
+        const top = p.at.y + p.lift * metre / rise
+        p.sprite.scale.set(plateHigh * metre * (p.sprite.userData.wide as number), plateHigh * metre, 1)
+        p.sprite.position.set(p.at.x, top, p.at.z)
+        this.stems.setXYZ(i * 2, p.at.x, p.at.y, p.at.z)
+        this.stems.setXYZ(i * 2 + 1, p.at.x, found < 0 ? p.at.y : top, p.at.z)
+      })
+      this.stems.needsUpdate = true
     }
   }
 }

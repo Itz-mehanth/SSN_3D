@@ -2,7 +2,7 @@
 import json, os, struct, sys
 import numpy as np
 from PIL import Image
-WORK = os.environ.get('MINI_WORK', '/tmp/ssn-miniature') + '/'
+WORK = os.environ.get('MINI_WORK', os.path.join(os.path.abspath(os.sep), 'tmp', 'ssn-mini', 'work')) + '/'
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')) + '/'
 OUT = REPO + 'apps/web/public/ar/'; os.makedirs(OUT, exist_ok=True)
 Z = np.load(WORK + 'parts.npz'); frame = json.load(open(WORK + 'frame.json'))
@@ -13,7 +13,7 @@ def jpeg(name, q, size=None):
 SURFACES = [('ground', 'ground', None, 'rough'), ('upright', 'upright', .8, None), ('trees', 'leaves', .95, None), ('small', 'leaves', .95, None)]
 
 def glb(path):
-    images = [jpeg('ground', 86), jpeg('upright', 88), jpeg('leaves', 88), jpeg('rough', 80)]; which = {'ground': 0, 'upright': 1, 'leaves': 2, 'rough': 3}
+    images = [jpeg('ground', 96), jpeg('upright', 96), jpeg('leaves', 95), jpeg('rough', 80)]; which = {'ground': 0, 'upright': 1, 'leaves': 2, 'rough': 3}
     blob, views, acc, meshes, nodes, mats = bytearray(), [], [], [], [], []
     def view(b, target=None):
         while len(blob) % 4: blob.append(0)
@@ -35,10 +35,17 @@ def glb(path):
     j = json.dumps(doc, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(blob)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(blob), 0x004E4942) + bytes(blob)); print(path, os.path.getsize(path) / 1e6)
 
+BUDGET = 6.4e6
 def usdz(path):
+    # Apple's viewer takes no compressed geometry, so the pictures give way until the file is small enough.
+    for q in range(90, 58, -4):
+        pack_usdz(path, q)
+        if os.path.getsize(path) <= BUDGET: return print(path, os.path.getsize(path) / 1e6, 'MB at picture quality', q)
+    sys.exit(f'campus.usdz is {os.path.getsize(path) / 1e6} MB, over the budget')
+def pack_usdz(path, q_):
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
     work = WORK + 'usd/'; os.makedirs(work, exist_ok=True)
-    for n, q in (('ground', 90), ('upright', 90), ('leaves', 90), ('rough', 80)): os.replace(jpeg(n, q), work + n + '.jpg')
+    for n, q in (('ground', q_), ('upright', q_), ('leaves', q_), ('rough', 70)): os.replace(jpeg(n, q), work + n + '.jpg')
     file = work + 'campus.usdc'
     if os.path.exists(file): os.remove(file)
     stage = Usd.Stage.CreateNew(file); UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y); UsdGeom.SetStageMetersPerUnit(stage, 1)

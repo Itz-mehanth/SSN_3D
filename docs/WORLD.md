@@ -54,9 +54,24 @@ Voices are generated offline with `scripts/art/make-voices.py` from `scripts/art
 | Other Android browsers | Google's viewer with `campus-android.glb` |
 | Computers | The model to turn on screen, and a QR code for a phone |
 
-The model is made from the generated world, not drawn separately. `scripts/art/miniature/render.sh` photographs the built site from above, takes its building geometry and trees, traces daylight into the textures, and writes `apps/web/public/ar/`. Run it again after changing buildings, roads or trees, then commit the result: the site build does not do this by itself.
+The model is made from the generated world, not drawn separately. After changing buildings, roads or trees (and after `npm run data:normalize`), rebuild it with one command, from PowerShell, Git Bash or Linux, and commit the result. The site build does not do this by itself, and `tests/integration/miniature.test.mjs` fails while the model is older than `world.json`, `campus.json` or `forest.bin`.
 
-The phone is also running its camera and tracking, so the model is kept near 75,000 triangles and a dozen draw calls, most of them trees. If frames still come late it first draws fewer pixels, then leaves out the smaller trees and the cars; buildings never change. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. If frames still come late, `session.ts` draws fewer pixels, down to half resolution.
+```powershell
+npm run art:miniature                      # everything, about a minute and a half
+npm run art:miniature -- build life pack   # only some steps, while working on the look
+```
+
+| Step (`scripts/art/miniature/`) | What it does |
+| --- | --- |
+| `capture` | Copies the world files, opens the live campus in Chrome, and takes its geometry and a flat picture from above. The ground outside the wall is the site's own land map; nothing is invented |
+| `build` | `build.py` picks and prunes the trees, paints the smaller ones as a canopy on the ground, traces daylight, and bakes walls, roofs, water, soil and walnut into pictures |
+| `life` | Car loops, lamps and names. Names are chosen in `labels.json` by the ids of the places list, most useful first |
+| `pack` | Writes `campus.glb`, `campus-android.glb` and `campus.usdz`, pressing the pictures harder until each fits its size limit |
+| `stills` | `still.webp`, `still-tall.webp` (shown while the model loads) and `poster.jpg` |
+
+It needs Chrome and Python 3.13. The first run makes a virtual environment and installs the packages pinned in `requirements.txt` from PyPI: numpy 2.5.5, scipy 1.18.1, opencv-python-headless 5.1.0.95, pillow 13.0.0, embreex 4.4.0.post1, fonttools 4.69.1, brotli 1.2.1, usd-core 26.11. That and the working files live in `C:\tmp\ssn-mini` (`/tmp/ssn-mini` on Linux), never in the repository. `MINI_WORK`, `MINI_VENV`, `PYTHON` and `MINI_SITE` change the folders, the Python and the site that is photographed; without a dev server on port 5199 it starts its own and stops it again.
+
+The phone is also running its camera and tracking, so the model is kept under 85,000 triangles and a dozen draw calls, most of them trees. If frames still come late, `session.ts` first draws fewer pixels, down to half resolution, then leaves out the smaller trees and the cars; buildings never change. Windows are painted onto plain facades instead of being modelled, and nothing is lit while it runs, because the light is already in the pictures. `names.ts` finds room for the names: none covers another or the top of another named building, and the least useful step aside.
 
 Add `?debug` to `/ar/` to reach the model as `window.ssnAR`.
 
