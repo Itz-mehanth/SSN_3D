@@ -408,6 +408,17 @@ h1 span { display: block; }
   .campus-landing nav button { padding: 0 11px; }
 }
 @media (max-height: 460px) { .campus-landing section { padding-top: 30px; } .landing-title p { display: none; } }
+.map-moves { position: absolute; z-index: 25; top: 50%; right: max(16px, env(safe-area-inset-right)); transform: translateY(-50%); display: grid; justify-items: end; gap: 8px; color: #fff; pointer-events: none; }
+.map-moves p { margin: 0; max-width: 220px; padding: 7px 12px; border-radius: 10px; background: #0a1624b8; font: 600 13.5px/1.35 "Instrument Sans Variable", "Segoe UI", sans-serif; text-align: right; }
+.map-moves > div { display: grid; gap: 2px; border-radius: 10px; background: #0a1624b8; }
+.map-moves button { pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 13px 0 10px; border: 0; border-radius: 10px; background: #0a1624b8; color: inherit; font: 600 14px "Instrument Sans Variable", "Segoe UI", sans-serif; }
+.map-moves > div button { background: none; }
+.map-moves button:hover { background: #ffffff2e; }
+.map-moves button[aria-pressed="true"] { background: #fff; color: #12305c; }
+.map-moves button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.map-moves svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 760px) { .map-moves { top: 38%; right: 10px; } .map-moves p { max-width: 150px; } }
+@media (max-height: 460px) { .map-moves { top: 34%; } .map-moves button { min-height: 36px; } }
 
 .menu-open { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 30; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 11px; background: #ffffffeb; color: #12305c; }
 .menu-open:hover { background: #fff; }

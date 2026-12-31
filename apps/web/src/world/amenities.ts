@@ -24,10 +24,10 @@ export interface Amenities {
   /** Standing water along the highway. */
   roadsideWater: { id: string; ring: P2[] }[]
   shopfronts: Shopfront[]
-  yards: { id: string; kind: 'red' | 'pavers' | 'concrete' | 'tarmac'; polygons: P2[][][] }[]
+  yards: { id: string; kind: 'red' | 'pavers' | 'concrete' | 'tarmac' | 'court'; polygons: P2[][][] }[]
   stands: { id: string }[]
   skylights: { on: string; kind: 'barrel' | 'box'; at: P2[]; size: P2 }[]
-  pergolas: { ring: P2[]; height: number }[]
+  pergolas: { ring: P2[]; height: number; /** Slats that follow a line along a wall. */ strip?: { line: P2[]; width: number }; /** A thin white roof beside it, on one post. */ canopy?: [P2, P2, P2] }[]
   portals: { id: string; at: P2; yaw: number; width: number; height: number; text: string; sub?: string }[]
   stalls: { id: string; name: string; colour: string; roof: string; yaw: number; ring: P2[]; as?: 'fresh-crush' | 'chai-truck' | 'juice-coffee' | 'snow-snacks' | 'nilavan' | 'canteen' | 'food-park' }[]
   sheds: { id: string; roof: string; ring: P2[]; as?: 'shops' | 'room' | 'block'; guess?: string }[]
@@ -230,7 +230,25 @@ export function portal(door: Amenities['portals'][number], sink: Sink) {
 }
 
 /** White steel frames with slats, standing against the wall the full height of the building. */
-export function pergola({ ring, height }: Amenities['pergolas'][number], solid: Mesher) {
+/** Where the posts of a slatted strip stand: along its outer edge. */
+const stripPosts = ({ line, width }: { line: P2[]; width: number }) => line.slice(1).flatMap((b, i): P2[] => { const a = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 3.4), ox = -(b[1] - a[1]) / l, oz = (b[0] - a[0]) / l; return /* A short piece stands on its two ends, clear of the door behind it. */ Array.from({ length: n < 2 ? 2 : n }, (_, k) => { const t = n < 2 ? k * 0.84 + 0.08 : (k + 0.5) / n; return [a[0] + (b[0] - a[0]) * t + ox * (width / 2 - 0.15), a[1] + (b[1] - a[1]) * t + oz * (width / 2 - 0.15)] }) })
+export function pergola({ ring, height, strip, canopy }: Amenities['pergolas'][number], solid: Mesher) {
+  if (strip) {
+    const { line, width } = strip
+    line.slice(1).forEach((b, i) => {
+      const a = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]), ox = -(b[1] - a[1]) / l, oz = (b[0] - a[0]) / l, on = (s: number, o: number): P2 => [a[0] + (b[0] - a[0]) * s / l + ox * o, a[1] + (b[1] - a[1]) * s / l + oz * o]
+      for (const o of [-1, 1]) { const [x, z] = on(l / 2, o * (width / 2 - 0.15)); solid.box(x, height, z, l + 0.3, 0.36, 0.3, white, Surf.plaster, yaw, { bottom: true }) }
+      for (let s = 0.4; s < l; s += 0.7) { const [x, z] = on(s, 0); solid.box(x, height + 0.36, z, 0.12, 0.2, width, white, Surf.plaster, yaw, { bottom: true }) }
+    })
+    for (const [x, z] of stripPosts(strip)) solid.box(x, ground, z, 0.28, height - ground, 0.28, white, Surf.plaster)
+    if (canopy) {
+      const [a, b, c] = canopy.map(([x, z]): [number, number, number] => [x, height + 0.12, z]), low = (p: [number, number, number]): [number, number, number] => [p[0], height, p[2]], turn = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) > 0
+      solid.quad(a, b, c, a, white, Surf.plaster, [0, 1, 0]); solid.quad(low(a), low(b), low(c), low(a), white, Surf.plaster, [0, -1, 0], [0.7, 0.7, 0.7, 0.7])
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) { const l = Math.hypot(q[0] - p[0], q[2] - p[2]), k = turn ? 1 : -1; solid.quad(low(p), low(q), q, p, white, Surf.plaster, [(q[2] - p[2]) / l * k, 0, -(q[0] - p[0]) / l * k]) }
+      solid.box(c[0] - 0.4, ground, c[2] - 0.25, 0.2, height - ground, 0.2, white, Surf.plaster)
+    }
+    return
+  }
   const { w, d, at } = spread(ring, 0), f = frame(at, 0, solid)
   for (const x of [-1, 1]) for (const z of [-1, 0, 1]) f.box(x * (w / 2 - 0.2), ground, z * (d / 2 - 0.2), 0.3, height, 0.3, white, Surf.plaster)
   for (const z of [-1, 0, 1]) f.box(0, height, z * (d / 2 - 0.2), w, 0.4, 0.3, white, Surf.plaster); for (const x of [-1, 1]) f.box(x * (w / 2 - 0.2), height, 0, 0.3, 0.4, d, white, Surf.plaster)
@@ -274,6 +292,7 @@ export function amenitySolids(a: Amenities): P2[][][] {
     ...radius ? [[Array.from({ length: 17 }, (_, i): P2 => [bed[0] + Math.cos(i % 16 * Math.PI / 8) * (radius + 0.2), bed[1] + Math.sin(i % 16 * Math.PI / 8) * (radius + 0.2)])]] : [],
     ...a.walls.map(({ from, to }) => box([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], Math.hypot(to[0] - from[0], to[1] - from[1]) / 2, 0.4, -Math.atan2(to[1] - from[1], to[0] - from[0]))),
     ...a.edges.flatMap(({ line }) => line.slice(1).map((b, i) => box(middle([line[i], b]), Math.hypot(b[0] - line[i][0], b[1] - line[i][1]) / 2, 0.2, -Math.atan2(b[1] - line[i][1], b[0] - line[i][0])))),
+    ...a.pergolas.flatMap(({ strip, canopy }) => [...strip ? stripPosts(strip).map((p) => box(p, 0.14, 0.14)) : [], ...canopy ? [box([canopy[2][0] - 0.4, canopy[2][1] - 0.25], 0.1, 0.1)] : []]),
     ...a.cars.map(([x, z, yaw]) => box([x, z], 0.9, 2.1, yaw)),
     ...a.bikes.map(({ from, to }) => box(middle([from, to]), Math.hypot(to[0] - from[0], to[1] - from[1]) / 2, 0.95, -Math.atan2(to[1] - from[1], to[0] - from[0]))),
   ]

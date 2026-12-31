@@ -432,7 +432,7 @@ export class CampusWorld extends Group {
     for (const frame of extra.pergolas) amenities.pergola(frame, district(frame.ring[0][0], frame.ring[0][1]).solid)
     for (const light of extra.skylights) { const under = world.buildings.find((b) => b.id === light.on); if (under) amenities.skylights(light, 0.17 + under.floors * 3.75 + 0.1, district(light.at[0][0], light.at[0][1]).solid) }
     for (const [i, row] of extra.bikes.entries()) for (const [k, b] of amenities.bikePlaces(row).entries()) if (!low || k % 2) amenities.bike(district(b.x, b.z).solid, b.x, b.z, b.yaw, i * 7 + k)
-    for (const yard of extra.yards) add(flat(yard.polygons, 0.2), own(yard.id === 'gate-parking' ? yardMaterial(this.shared) : pavingMaterial(this.shared, yard.kind === 'tarmac' ? [0.115, 0.108, 0.104] : yard.kind === 'red' ? [0.34, 0.12, 0.085] : yard.kind === 'pavers' ? [0.27, 0.185, 0.15] : [0.33, 0.315, 0.29], yard.id === 'gate-lanes' ? 2.4 : 5, `yard-${yard.kind}`, -4)), { order: -5 })
+    for (const yard of extra.yards) add(flat(yard.polygons, 0.2), own(yard.id === 'gate-parking' ? yardMaterial(this.shared) : yard.kind === 'court' ? courtMaterial(this.shared, [0.205, 0.215, 0.115], 'court-green', -4) : pavingMaterial(this.shared, yard.kind === 'tarmac' ? [0.115, 0.108, 0.104] : yard.kind === 'red' ? [0.34, 0.12, 0.085] : yard.kind === 'pavers' ? [0.27, 0.185, 0.15] : [0.33, 0.315, 0.29], yard.id === 'gate-lanes' ? 2.4 : 5, `yard-${yard.kind}`, -4)), { order: -5 })
     for (const [id, [sport, turn]] of Object.entries(courts)) { const area = data.areas.find((a) => a.id === id); if (area) { const [x, z] = midpoint(area.polygons[0][0] as P2[]); amenities.court(sport, [x, z], district(x, z).solid, low, turn, id === 'way/765619667') } }
     const clayCourt = data.areas.find((a) => a.id === 'orbit/volleyball')
     if (clayCourt) amenities.fence(clayCourt.polygons[0][0] as P2[], district(-333, -15).solid, 3, [1])
@@ -497,8 +497,8 @@ export class CampusWorld extends Group {
 
   private buildPitches(data: CampusData, track: amenities.Track, own: <T extends { dispose(): void }>(t: T) => T, add: (g: BufferGeometry, m: Material, o?: { order?: number }) => Mesh) {
     const lines: GroundLine[] = [], paint = (points: P2[], width: number) => { lines.push({ points, width }) }
-    const court = own(pavingMaterial(this.shared, [0.09, 0.22, 0.36], 9, 'court', -4)), clay = own(pavingMaterial(this.shared, [0.45, 0.17, 0.08], 9, 'clay', -4))
-    const slab = own(courtMaterial(this.shared, [0.34, 0.31, 0.27], 'court-slab', -4)), lime = own(courtMaterial(this.shared, [0.3, 0.36, 0.08], 'court-lime', -4)), sky = own(courtMaterial(this.shared, [0.05, 0.21, 0.5], 'court-sky', -5)), deep = own(courtMaterial(this.shared, [0.05, 0.12, 0.1], 'court-key', -6)), violet = own(courtMaterial(this.shared, [0.36, 0.35, 0.47], 'court-violet', -5)), cream = own(courtMaterial(this.shared, [0.52, 0.47, 0.38], 'court-cream', -6)), warm = own(courtMaterial(this.shared, [0.5, 0.43, 0.29], 'court-warm', -7)), dust = own(pavingMaterial(this.shared, [0.36, 0.23, 0.13], 9, 'dust', -4))
+    const court = own(courtMaterial(this.shared, [0.155, 0.151, 0.18], 'court-slate', -5)), clay = own(pavingMaterial(this.shared, [0.45, 0.17, 0.08], 9, 'clay', -4))
+    const slab = own(courtMaterial(this.shared, [0.34, 0.31, 0.27], 'court-slab', -4)), sky = own(courtMaterial(this.shared, [0.05, 0.21, 0.5], 'court-sky', -5)), deep = own(courtMaterial(this.shared, [0.05, 0.12, 0.1], 'court-key', -6)), violet = own(courtMaterial(this.shared, [0.36, 0.35, 0.47], 'court-violet', -5)), cream = own(courtMaterial(this.shared, [0.52, 0.47, 0.38], 'court-cream', -6)), warm = own(courtMaterial(this.shared, [0.5, 0.43, 0.29], 'court-warm', -7)), dust = own(pavingMaterial(this.shared, [0.36, 0.23, 0.13], 9, 'dust', -4))
     for (const area of data.areas.filter((a) => a.category === 'pitch')) {
       const ring = area.polygons[0][0] as P2[], xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1])
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs)
@@ -518,8 +518,9 @@ export class CampusWorld extends Group {
         for (const shape of [rect(cx - hx, cx + hx, cz - hz, cz + hz), [[cx - hx, cz], [cx + hx, cz]] as P2[], circle(8.2), rect(cx - 16, cx + 16, cz - hz, cz - hz + 13), rect(cx - 16, cx + 16, cz + hz - 13, cz + hz)]) paint(shape, 0.16)
       } else if (courts[area.id]) {
         const [sport] = courts[area.id], move = (points: P2[]): P2[] => points.map(([x, z]) => [cx + x, cz + z]), home = area.id === 'way/765619667'
-        const pad: P2[] = sport === 'tennis' ? rect(cx - 9, cx + 9, cz - 18.3, cz + 18.3) : home ? rect(cx - 8.6, cx + 8.6, cz - 15.7, cz + 15.7) : ring
-        add(flat([[pad]], 0.21), sport === 'tennis' ? lime : sport === 'volleyball' ? clay : slab, { order: -5 })
+        const pad: P2[] = home ? rect(cx - 8.6, cx + 8.6, cz - 15.7, cz + 15.7) : ring
+        // Both tennis courts lie on one floor, drawn with the yards.
+        if (sport !== 'tennis') add(flat([[pad]], 0.21), sport === 'volleyball' ? clay : slab, { order: -5 })
         if (sport === 'tennis') add(flat([[move(amenities.markings('tennis')[0])]], 0.213), court, { order: -4 })
         for (const { outer, tone } of amenities.courtFloor(sport, home)) { const layer = { end: 0, arc: 1, dot: 1, key: 2 }[tone]; add(flat([[move(outer)]], 0.2125 + layer * 0.0018), home ? { end: violet, arc: cream, dot: cream, key: warm }[tone] : tone === 'arc' ? sky : deep, { order: -4.6 + layer * 0.6 }) }
         for (const shape of amenities.markings(sport)) paint(move(shape), sport === 'tennis' ? 0.06 : 0.055)

@@ -14,6 +14,7 @@ import { compactAssets, World } from './world/world'
 import { Finishing } from './world/finish'
 import { FountainWater } from './world/fountain'
 import { DroneCamera } from './world/drone'
+import type { MapDrag, Spot } from './world/map-move'
 import { Reveal } from './world/reveal'
 import { CampusDrive, type DriveControls, type DriveReport } from './drive-scene'
 import type { DriveRoad } from './drive-model'
@@ -177,7 +178,10 @@ function WorldLocationLabels({data}:{data:CampusData}){
   return <>{labels.map(({p,texture,y},i)=><sprite key={p.id} ref={node=>{sprites.current[i]=node}} position={[p.position[0],y,p.position[1]]} visible={false}><spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false}/></sprite>)}</>
 }
 
-export function CampusScene({ data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, facing, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide, building, onBuildTick, onBuilt }: {
+export function CampusScene({ mapDrag, above, onSpot, data, view, focus, reset, onZoom, driveControls, onDriveReport, driveDestination, facing, walkEntry, lighting = 'day', quality = 'balanced', multiplayer, remotePlayers = [], onSelectPlayer, onReady, onRide, building, onBuildTick, onBuilt }: {
+  mapDrag?: MapDrag
+  above?: boolean
+  onSpot?: (spot?: Spot) => void
   building?: { rate: number; delay: number; skip: boolean } | null
   onBuildTick?: (t: number) => void
   onBuilt?: () => void
@@ -219,7 +223,7 @@ export function CampusScene({ data, view, focus, reset, onZoom, driveControls, o
           <CampusDrive data={data} destination={driveDestination} facing={facing} walkEntry={walkEntry} controls={driveControls}
             night={night} quality={quality} onRide={onRide} reset={reset} onReport={onDriveReport} onZoom={onZoom} multiplayer={multiplayer} />
         </Suspense>
-      ) : <DroneCamera {...{ view, focus, reset, onZoom }} building={Boolean(building)} />}
+      ) : <DroneCamera {...{ view, focus, reset, onZoom, above, onSpot }} drag={mapDrag} building={Boolean(building)} />}
       {building && !driving && <Reveal rate={building.rate} delay={building.delay} skip={building.skip} coarse={quality === 'low'} onTick={onBuildTick} onDone={() => onBuilt?.()} />}
       {multiplayer && view !== 'plan' && remotePlayers.length > 0 && (
         <RemotePlayers manager={multiplayer} players={remotePlayers} onSelectPlayer={onSelectPlayer} />

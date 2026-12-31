@@ -11,9 +11,10 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { root } from './sculta.mjs'
 import {
-  assertSimpleRing, clipLine, clipPolygons, equal, metricCrs, originEN, originWgs84,
+  assertSimpleRing, clipLine, drawnLines, roadHalf, clipPolygons, equal, metricCrs, originEN, originWgs84,
   pointInRing, relationPolygons, rounded, signedArea, toLocal, toWgs84,
 } from './campus-geometry.mjs'
+import { readAmenities } from './read-amenities.mjs'
 
 const source = join(root, 'data/campus')
 const sourceBytes = await readFile(join(source, 'osm-snapshot.json'))
@@ -22,7 +23,7 @@ const sources = JSON.parse(await readFile(join(source, 'sources.json'), 'utf8'))
 const landscapeLayout = JSON.parse(await readFile(join(source, 'pilot-landscape.json'), 'utf8'))
 const roadsideLayout = JSON.parse(await readFile(join(source, 'roadside-planting.json'), 'utf8'))
 const parkLayout = JSON.parse(await readFile(join(source, 'park-landscape.json'), 'utf8'))
-const survey = JSON.parse(await readFile(join(source, 'orbit-survey.json'), 'utf8')), amenities = JSON.parse(await readFile(join(source, 'amenities.json'), 'utf8')), { channels: drains } = JSON.parse(await readFile(join(source, 'utilities.json'), 'utf8'))
+const survey = JSON.parse(await readFile(join(source, 'orbit-survey.json'), 'utf8')), amenities = await readAmenities(), { channels: drains } = JSON.parse(await readFile(join(source, 'utilities.json'), 'utf8'))
 const evidenceDirectory = join(source, 'geo-evidence')
 const { slabRoads } = JSON.parse(await readFile(join(source, 'orbit-survey.json'), 'utf8'))
 const [pointEvidence, vegetationEvidence, featureIndex, speciesInventory] = await Promise.all([
@@ -619,6 +620,12 @@ for (const route of routes.filter(r=>mainIds.has(r.id))) for (const line of rout
     const edge=route.widthM/2
     dividedRoad.verge.push(strip(0,len,edge,edge+1))
     dividedRoad.sidewalk.push(strip(0,len,edge+1,edge+2.5))
+    // The strips of two straight pieces gape at a bend; a wedge closes them.
+    if(i+1<line.length){
+      const [cx,cz]=line[i+1],on=Math.hypot(cx-bx,cz-bz),vx=(cx-bx)/on,vz=(cz-bz)/on,turned=vx>=0?1:-1
+      const next=o=>rounded([bx-vz*turned*o,bz+vx*turned*o])
+      if(on>=1&&turned===sign)dividedRoad.sidewalk.push([[point(len,edge+1),point(len,edge+2.5),next(edge+2.5),next(edge+1),point(len,edge+1)]])
+    }
     // The south branch around Vama Sundari Park is an undivided carriageway.
     // Preserve the roadside verge and sidewalk, but omit its median and trees.
     if(route.id==='way/384463571')continue
@@ -854,6 +861,16 @@ for (const { ring } of survey.forecourts) {
     }
   }
   landscape.campusVegetation = nextCampus
+}
+// No pavement, brick or kerb lies on a carriageway: each stops at the edge of the road as it is drawn.
+{
+  const paved = routes.filter(({ id, kind }) => kind === 'road' && !amenities.unpaved?.includes(id)), half = (route) => roadHalf(route, slabRoads)
+  const carriageway = merge(paved.map((route) => bufferLines(drawnLines(route, paved, half), half(route) + 0.09)))
+  const size = ([outer, ...holes]) => Math.abs(signedArea(outer)) - holes.reduce((sum, hole) => sum + Math.abs(signedArea(hole)), 0)
+  const cut = (polygons) => roundPolygons(polygonClipping.difference(polygons, carriageway).filter((polygon) => size(polygon) > 0.4))
+  for (const key of ['brick', 'sidewalk']) if (dividedRoad[key]?.length) dividedRoad[key] = cut(dividedRoad[key])
+  landscape.park.paths = cut(landscape.park.paths)
+  for (const surface of landscape.surfaces) if (surface.kind === 'paving' || surface.kind === 'kerb') surface.polygons = cut(surface.polygons)
 }
 const lawn = landscape.surfaces.find(({ kind }) => kind === 'lawn')
 const hardSurfaces = merge([

@@ -307,7 +307,7 @@ export function planStreet(site: Site, rules: Rules): StreetPlan {
   const sparse = (id: string) => id.startsWith('orbit/')
   // A lane for lorries to the water plant is no place to sit, and no picture shows a lamp on it.
   const service = (id: string) => !!world.amenities?.lanes?.includes(id)
-  const strolls = [...paths, ...walks].filter((r) => !service(r.id)).flatMap((r) => r.lines.map((line) => ({ id: r.id, half: r.widthM / 2, line })))
+  const strolls = [...paths, ...walks].filter((r) => !service(r.id) && !r.id.startsWith('orbit/fork')).flatMap((r) => r.lines.map((line) => ({ id: r.id, half: r.widthM / 2, line })))
   for (const { id, half, line } of strolls.filter(({ id }) => !sparse(id) || id.startsWith('orbit/cross-'))) { let k = 0; for (const at of along(line, Math.min(17, longEnough(line) / 2), sparse(id) ? spacing.orbitBench : spacing.pathBench)) sit(`bench:${id}:${k++}`, at, k % 2 ? 1 : -1, half + 4) }
   for (const r of roads) for (const line of r.lines) {
     let k = 0
@@ -320,7 +320,7 @@ export function planStreet(site: Site, rules: Rules): StreetPlan {
 
   // ---------------------------------------------------------------- lamps
   // An earth lane has none: no picture shows any along one.
-  const lamps = [...roads.filter((r) => !world.amenities?.unpaved?.includes(r.id)), ...paths, ...walks].filter((r) => !service(r.id)).flatMap((r) => r.lines.map((line) => ({ id: r.id, half: r.widthM / 2, line, tall: r.kind === 'road' })))
+  const lamps = [...roads.filter((r) => !world.amenities?.unpaved?.includes(r.id)), ...paths, ...walks].filter((r) => !service(r.id) && !r.id.startsWith('orbit/fork')).flatMap((r) => r.lines.map((line) => ({ id: r.id, half: r.widthM / 2, line, tall: r.kind === 'road' })))
   // The avenue to the clock tower has its own row down the middle beds, between the cycads. Told by a student; spacing estimated.
   for (const [n, [ring]] of (data.landscape.park.medians ?? []).entries()) {
     const xs = ring.map(([x]) => x), from = Math.min(...xs), to = Math.max(...xs)

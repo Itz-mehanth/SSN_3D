@@ -67,7 +67,7 @@ test('nothing_stands_on_a_roof_that_no_picture_shows', () => {
     for (const simple of [true, false]) {
       assert.equal(standing(b, draw({ ...b, roofwork: undefined }, simple)).length, 0, `${b.id} invents things on a roof without an entry`)
       const work = patches(b.roofwork), marks = spots(b.roofwork)
-      for (const [x, y, z] of standing(b, draw(b, simple))) assert.ok(work.some((p) => covers(p, x, z, 0.5)) || marks.some((m) => Math.hypot(m[0] - x, m[1] - z) < 2.4), `${b.id}: something at ${[x, y, z].map((v) => v.toFixed(1))} is on no picture`)
+      for (const [x, y, z] of standing(b, draw(b, simple))) assert.ok(work.some((p) => covers(p, x, z, 0.5)) || marks.some((m) => Math.hypot(m[0] - x, m[1] - z) < 2.4) || (b.roofwork.lines ?? []).some((l) => toWall(x, z, [[l]]) < 0.3), `${b.id}: something at ${[x, y, z].map((v) => v.toFixed(1))} is on no picture`)
     }
   }
 })

@@ -265,6 +265,15 @@ function portalOf(style: string, look: string | null, floors: number, bays: numb
 /** The bay whose stair rises above a hostel's roof, or -1. */
 const tower = (style: string, bays: number, blank: boolean) => style === 'hostel' && blank && bays > 7 ? Math.floor(bays / 2) : -1
 
+/** The Main Canteen: two wings meet at a corner cut off by a narrow bay, with the door and the name on it, as in a visitor's photograph. */
+export const cornerDoor = 'way/765619686'
+/** A glazed double door in a dark frame, in the middle of a narrow bay. */
+function doubleDoor(b: Builder, w: Wall, ground: number, paint: V3) {
+  const m = w.length / 2, tone = rgb('#26292d')
+  b.panel(w, m - 1.25, m + 1.25, ground, ground + 2.75, 0.1, paint, Surf.concrete); b.panel(w, m - 1.05, m + 1.05, ground, ground + 2.5, 0.12, tone, Surf.metal)
+  for (const e of [-0.97, 0.05]) b.pane(w, m + e, m + e + 0.92, ground + 0.1, ground + 2.4, 0.15, rgb('#7f9596'))
+}
+
 /** A doorway several storeys tall: a white box standing out of the front, glass deep inside it, broad granite steps. */
 function portal(b: Builder, w: Wall, s0: number, s1: number, y0: number, y1: number, paint: V3, core: boolean) {
   const lintel = core ? 0.9 : 1.5, side = core ? 0.35 : 0.5, out = core ? 0.05 : 0.55, deep = core ? 4.2 : 1.6, a = s0 + side, c = s1 - side, soffit = y1 - lintel, u: V3 = [w.u[0], 0, w.u[1]]
@@ -416,6 +425,7 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
     const westward = style === 'cdc' ? list.filter((w) => w.outer && w.n[0] < -0.75 && w.length > 5).sort((p, q) => p.a[0] - q.a[0]) : []
     const west = [westward[0], westward.slice(1).sort((p, q) => q.length - p.length)[0]]
     const parapet = pitched ? 0 : style === 'cdc' ? 1.7 : style === 'sports' ? 0.4 : hostel ? 1.15 : look === 'classic' ? 1.35 : 0.95
+    const corner = given.id === cornerDoor ? list.find((w) => w.n[0] > 0.5 && w.n[1] > 0.5) : undefined
 
     const joins = list.flatMap((a) => list.filter((b) => a !== b && a.outer && Math.hypot(a.a[0] + a.u[0] * a.length - b.a[0], a.a[1] + a.u[1] * a.length - b.a[1]) < 0.02).map((b) => [a, b] as const))
     for (const [a, c] of joins) b.corner(a, c, ground + 0.42, top + Math.max(0, parapet - 0.16), paint)
@@ -437,7 +447,7 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
       footing(b, w, ground)
       if (w.length < 1.7) { b.panel(w, 0, w.length, ground, top, 0, paint, Surf.plaster, [0.8, 0.8, 1, 1]); continue }
 
-      const way = doorways?.get(w), isFront = style === 'cdc' ? w === west[1] : doorways ? !!way : w === front
+      const way = doorways?.get(w), isFront = corner ? w === corner : style === 'cdc' ? w === west[1] : doorways ? !!way : w === front
       // Both stretches of the wall that comes forward are glass, one tall sheet each, as the photograph over the fountain shows.
       const curtain = style === 'cdc' && westward.some((q) => q === w && q.a[0] < westward[0].a[0] + 2.5)
       if (curtain) {
@@ -467,6 +477,8 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
           const s0 = i * step, s1 = s0 + step, mid = (s0 + s1) / 2
           const roll = random()
           let o: Opening | null = null, below = paint
+          // The canteen's corner has its door where the lowest window would be.
+          if (!f && w === corner) { random(); random(); b.panel(w, s0, s1, y0, y1, 0, paint); if (!i) doubleDoor(b, w, ground, paint); continue }
           if (building.stilt && !f) { random(); random(); b.cell(w, s0, s1, y0, y1, { x0: s0 + 0.22, x1: s1 - 0.22, y0: y0 + 0.03, y1: y1 - 0.55, depth: 3.2, mullions: 0, frame: dark, tint: shadeTone }, paint); continue }
           if (plain) {
             // Counted from both ends, so a wall is the same read from either side: a pier, a slot, a pair of balconies, a slot again.
@@ -586,9 +598,9 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
       if (w === cut) recess(b, height, parapet, paint, building.name ?? '', signs)
       else if (isFront && building.name && polygon === building.polygons[0]) {
         const width = Math.min(w.length * 0.72, building.name.length * 0.62)
-        const y = style === 'hall' ? ground + height * 0.72 : style === 'cdc' ? top + 0.75 : door ? ground + door.floors * storey - (door.floors === floors ? 1.0 : 0.25) : floors > 1 ? ground + storey + (look === 'classic' ? 0.32 : 0.36) : top + 0.45
-        const p = b.at(w, door ? (door.from + door.to) / 2 * step : w.length * (style === 'academic' ? 0.3 : 0.5), y, door ? 0.62 : look === 'ribbon' ? 0.08 : 0.24)
-        signs.push({ text: building.name, position: p, yaw: Math.atan2(w.n[0], w.n[1]), width: Math.max(6, width), height: style === 'cdc' ? 1.05 : 0.62, color: style === 'hostel' ? '#1b76b8' : style === 'cdc' ? '#1a2f96' : '#1e2a44' })
+        const y = corner ? top - 0.35 : style === 'hall' ? ground + height * 0.72 : style === 'cdc' ? top + 0.75 : door ? ground + door.floors * storey - (door.floors === floors ? 1.0 : 0.25) : floors > 1 ? ground + storey + (look === 'classic' ? 0.32 : 0.36) : top + 0.45
+        const p = corner ? b.at(w, w.length / 2, y, 0.08) : b.at(w, door ? (door.from + door.to) / 2 * step : w.length * (style === 'academic' ? 0.3 : 0.5), y, door ? 0.62 : look === 'ribbon' ? 0.08 : 0.24)
+        signs.push({ text: building.name, position: p, yaw: Math.atan2(w.n[0], w.n[1]), width: corner ? w.length - 0.5 : Math.max(6, width), height: corner ? 0.42 : style === 'cdc' ? 1.05 : 0.62, color: style === 'hostel' ? '#1b76b8' : style === 'cdc' ? '#1a2f96' : '#1e2a44' })
       }
       // Keep both detail levels on the same random sequence, so windows do not move when they swap.
       if (isFront && simple && style !== 'cdc' && !door) { random(); random() }
@@ -643,7 +655,8 @@ export function raise(given: StyledBuilding, solid: Mesher, glass: Mesher, signs
       for (let i = 1; i < rim.length; i++) { const n = norm(rim[i][1] - rim[i - 1][1], rim[i - 1][0] - rim[i][0]); solid.quad([rim[i - 1][0], top - 0.4, rim[i - 1][1]], [rim[i][0], top - 0.4, rim[i][1]], [rim[i][0], top + parapet + 0.1, rim[i][1]], [rim[i - 1][0], top + parapet + 0.1, rim[i - 1][1]], rgb('#2c6fa8'), Surf.metal, [n[0], 0, n[1]]) }
       continue
     }
-    cap(solid, flat, top + 0.02, terrace, Surf.roof)
+    const bare = building.roofwork?.plain
+    cap(solid, flat, top + 0.02, bare ? rgb('#a39c90') : terrace, bare ? Surf.concrete : Surf.roof)
     // The rounded coving that keeps rain out of the wall shows from the air as a second pale line inside the parapet.
     if (hostel) for (const w of list) solid.quad(b.at(w, 0.2, top + 0.2, -0.22), b.at(w, w.length - 0.2, top + 0.2, -0.22), b.at(w, w.length - 0.7, top + 0.05, -0.62), b.at(w, 0.7, top + 0.05, -0.62), white, Surf.concrete, [-w.n[0] * 0.3, 0.95, -w.n[1] * 0.3], [0.8, 0.8, 0.94, 0.94])
     const xs = outer.map((p) => p[0]), zs = outer.map((p) => p[1])

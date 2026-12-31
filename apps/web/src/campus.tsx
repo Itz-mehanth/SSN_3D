@@ -5,6 +5,8 @@ import { Component, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { WebGLRenderer } from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CampusScene, type CampusData, type MapView, type Place } from './campus-scene'
+import { MapMoves } from './map-moves'
+import { nearest, type MapDrag, type Spot } from './world/map-move'
 import { idleDrive, type DriveAction, type DriveControls } from './drive-scene'
 import { useCampusAudio } from './campus-audio'
 import { BigMap, ExploreHud, type HudAction } from './hud'
@@ -121,6 +123,10 @@ export function CampusApp() {
   })
   const [selected, setSelected] = useState(() => new URLSearchParams(window.location.search).get('place') ?? undefined)
   const [reset, setReset] = useState(0)
+  const [mapDrag, setMapDrag] = useState<MapDrag>('turn')
+  const [above, setAbove] = useState(false)
+  /** The middle of the picture, once the map was slid away from the chosen place. */
+  const [spot, setSpot] = useState<Spot>()
   const [zoom, setZoom] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [settingsOpen,setSettingsOpen]=useState(false)
@@ -669,9 +675,9 @@ export function CampusApp() {
                 frameloop="always" dpr={effectiveQuality==='low'?[0.7,1]:effectiveQuality==='ultra'?[1,2]:[1,1.5]}
                 camera={{ near: 1, far: 7000, fov: 42, position: [760, 330, 120] }}
                 fallback={<p className="map-message" role="alert">WebGL is unavailable in this browser.</p>}>
-                <CampusScene {...{ data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.driveEntry ?? destination?.position} facing={destination?.position} walkEntry={enterOnFoot ? destination?.walkEntry : undefined}
+                <CampusScene {...{ mapDrag, above, data, view, focus, reset, driveControls }} lighting={lighting} quality={effectiveQuality} driveDestination={destination?.driveEntry ?? destination?.position} facing={destination?.position} walkEntry={enterOnFoot ? destination?.walkEntry : undefined}
                   multiplayer={multiplayer} remotePlayers={mpSnapshot.players} onSelectPlayer={selectPlayer}
-                  onRide={setRide} onZoom={setZoom} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
+                  onRide={setRide} onZoom={setZoom} onSpot={setSpot} onDriveReport={setDrive} onReady={onWorldReady} building={building} onBuildTick={onBuildTick} onBuilt={onBuilt} />
                 {quality==='auto' && worldReady && !building && <AutoGraphics tier={autoTier} onChange={setAutoTier}/>}
                 {!driving && worldReady && !photoMode && !building && <Pins places={shownPins} host={pinHost} onSelect={(place)=>{setSelected(place.id);setGroup(place.group);setView('landscape')}}/>}
                 <PhotoCapture request={photoRequest} place={nearbyBuilding?.place.name??'SSN campus'} onDone={setKeepsake} onError={setPhotoError}/>
@@ -694,11 +700,12 @@ export function CampusApp() {
             {showPerformance && !settingsOpen && <aside aria-label="Rendering performance" style={{position:'absolute',top:driving?230:96,left:16,zIndex:31,pointerEvents:'none',background:'#182022e8',color:'#e6f2e9',padding:'10px 12px',borderRadius:12,font:'11px/1.55 ui-monospace,monospace',minWidth:142,boxShadow:'0 4px 18px #0002'}}><strong style={{color:'#b4edb9',fontSize:12}}>{effectiveQuality==='ultra'?'High':effectiveQuality[0].toUpperCase()+effectiveQuality.slice(1)} graphics</strong>{metrics?<><div style={{fontSize:20,fontWeight:700,color:metrics.fps===null?'#e6f2e9':metrics.fps>=50?'#b4edb9':metrics.fps>=28?'#f6d68a':'#ffa5a5'}}>{metrics.fps===null?'Measuring':metrics.fps+' FPS'}</div><div>Frame: {metrics.ms!==null?metrics.ms+' ms':'—'}</div><div>Draw calls: {metrics.calls.toLocaleString()}</div><div>Triangles: {metrics.triangles.toLocaleString()}</div><div>Geometries: {metrics.geometries.toLocaleString()}</div><div>Textures: {metrics.textures.toLocaleString()}</div><div>Pixel ratio: {metrics.dpr.toFixed(2)}×</div></>:<div>Sampling…</div>}</aside>}
             {!driving && <div ref={pinHost} className="campus-pins" hidden={settingsOpen}/>}
             {building && !driving && <button type="button" className="build-title" ref={buildTitle} style={{opacity:0}} aria-label="Skip the opening" onClick={()=>setBuilding(b=>b&&{...b,skip:true})}><strong>SSN, built in 3D by its students</strong><span>campus.ssncc.in</span></button>}
-            {!driving && !settingsOpen && !building && data && !unsupported && <Landing places={pins} groups={data.placeGroups} group={shownGroup} onGroup={setGroup} focus={focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
+            {!driving && !settingsOpen && !building && data && !unsupported && <Landing places={pins} groups={data.placeGroups} group={shownGroup} onGroup={setGroup} focus={spot?undefined:focus} lighting={lighting} onLighting={setLighting} overview={view!=='landscape'}
               onSelect={(place)=>{setSelected(place?.id);setGroup(place?.group);setView('landscape');setReset(v=>v+1)}}
               onOverview={()=>{setSelected(undefined);setView(view==='aerial'?'landscape':'aerial')}}
               onAbout={()=>openMenu('about')} onNotice={()=>setNoticeOpen(true)}
-              onExplore={(onFoot)=>explore(onFoot,focus)}/>}
+              onExplore={(onFoot)=>explore(onFoot,spot?{id:'spot',name:'The spot you chose',position:spot,reference:''}:focus)}/>}
+            {!driving && !settingsOpen && !building && data && !unsupported && <MapMoves drag={mapDrag} above={above||view==='plan'} near={spot&&nearest(spot,pins)?.name} onDrag={setMapDrag} onAbove={(on)=>{setAbove(on);if(!on&&view==='plan')setView('landscape')}}/>}
               <SocialHud
                 manager={multiplayer}
                 mpSnapshot={mpSnapshot}

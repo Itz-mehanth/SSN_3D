@@ -9,7 +9,7 @@ import type { Sink } from './landmarks.ts'
 import { rgb, Surf, type Mesher, type SurfId, type V3 } from './mesher.ts'
 
 export interface Channel { id: string; /** Green cover has closed over the water. */ weeds?: boolean; /** Closed with slabs people walk on. */ lid?: boolean; kind: 'lined' | 'earth'; half: number; bed: number; depth: number; line: P2[]; covers: { from: number; to: number; routes: string[] }[] }
-interface Well { id: string; at: P2; radius: number; /** What the rim is made of, where a picture shows it. */ rim?: 'brick' }
+interface Well { id: string; at: P2; radius: number; /** What the rim is made of, where a picture shows it. */ rim?: 'brick'; /** Closed with a cage of white bars. */ grille?: boolean }
 /** Where a covered drain lets its water out: a small culvert mouth, facing the pond. */
 export interface Outlet { at: P2; face: P2 }
 export interface Utilities { channels: Channel[]; outlet?: Outlet; wells: Well[] }
@@ -193,7 +193,7 @@ export function channelEdges(c: Channel, sinkAt: (p: P2) => Sink, low = false) {
 }
 
 export function wells(list: Well[], sinkAt: (p: P2) => Sink): Pool[] {
-  return list.map(({ at: [x, z], radius: r, rim }) => {
+  return list.map(({ at: [x, z], radius: r, rim, grille }) => {
     const { solid } = sinkAt([x, z]), sides = 72, h = 0.75, red = rgb('#8a5747'), wall = rim ? red : old, top = rim ? rgb('#9a6a58') : pale, made = rim ? Surf.brick : Surf.concrete
     if (!rim) solid.cylinder(x, ground - 0.03, z, r + 0.35, r + 0.35, h + 0.03, sides, cast, Surf.concrete, false)
     for (let i = 0; i < sides; i++) {
@@ -201,6 +201,12 @@ export function wells(list: Well[], sinkAt: (p: P2) => Sink): Pool[] {
       solid.quad(p(r, a, 0), p(r, b, 0), p(r, b, h), p(r, a, h), wall, rim ? Surf.brick : Surf.stone, [-out[0], 0, -out[2]], [0.3, 0.3, 0.85, 0.85])
       solid.quad(p(r, a, h), p(r + 0.35, a, h), p(r + 0.35, b, h), p(r, b, h), top, made, [0, 1, 0], [s, s, e, e])
       if (rim) solid.quad(p(r + 0.35, a, -0.03), p(r + 0.35, b, -0.03), p(r + 0.35, b, h), p(r + 0.35, a, h), red, Surf.brick, out, [0.6, 0.6, 1, 1])
+    }
+    if (grille) {
+      // Bars both ways, bowed up a little in the middle, on a ring that sits on the wall.
+      const up = (a: number, b: number): V3 => [x + a, ground + h + 0.06 + 0.7 * (1 - (a * a + b * b) / (r * r)), z + b], n = 32, on = (i: number): V3 => up(Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r)
+      for (let i = 0; i < n; i++) bar(solid, on(i), on(i + 1), 0.16, white)
+      const each = r / 6; for (let k = -5; k <= 5; k++) { const d = k * each, half = Math.sqrt(r * r - d * d), parts = Math.max(2, Math.round(half / 1.1)); for (let i = 0; i < parts; i++) { const s = -half + 2 * half * i / parts, e = s + 2 * half / parts; bar(solid, up(d, s), up(d, e), 0.09, white); bar(solid, up(s, d), up(e, d), 0.09, white) } }
     }
     return { ring: round([x, z], r, 72), y: ground + 0.05, depth: h - 0.05 }
   })

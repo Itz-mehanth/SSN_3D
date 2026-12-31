@@ -12,6 +12,7 @@
   "wells": [
     {"id":"well/physics-west","name":"Well 1","at":[-323.2,208.9],"radius":5.4,"rim":"brick","source":"Satellite picture 2026-06-30: a round brick-edged opening full of dark water, 55 m west of the physics laboratory, half under trees; also 2025-07-31. Students: a well next to physics","estimated":["parapet height","the stretch of rim under the trees"]},
     {"id":"well/south-west","name":"Well 2","at":[-268.8,270.8],"radius":3.8,"source":"Satellite pictures 2025-07-31 and 2026-06-30: a round opening with a pale rim and dark water, 57 m south of the physics laboratory, at the end of a trodden path","estimated":["parapet height"]},
-    {"id":"well/west","name":"Well 3","at":[-573.5,63.4],"radius":4.6,"source":"Satellite picture 2025-07-31: a round dark opening with a pale rim, 160 m west of Academic Block 1. Students: a well next to the Shiv Nadar block","estimated":["parapet height"]}
+    {"id":"well/west","name":"Well 3","at":[-573.5,63.4],"radius":4.6,"source":"Satellite picture 2025-07-31: a round dark opening with a pale rim, 160 m west of Academic Block 1. Students: a well next to the Shiv Nadar block","estimated":["parapet height"]},
+    {"id":"well/sports-hall","name":"Covered well","at":[-214.6,-160.3],"radius":6.2,"grille":true,"source":"Satellite picture sent by a student, 2026-12-27: a round white grid behind the sports hall; the same student, 2026-12-28: it is a well with a cage over it","estimated":["parapet height","how far the cage rises","that it stands clear of the hall: the leaning roof hides its south edge"]}
   ]
 }

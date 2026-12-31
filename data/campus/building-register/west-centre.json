@@ -196,6 +196,11 @@
       "kind": "two-storey hall; a canteen in every public record",
       "evidence": [
         {
+          "what": "The north wing steps back twice on its east side; a working yard and a blue sheet roof behind; a white slatted strip along the front",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-27"
+        },
+        {
           "what": "L-shaped roof with a six-sided light well",
           "source": "Esri World Imagery Wayback",
           "date": "2026"
@@ -213,7 +218,41 @@
       ],
       "certainty": "proven",
       "action": "keep",
-      "note": "Students call it MC. An earlier remark that it \"is not there\" meant it was missing on our map."
+      "note": "Drawn again on 2026-12-27. Students call it MC. An earlier remark that it \"is not there\" meant it was missing on our map."
+    },
+    {
+      "id": "shed/canteen-lean-to",
+      "drawn": true,
+      "name": null,
+      "kind": "small block under a blue sheet, behind the canteen",
+      "evidence": [
+        {
+          "what": "Blue sheet roof 6.5 by 4 m at the south end of a working yard",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-28"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "Only its roof was seen.",
+      "question": "What is the blue-roofed shed behind the Main Canteen used for?"
+    },
+    {
+      "id": "shed/canteen-store",
+      "drawn": true,
+      "name": null,
+      "kind": "small block under a blue sheet, behind the canteen",
+      "evidence": [
+        {
+          "what": "Blue sheet roof 6.5 by 4 m at the south end of a working yard",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-27"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "Only its roof was seen.",
+      "question": "What is the blue-roofed shed behind the Main Canteen used for?"
     },
     {
       "id": "way/765619687",
@@ -242,11 +281,50 @@
       "note": "The listing is closed, so the gym may have moved into the sports complex."
     },
     {
+      "id": "orbit/canteen-kitchen",
+      "drawn": true,
+      "name": null,
+      "kind": "single-storey roof set into the west side of the canteen",
+      "evidence": [
+        {
+          "what": "A lower roof inside a white parapet with cut corners, with a dark strip, a white sheet and a blue sheet beside it",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-28"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "The outline is clear; that it is one storey, and that it is the kitchen, are guesses.",
+      "question": "What is in the low part between the two wings of the Main Canteen?"
+    },
+    {
+      "id": "orbit/sports-annexe",
+      "drawn": true,
+      "name": null,
+      "kind": "flat-roofed strip along the south of the sports hall",
+      "evidence": [
+        {
+          "what": "Flat grey roof 46 by 14 m with a white parapet, lower than the hall",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-27"
+        }
+      ],
+      "certainty": "likely",
+      "action": "keep",
+      "note": "The roof is clear; two floors, and what is inside, are guesses.",
+      "question": "What is in the flat-roofed strip along the south of the Sports Complex, and has it two floors?"
+    },
+    {
       "id": "way/1435782880",
       "drawn": true,
       "name": "Sports Complex",
       "kind": "indoor sports hall",
       "evidence": [
+        {
+          "what": "White roof 46 m wide, a flat strip 14 m deep along the south, a round white lattice at the north wall",
+          "source": "Satellite picture sent by a student",
+          "date": "2026-12-27"
+        },
         {
           "what": "White roof 48 m wide with a glazed strip to the south and a stepped east side",
           "source": "Esri World Imagery Wayback",
@@ -260,7 +338,7 @@
       ],
       "certainty": "proven",
       "action": "reshape",
-      "note": "Was drawn 10 m too narrow on the east side."
+      "note": "The flat strip is drawn as a building of its own since 2026-12-27. Was drawn 10 m too narrow on the east side."
     },
     {
       "id": "way/1435782881",

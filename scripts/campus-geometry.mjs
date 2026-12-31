@@ -146,3 +146,17 @@ export function relationPolygons(members, geometry) {
   if (!polygons.length) throw new Error('Multipolygon has no outer ring')
   return polygons
 }
+
+/** Half the width a road is drawn with. Lanes mapped at 4 m or less get shoulders. */
+export const roadHalf = (route, slabRoads) => slabRoads?.ids.includes(route.id) ? slabRoads.widthM / 2 : route.widthM / 2 + (route.widthM <= 4 ? 0.75 : 0)
+
+/** The lines of a road as they are drawn. A wide road ending on a narrower one would bulge out on its far side with its round end, so that end is drawn back. */
+export function drawnLines(route, roads, half) {
+  const near = ([x, z], [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t) }
+  const back = (line) => {
+    const [end, next] = line, over = roads.filter((r) => r !== route && r.lines.some((l) => l.slice(1).some((b, i) => near(end, l[i], b) < 0.3)))
+    const need = over.length ? half(route) - Math.max(...over.map(half)) : 0, along = Math.hypot(next[0] - end[0], next[1] - end[1])
+    return need > 0.05 && along > need + 0.5 ? [[end[0] + (next[0] - end[0]) * need / along, end[1] + (next[1] - end[1]) * need / along], ...line.slice(1)] : line
+  }
+  return route.lines.map((line) => line.length < 2 ? line : back(back(line).toReversed()).toReversed())
+}

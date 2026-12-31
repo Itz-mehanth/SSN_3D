@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { drawnLines, roadHalf } from './campus-geometry.mjs'
+import { readAmenities } from './read-amenities.mjs'
 import polygonClipping from 'polygon-clipping'
 import proj4 from 'proj4'
 import sharp from 'sharp'
@@ -15,7 +17,7 @@ const campus = await read('apps/web/public/world/phase-1/campus.json')
 const extras = await read('data/campus/world-extras.json')
 const mapped = await read('data/campus/mapped-around.json')
 const land = await read('data/campus/surroundings.json')
-const survey = await read('data/campus/orbit-survey.json'), amenities = await read('data/campus/amenities.json'), boundaries = await read('data/campus/boundaries.json')
+const survey = await read('data/campus/orbit-survey.json'), amenities = await readAmenities(), boundaries = await read('data/campus/boundaries.json')
 const osm = await read('data/campus/osm-snapshot.json')
 const locality = await read('data/campus/locality.json')
 const { roofs } = await read('data/campus/roofs.json')
@@ -67,10 +69,13 @@ const roundPolys = (polys) => polys.map((poly) => poly.map((ring) => ring.map(([
 const scenic = (id) => campus.scenicSpots.find((s) => s.id === id)?.position
 // ---------------------------------------------------------------- roads
 // The way through the coach yard is trodden earth, so it is driven but never paved.
-const roadParts = campus.routes.filter((r) => r.kind === 'road' && !amenities.unpaved?.includes(r.id)).flatMap((r) => buffer(r.lines, survey.slabRoads.ids.includes(r.id) ? survey.slabRoads.widthM / 2 : r.widthM / 2 + (r.widthM <= 4 ? 0.75 : 0)))
+const pavedRoads = campus.routes.filter((r) => r.kind === 'road' && !amenities.unpaved?.includes(r.id)), half = (r) => roadHalf(r, survey.slabRoads)
+const roadParts = pavedRoads.flatMap((r) => buffer(drawnLines(r, pavedRoads, half), half(r)))
 const footprints = campus.buildings.flatMap((b) => b.polygons)
 let roads = polygonClipping.union(...roadParts)
 roads = polygonClipping.difference(roads, ...footprints)
+// Where three roads meet at a slant a scrap of ground stays open between them, too small to be an island.
+roads = roads.map(([outer, ...holes]) => [outer, ...holes.filter((h) => Math.abs(h.slice(1).reduce((sum, p, i) => sum + h[i][0] * p[1] - p[0] * h[i][1], 0) / 2) > 6)])
 if (extras.aprons) roads = polygonClipping.union(roads, ...extras.aprons.map((r) => [close(r)]))
 const isSlab = (r) => survey.slabRoads.ids.includes(r.id)
 const slabRoads = polygonClipping.difference(polygonClipping.intersection(roads, polygonClipping.union(...campus.routes.filter(isSlab).flatMap((r) => buffer(r.lines, survey.slabRoads.widthM / 2 + 0.01)))), ...campus.routes.filter((r) => r.kind === 'road' && !isSlab(r)).flatMap((r) => buffer(r.lines, r.widthM / 2 + (r.widthM <= 4 ? 0.75 : 0))))
@@ -254,6 +259,8 @@ for (let pass = 0; pass < 2; pass++) {
 // The grove over the shops by the flagpole: every crown read from the newest satellite picture.
 for (const [i, [x, z, height, crown]] of amenities.flagGround.grove.entries()) insert({ x, z, height, crown, yaw: i * 2.4 % 6.28, species: S[i % 3 ? 'pungan' : 'rain'], measured: true })
 { const { at: [x, z], tree: [height, crown] } = amenities.gentsGround.island; insert({ x, z, height, crown, yaw: 1, species: S.rain, measured: true }) }
+// Single trees seen from orbit.
+for (const { at: [x, z], height, crown, species } of amenities.lone) insert({ x, z, height, crown, yaw: x, species: S[species], measured: true })
 const bedRing = Array.from({ length: 33 }, (_, i) => { const { at: [x, z], radius } = amenities.gentsGround.island, a = i % 32 * Math.PI / 16; return [x + Math.cos(a) * radius, z + Math.sin(a) * radius] })
 // Belts of trees read from orbit where the general rule leaves the ground open.
 for (const [k, { ring, step, low, tall, clear: kept = [] }] of (amenities.belts ?? []).entries()) {
@@ -452,7 +459,7 @@ await writeFile(join(out, 'world.json'), JSON.stringify({
   houses: offRoad, lanes,
   lake, saltPans: extras.saltPans, plaza: close(extras.plaza), theatre, ...bigLot, busBay: extras.busBay,
   utilities: services, boundaries, landExtent: land.extent,
-  amenities: { ...amenities, note: undefined, redrawn: undefined, shifted: undefined, widths: undefined, rerouted: undefined, areas: undefined, soil: undefined, open: undefined, kept: undefined, removed: undefined, gone: undefined, belts: undefined, yards: amenities.yards.map((y) => ({ ...y, polygons: roundPolys(polygonClipping.difference([close(y.ring)], roads, ...allFootprints, [bedRing])), ring: undefined })) },
+  amenities: { ...amenities, note: undefined, redrawn: undefined, shifted: undefined, widths: undefined, rerouted: undefined, areas: undefined, soil: undefined, lone: undefined, open: undefined, kept: undefined, removed: undefined, gone: undefined, belts: undefined, yards: amenities.yards.map((y) => ({ ...y, polygons: roundPolys(polygonClipping.difference([close(y.ring)], roads, ...allFootprints, [bedRing])), ring: undefined })) },
 }))
 console.log(`World: ${styled.length} buildings (${extras.buildings.length} estimated, ${styled.filter((b) => b.id.startsWith('detected/')).length} detected from orbit), ${offRoad.length} houses and ${lanes.length} lanes around it, ${inside} campus plants (${kept} from the inventory layout), ${plants.length - inside} in the surroundings.`)
 void nearest

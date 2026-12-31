@@ -14,7 +14,11 @@ export interface Roofwork {
   solar: ({ box: [number, number, number, number] } | Patch)[]
   units: P2[]; heaters?: P2[]
   sheets?: (Patch & { ridge: 'x' | 'z' | 'hip'; rise: number; up: number; tone: 'white' | 'grey' | 'brown' | 'blue' })[]
-  openings?: (Patch & { kind: 'court' | 'dark' | 'amber' })[]
+  openings?: (Patch & { kind: 'court' | 'dark' | 'amber' | 'patch' })[]
+  /** Low white kerbs that divide a roof. */
+  lines?: [P2, P2][]
+  /** Weathered grey concrete, without the tiles most roofs here have. */
+  plain?: boolean
 }
 const coping = rgb('#d3cfc4'), steel = rgb('#c9cdd0'), sill = rgb('#8f8d87')
 const tops: Record<string, V3> = { white: rgb('#e9e7e0'), grey: rgb('#8f8d87'), brown: rgb('#6f675c'), blue: rgb('#8fb0cc'), sheet: rgb('#d4d1ca') }
@@ -63,9 +67,12 @@ export function drawRoofwork(m: Mesher, work: Roofwork, top: number, yaw: number
     }
   }
 
+  for (const [a, b] of work.lines ?? []) m.box((a[0] + b[0]) / 2, top, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]), 0.24, 0.2, coping, Surf.concrete, -Math.atan2(b[1] - a[1], b[0] - a[0]))
+
   // A court or a light well: its kerb, and the dark one sees down there.
   for (const p of work.openings ?? []) {
     const [w, d] = p.size, q = on(p), x = w / 2, z = d / 2, kerb = Math.min(0.22, w / 8), h = p.kind === 'dark' ? 0.25 : 0.5
+    if (p.kind === 'patch') { m.quad(q(-x, 0.06, z), q(x, 0.06, z), q(x, 0.06, -z), q(-x, 0.06, -z), rgb('#3a3e47'), Surf.concrete, [0, 1, 0]); continue }
     m.quad(q(-x, 0.06, z), q(x, 0.06, z), q(x, 0.06, -z), q(-x, 0.06, -z), holes[p.kind], p.kind === 'amber' ? Surf.metal : Surf.roof, [0, 1, 0], [0.8, 0.8, 0.8, 0.8])
     for (const s of [-1, 1]) { box(p, 0, 0, s * (z - kerb / 2), w, h, kerb, paint); box(p, s * (x - kerb / 2), 0, 0, kerb, h, d - kerb * 2, paint) }
   }

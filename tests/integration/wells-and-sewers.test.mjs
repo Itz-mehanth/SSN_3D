@@ -16,7 +16,7 @@ const point = ([x, z], [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az
 const place = (test) => campus.places.find((p) => test.test(p.name))
 
 test('the_three_wells_can_be_picked: two by physics, one past the snu blocks, and each is an open ring of water', () => {
-  assert.equal(works.wells.length, 3)
+  assert.equal(works.wells.filter((w) => !w.grille).length, 3)
   const lab = place(/Physics Laboratory/).position, snu = place(/Academic Block 1/).position
   for (const n of [1, 2, 3]) {
     const p = campus.places.find((q) => q.name === `Well ${n}`); assert.ok(p, `Well ${n}`)
@@ -81,4 +81,10 @@ test('no_buildings_drain_or_apron_runs_out_onto_a_road_or_a_walk', async () => {
     }
   }
   assert.deepEqual(faults.slice(0, 5), [])
+})
+test('the_well_behind_the_sports_hall_is_covered_by_a_cage, stands clear of the hall and cannot be walked into', async () => {
+  const u = await import('../../apps/web/src/world/utilities.ts'), covered = works.wells.filter((w) => w.grille); assert.equal(covered.length, 1)
+  const [w] = covered, hall = world.buildings.find((b) => b.id === 'way/1435782880').polygons[0][0], s = sink(); assert.ok(Math.max(...[w.at[1] + w.radius + 0.35]) < Math.min(...hall.map((p) => p[1])))
+  u.wells([w], () => s); const over = s.solid.position.filter((_, i) => i % 3 === 1).filter((y) => y > 1.1).length; assert.ok(over > 400, 'no bars over the water')
+  assert.ok(u.utilitySolids({ channels: [], wells: [w] }).some(([r]) => r.length === 29 && Math.hypot(r[0][0] - w.at[0], r[0][1] - w.at[1]) < w.radius + 0.5)); assert.ok(!world.amenities.pergolas.some((p) => 'round' in p))
 })
